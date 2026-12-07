@@ -116,7 +116,7 @@ function start() {
     chip.hidden = !flight;
     if (!flight) return;
     chip.append(h('span', { class: `dot ${telemetry.status === 'off' ? '' : telemetry.status}`, title: `Simulador: ${{ off: 'desconectado', connecting: 'conectando', live: 'en directo', lost: 'sin señal' }[telemetry.status]}` }),
-      h('span', {}, flight.callsign || 'Sin indicativo'), h('span', { class: 'muted hide-sm' }, `${flight.dep.icao || '????'} → ${flight.arr.icao || '????'}`));
+      h('span', {}, flight.callsign || 'Sin indicativo'), h('span', { class: 'muted hide-sm' }, `${flight.dep.icao || '—'} → ${flight.arr.icao || '—'}`));
   };
   const tick = () => { const n = Date.now(); clockZ.textContent = `${fmtClock(n, { utc: true })}Z`; clockL.textContent = `Local ${fmtClock(n)}`; };
   tick(); setInterval(tick, 5000);
