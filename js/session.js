@@ -19,6 +19,7 @@ export async function bootSession() {
   store.set({ pilot: { ...pilot, vaVerified: va.verified } });
   if (!store.get().settings.simbriefUser && pilot.simbriefUser) store.setSettings({ simbriefUser: pilot.simbriefUser });
   await refreshBookings({ silent: true });
+  startAutoSimbrief();
 }
 
 export async function refreshBookings({ silent = false } = {}) {
@@ -43,31 +44,114 @@ export async function refreshBookings({ silent = false } = {}) {
 export async function selectBooking(booking, { silent = false } = {}) {
   store.set({ flight: booking });
   applyTelemetry();
-  if (store.get().settings.simbriefUser) await loadSimbrief({ silent: true });
-  else if (!silent) toast('Indica tu usuario de SimBrief en Ajustes para cargar el plan', 'info');
+  pendingOfp = null;
+  if (store.get().settings.simbriefUser) await syncSimbrief();
   await ensurePositions();
 }
 
-/** Descarga el último OFP y lo une al vuelo actual (o crea el vuelo si no hay). */
-export async function loadSimbrief({ silent = false } = {}) {
+// ── SimBrief automático ────────────────────────────────────────────────────
+// El plan se busca solo: al elegir la reserva, al abrir la EFB, al volver a la pestaña y cada 45 s
+// mientras falta el plan (cada 3 min una vez cargado, por si el piloto lo regenera).
+let sbTimer = null, sbBusy = false, sbLast = 0, pendingOfp = null;
+
+function setSb(next) {
+  const cur = store.get().sb;
+  if (JSON.stringify(cur) !== JSON.stringify(next)) store.set({ sb: next });
+}
+
+const otherSummary = (ofp) => ({ callsign: ofp.callsign || '', route: `${ofp.origin.icao}→${ofp.destination.icao}` });
+
+export async function syncSimbrief({ force = false } = {}) {
+  const st = store.get();
+  if (st.demo) return false;
+  const user = st.settings.simbriefUser;
+  if (!user) { setSb({ state: 'nouser' }); return false; }
+  if (sbBusy) return false;
+  sbBusy = true;
   try {
-    const ofp = await fetchOfp(store.get().settings.simbriefUser);
-    return applyOfp(ofp, { silent });
-  } catch (e) {
-    if (!silent) toast(e.message, 'error');
+    const ofp = await fetchOfp(user);
+    sbLast = Date.now();
+    const cur = store.get().flight;
+    if (!cur) {
+      // Sin reserva ni vuelo manual: se usa el último plan tal cual.
+      if (!store.get().bookings.length) { applyOfp(ofp, { silent: true, force: true }); setSb({ state: 'ok' }); return true; }
+      setSb({ state: 'waiting' });
+      return false;
+    }
+    if (ofpMatches(cur, ofp)) {
+      pendingOfp = null;
+      const changed = !cur.ofp || cur.ofp.times?.generatedMs !== ofp.times?.generatedMs;
+      if (changed || force) {
+        const first = !cur.ofp;
+        applyOfp(ofp, { silent: true });
+        if (first) toast(`Plan de SimBrief cargado: ${store.get().flight.dep.icao} → ${store.get().flight.arr.icao}`, 'ok');
+      }
+      setSb({ state: 'ok' });
+      return true;
+    }
+    if (cur.ofp) { setSb({ state: 'ok' }); return false; }
+    pendingOfp = ofp;
+    setSb({ state: 'other', other: otherSummary(ofp) });
     return false;
+  } catch (e) {
+    setSb({ state: 'error', msg: e.message || 'No se pudo leer SimBrief' });
+    return false;
+  } finally {
+    sbBusy = false;
   }
+}
+
+/** Usa el último plan de SimBrief aunque no coincida con la reserva (el piloto lo decide). */
+export function usePendingOfp() {
+  const cur = store.get().flight;
+  if (!pendingOfp || !cur) return false;
+  store.set({ flight: mergeOfp(cur, pendingOfp) });
+  pendingOfp = null;
+  setSb({ state: 'ok' });
+  applyTelemetry();
+  ensurePositions();
+  return true;
+}
+
+export function startAutoSimbrief() {
+  if (sbTimer) return;
+  syncSimbrief();
+  sbTimer = setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    const waiting = !store.get().flight?.ofp;
+    if (waiting || Date.now() - sbLast > 180_000) syncSimbrief();
+  }, 45_000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncSimbrief(); });
+  let lastUser = store.get().settings.simbriefUser, deb = null;
+  store.subscribe((s, keys) => {
+    if (!keys.includes('settings') || s.settings.simbriefUser === lastUser) return;
+    lastUser = s.settings.simbriefUser;
+    clearTimeout(deb);
+    deb = setTimeout(() => syncSimbrief({ force: true }), 800);
+  });
+}
+
+/** Para el botón de comprobación de Ajustes. */
+export async function loadSimbrief() {
+  await syncSimbrief({ force: true });
+  const sb = store.get().sb;
+  if (sb?.state === 'ok') toast('SimBrief conectado', 'ok');
+  else if (sb?.state === 'other') toast(`El último plan de SimBrief es ${sb.other.route}, no el de tu reserva`, 'info');
+  else if (sb?.state === 'error') toast(sb.msg, 'error');
+  else if (sb?.state === 'nouser') toast('Indica tu usuario de SimBrief', 'error');
+  return sb?.state === 'ok';
 }
 
 export function applyOfp(ofp, { silent = false, force = false } = {}) {
   const cur = store.get().flight;
   if (cur && !force && !ofpMatches(cur, ofp)) {
-    if (!silent) toast(`El último OFP es ${ofp.origin.icao}→${ofp.destination.icao}, no ${cur.dep.icao}→${cur.arr.icao}. Genera el plan en vAMSYS (Dispatch via SimBrief) y vuelve a cargarlo.`, 'error');
+    if (!silent) toast(`El último OFP es ${ofp.origin.icao}→${ofp.destination.icao}, no ${cur.dep.icao}→${cur.arr.icao}.`, 'error');
     return false;
   }
   const flight = cur && !force ? mergeOfp(cur, ofp) : flightFromOfp(ofp);
   store.set({ flight });
   applyTelemetry();
+  ensurePositions();
   if (!silent) toast(`Plan cargado: ${flight.dep.icao} → ${flight.arr.icao}`, 'ok');
   return true;
 }

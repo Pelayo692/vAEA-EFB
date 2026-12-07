@@ -11,7 +11,7 @@ export function mount(root, ctx) {
   const view = h('div', { class: 'view stack' });
   root.append(view);
 
-  let route = null, tod = null, refs = {}, lastNext = -1, busy = false, manualOpen = false;
+  let route = null, tod = null, refs = {}, lastNext = -1, manualOpen = false;
 
   const planeSvg = () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: PLANE }));
 
@@ -22,15 +22,31 @@ export function mount(root, ctx) {
       try { session.loadOfpFromJson(await f.text()); toast('OFP cargado desde el archivo', 'ok'); } catch (err) { toast(err.message || 'No se pudo leer el archivo', 'error'); }
       e.target.value = '';
     } });
-    const sb = h('button', { class: 'btn primary', type: 'button', disabled: busy, onClick: async () => {
-      if (!settings.simbriefUser) { toast('Indica tu usuario de SimBrief en Ajustes', 'error'); ctx.go('ajustes'); return; }
-      busy = true; render();
-      await session.loadSimbrief();
-      busy = false; render();
-    } }, icon('refresh', 20), busy ? 'Descargando…' : flight?.ofp ? 'Actualizar plan de SimBrief' : 'Cargar plan de SimBrief');
-    return h('div', { class: 'row' }, sb,
+    return h('div', { class: 'row' },
       h('button', { class: 'btn', type: 'button', onClick: () => fileIn.click() }, icon('upload', 20), 'Cargar OFP (.json)'), fileIn,
       h('button', { class: 'btn ghost', type: 'button', onClick: () => { manualOpen = !manualOpen; render(); } }, 'Vuelo manual'));
+  }
+
+  /** Estado del plan de SimBrief: se carga solo; aquí solo se pide el usuario la primera vez. */
+  function sbStatus() {
+    const { settings, flight, sb, demo } = store.get();
+    if (demo || flight?.ofp) return null;
+    if (!settings.simbriefUser) {
+      const input = textInput('', { placeholder: 'Usuario o ID numérico de SimBrief', name: 'simbrief-user' });
+      const save = () => { const v = input.value.trim(); if (!v) { toast('Escribe tu usuario de SimBrief', 'error'); return; } store.setSettings({ simbriefUser: v }); toast('Usuario guardado. El plan se cargará solo.', 'ok'); };
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+      return panel('Conecta SimBrief', h('div', { class: 'stack' },
+        field('Tu usuario de SimBrief', input, { hint: 'Solo hace falta una vez: se recuerda en este dispositivo. Después el plan se carga solo al despachar en vAMSYS.' }),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onClick: save }, 'Guardar'))));
+    }
+    const cs = flight?.callsign ? ` ${flight.callsign}` : '';
+    if (sb?.state === 'error') return note(h('span', {}, h('b', {}, 'No se pudo leer SimBrief. '), `${sb.msg}. Se reintenta solo cada 45 segundos.`), 'bad');
+    if (sb?.state === 'other') {
+      return h('div', { class: 'stack' },
+        note(h('span', {}, h('b', {}, 'El último plan de SimBrief es de otro vuelo '), `(${sb.other.callsign || 'sin indicativo'} ${sb.other.route}). Despacha el vuelo${cs} en vAMSYS con "Dispatch via SimBrief" y se cargará solo.`), 'warn'),
+        h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onClick: () => session.usePendingOfp() }, 'Usar ese plan igualmente')));
+    }
+    return note(h('span', {}, h('b', {}, 'Esperando el plan de SimBrief. '), `Despacha el vuelo${cs} en vAMSYS con "Dispatch via SimBrief"; aparecerá aquí solo.`));
   }
 
   function manualForm() {
@@ -53,7 +69,7 @@ export function mount(root, ctx) {
     const body = bookings.length
       ? bookings.map((b) => h('button', { class: 'booking', type: 'button', 'aria-current': String(flight?.id === b.id && flight?.source === 'vamsys'), onClick: async () => { await session.selectBooking(b); } },
         h('b', {}, b.callsign || b.flightNumber || 'Reserva'), h('small', {}, b.aircraft.type || ''),
-        h('small', {}, `${b.dep.icao || '—'} → ${b.arr.icao || '—'}`), h('small', {}, b.aircraft.reg || '')))
+        h('small', {}, b.dep.icao || b.arr.icao ? `${b.dep.icao || '—'} → ${b.arr.icao || '—'}` : (b.flightNumber ? `Vuelo ${b.flightNumber}` : '')), h('small', {}, b.depTimeMs ? `Salida ${fmtZ(b.depTimeMs)}` : (b.aircraft.reg || ''))))
       : [h('div', { class: 'panel-b muted' }, 'No hay reservas activas. Reserva un vuelo en vAMSYS y pulsa actualizar.')];
     return panel('Mis reservas', body, { actions: refresh, flush: true });
   }
@@ -129,7 +145,7 @@ export function mount(root, ctx) {
     } }, icon('copy', 16), 'Copiar');
     const body = [h('div', { class: 'stack' },
       h('div', { class: 'row between' }, h('span', { class: 'muted' }, 'Ruta'), route_ ? copy : null),
-      h('div', { class: 'route-text' }, route_ ? `${flight.dep.icao} ${route_} ${flight.arr.icao}` : 'Sin ruta. Carga el plan de SimBrief para verla aquí.'),
+      h('div', { class: 'route-text' }, route_ ? `${flight.dep.icao} ${route_} ${flight.arr.icao}` : 'Sin ruta todavía. Aparecerá cuando llegue el plan de SimBrief.'),
       ofp?.steps ? h('div', { class: 'muted' }, `Escalones: ${ofp.steps}`) : null)];
     return panel('Plan', body);
   }
@@ -200,8 +216,9 @@ export function mount(root, ctx) {
       append(view, [
         h('div', { class: 'row between' }, h('h1', { style: { fontSize: '24px' } }, pilot?.name ? `Hola, ${pilot.name.split(' ')[0]}` : 'Tu vuelo'), actionsRow()),
         manualOpen ? manualForm() : null,
+        sbStatus(),
         bookingsPanel(),
-        panel('', empty('Todavía no hay vuelo', 'Elige una reserva de vAMSYS, carga el último plan de SimBrief o crea un vuelo manual.'))]);
+        panel('', empty('Todavía no hay vuelo', 'Elige una reserva de vAMSYS, espera al plan de SimBrief o crea un vuelo manual.'))]);
       return;
     }
 
@@ -212,7 +229,7 @@ export function mount(root, ctx) {
     view.append(refs.stats, h('div', { class: 'row between' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : ''), actionsRow()));
     if (manualOpen) view.append(manualForm());
     if (flight.ofp?.times?.generatedMs && Date.now() - flight.ofp.times.generatedMs > 6 * 3600_000) view.append(note('Este plan se generó hace más de 6 horas. Revisa que sigue siendo válido (viento, combustible, NOTAM).', 'warn'));
-    if (!flight.ofp) view.append(note(h('span', {}, h('b', {}, 'Sin plan de vuelo. '), 'Despacha en vAMSYS con "Dispatch via SimBrief" y pulsa "Cargar plan de SimBrief" para ver ruta, combustible y waypoints.')));
+    if (!flight.ofp) view.append(sbStatus());
 
     const left = h('div', { class: 'stack' }, planPanel(flight), flight.ofp ? waypointsPanel(flight) : null);
     const right = h('div', { class: 'stack' }, bookingsPanel(), flight.ofp ? fuelPanel(flight.ofp) : null, flight.ofp ? weightsPanel(flight.ofp) : null, route?.pts?.length ? windPanel() : null);
@@ -223,7 +240,7 @@ export function mount(root, ctx) {
   }
 
   render();
-  const offStore = store.subscribe((_s, keys) => { if (keys.includes('flight') || keys.includes('bookings') || keys.includes('settings')) render(); });
+  const offStore = store.subscribe((_s, keys) => { if (keys.includes('flight') || keys.includes('bookings') || keys.includes('settings') || keys.includes('sb')) render(); });
   const offTel = telemetry.subscribe(() => updateLive());
   return () => { offStore(); offTel(); };
 }

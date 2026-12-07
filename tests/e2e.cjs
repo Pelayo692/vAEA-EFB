@@ -54,6 +54,7 @@ const watch = (page, errors) => {
   const browser = await chromium.launch();
 
   // ── 1. Acceso, demo y todas las vistas ─────────────────────────────────────
+  CONFIG_PATCH = (src) => src.replace(/clientId: '[^']*'/, "clientId: ''");
   {
     const { ctx, errors } = await newCtx(browser);
     const page = await ctx.newPage(); watch(page, errors);
@@ -157,6 +158,7 @@ const watch = (page, errors) => {
     await ctx.close();
   }
 
+  CONFIG_PATCH = null;
   // ── 2. Móvil y tablet vertical ─────────────────────────────────────────────
   for (const [name, vp] of [['telefono', { width: 390, height: 844 }], ['tablet', { width: 820, height: 1180 }]]) {
     const { ctx, errors } = await newCtx(browser, { viewport: vp, isMobile: name === 'telefono', hasTouch: true });
@@ -178,7 +180,7 @@ const watch = (page, errors) => {
 
   // ── 3. OAuth PKCE completo con vAMSYS simulado ─────────────────────────────
   for (const scenario of ['ok', 'otra-va']) {
-    CONFIG_PATCH = (src) => src.replace("clientId: ''", "clientId: 'test-client-123'").replace("vamsysId: ''", "vamsysId: 'VTA3187'");
+    CONFIG_PATCH = (src) => src.replace(/clientId: '[^']*'/, "clientId: 'test-client-123'").replace("vamsysId: ''", "vamsysId: 'VTA3187'");
     const { ctx, errors } = await newCtx(browser);
     const page = await ctx.newPage(); watch(page, errors);
     let challenge = null, state = null, verifierOk = null, authUrl = null, tokenBody = null, bearer = null;
@@ -230,27 +232,47 @@ const watch = (page, errors) => {
   }
   CONFIG_PATCH = null;
 
-  // ── 4. Carga de OFP real desde SimBrief simulado + proxy ───────────────────
-  {
+  // ── 4. SimBrief automático con una reserva real de vAMSYS (solo ids, sin ICAO) ──
+  for (const scenario of ['coincide', 'otro-plan']) {
+    CONFIG_PATCH = (src) => src.replace(/clientId: '[^']*'/, "clientId: 'test-client-123'");
     const { ctx, errors } = await newCtx(browser);
     const page = await ctx.newPage(); watch(page, errors);
     const ofp = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/demo-ofp.json'), 'utf8'));
-    let sbUrl = null;
-    await ctx.route(/simbrief\.com\/api\/xml\.fetcher\.php/, (r) => { sbUrl = r.request().url(); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(ofp) }); });
-    await page.goto(BASE + '/'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.strip'); await page.waitForTimeout(500);
-    await page.evaluate(() => { const k = 'efb.v1'; const s = JSON.parse(localStorage.getItem(k)); s.settings.simbriefUser = 'ana_mav'; s.settings.telemetryMode = 'off'; s.demo = true; s.flight = null; localStorage.setItem(k, JSON.stringify(s)); });
-    await page.reload(); await page.waitForSelector('.empty');
-    check('sin vuelo: estado vacío con acciones', (await page.getByRole('button', { name: /Cargar plan de SimBrief/ }).count()) === 1);
-    await page.getByRole('button', { name: /Cargar plan de SimBrief/ }).click();
+    let sbUrl = null, sbCalls = 0;
+    await ctx.route(/vamsys\.io\/oauth\/authorize/, (r) => { const u = new URL(r.request().url()); r.fulfill({ status: 302, headers: { location: `${BASE}/?code=abc&state=${u.searchParams.get('state')}` } }); });
+    await ctx.route(/vamsys\.io\/oauth\/token/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ access_token: 't', refresh_token: 'r', expires_in: 3600, token_type: 'Bearer' }) }));
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    await ctx.route(/vamsys\.io\/api\/v3\/pilot\/.*/, (r) => {
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      const p = new URL(r.request().url()).pathname; const j = (o) => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
+      if (p.endsWith('/user')) return j({ data: { id: 1, pilot: { airline_id: 7521 } } });
+      if (p.endsWith('/profile')) return j({ data: { id: 2, username: 'AEA0001', airline_id: 7521, rank: { name: 'Capitán' } } });
+      if (p.endsWith('/bookings')) return j({ data: [{ id: 4985214, departure_id: 908725, arrival_id: 908848, fleet_id: 1, aircraft_id: 2, callsign: scenario === 'coincide' ? 'MAV1234' : 'AEA45CG', flight_number: scenario === 'coincide' ? 'MAV1234' : 'UX7401', user_route: 'DCT', altitude: 30000, departure_time: '2030-01-01T10:00:00+00:00', passengers: 171, type: 'scheduled' }] });
+      return r.fulfill({ status: 404, headers: cors, body: '{}' });
+    });
+    await ctx.route(/simbrief\.com\/api\/xml\.fetcher\.php/, (r) => { sbCalls++; sbUrl = r.request().url(); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(ofp) }); });
+    await page.goto(BASE + '/'); await page.waitForSelector('.login-card'); await page.locator('.login-card .btn.primary').click();
     await page.waitForSelector('.strip');
-    check('simbrief: URL con json=v2, usuario y client', /json=v2/.test(sbUrl) && /username=ana_mav/.test(sbUrl) && /client=va-efb/.test(sbUrl));
-    check('simbrief: vuelo creado desde el OFP', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
-    check('simbrief: panel de combustible y pesos', (await page.locator('.panel h2', { hasText: 'Combustible' }).count()) === 1 && (await page.locator('.panel h2', { hasText: 'Pesos' }).count()) === 1);
-    check('simbrief: gráfico de viento en ruta', (await page.locator('.chart-svg rect').count()) >= 8);
-    check('1: sin errores', errors.length === 0, errors.join(' || '));
+    check(`simbrief[${scenario}]: sin botón "Cargar plan de SimBrief"`, (await page.getByRole('button', { name: /Cargar plan de SimBrief|Actualizar plan de SimBrief/ }).count()) === 0);
+    check(`simbrief[${scenario}]: pide el usuario solo si falta`, (await page.locator('input[name="simbrief-user"]').count()) === 1 && sbCalls === 0);
+    await page.locator('input[name="simbrief-user"]').fill('ana_mav'); await page.getByRole('button', { name: 'Guardar' }).click();
+    if (scenario === 'coincide') {
+      await page.waitForFunction(() => document.querySelectorAll('.chart-svg rect').length >= 8 || /LEMD/.test(document.querySelector('.strip')?.innerText || ''), null, { timeout: 8000 });
+      check('simbrief: URL con json=v2, usuario y client', /json=v2/.test(sbUrl) && /username=ana_mav/.test(sbUrl) && /client=va-efb/.test(sbUrl));
+      check('simbrief: origen y destino salen del plan', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
+      check('simbrief: panel de combustible y pesos', (await page.locator('.panel h2', { hasText: 'Combustible' }).count()) === 1 && (await page.locator('.panel h2', { hasText: 'Pesos' }).count()) === 1);
+      await page.reload(); await page.waitForSelector('.strip'); await page.waitForTimeout(800);
+      check('simbrief: el usuario se recuerda tras recargar', (await page.evaluate(() => JSON.parse(localStorage.getItem('efb.v1')).settings.simbriefUser)) === 'ana_mav' && (await page.locator('input[name="simbrief-user"]').count()) === 0);
+    } else {
+      await page.waitForSelector('text=otro vuelo', { timeout: 8000 });
+      check('simbrief: avisa si el plan es de otro vuelo y no lo carga', (await page.locator('.strip .ends b').allInnerTexts()).join() !== 'LEMD,LEBL');
+      await page.getByRole('button', { name: 'Usar ese plan igualmente' }).click(); await page.waitForTimeout(500);
+      check('simbrief: "Usar ese plan igualmente" lo carga', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
+    }
+    check(`simbrief[${scenario}]: sin errores`, errors.length === 0, errors.join(' || '));
     await ctx.close();
   }
-
+  CONFIG_PATCH = null;
 
   // ── 5. Puente WebSocket al simulador ────────────────────────────────────────
   {

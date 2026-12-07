@@ -152,8 +152,21 @@ export function mergeOfp(booking, ofp) {
   };
 }
 
-/** ¿El OFP corresponde al par de aeropuertos de la reserva? Evita cargar un plan antiguo. */
+const clean = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const digitsOf = (v) => clean(v).replace(/^[A-Z]+/, '');
+
+/**
+ * ¿El OFP corresponde a este vuelo? Con aeropuertos conocidos compara origen y destino. Si la reserva de
+ * vAMSYS no trae códigos ICAO, compara indicativo, número de vuelo u hora de salida (±2 h).
+ */
 export function ofpMatches(flight, ofp) {
-  if (!flight?.dep?.icao || !flight?.arr?.icao) return true;
-  return ofp.origin.icao === flight.dep.icao && ofp.destination.icao === flight.arr.icao;
+  if (!flight) return true;
+  const fd = flight.dep?.icao, fa = flight.arr?.icao;
+  if (fd && fa) return ofp.origin.icao === fd && ofp.destination.icao === fa;
+  const cs = clean(flight.callsign), ocs = clean(ofp.callsign);
+  if (cs && ocs && cs === ocs) return true;
+  const fn = digitsOf(flight.flightNumber), ofn = digitsOf(ofp.flightNumber);
+  if (fn && ofn && fn === ofn) return true;
+  const t = flight.depTimeMs, ot = ofp.times?.schedOut;
+  return !!(t && ot && Math.abs(t - ot) <= 2 * 3600_000);
 }
