@@ -9,7 +9,7 @@ export const CONFIG = {
     // rechaza pilotos cuyo perfil indique otra aerolínea.
     vamsysId: '',
     accent: '#46b8ff', // color de marca (se usa en botones, selección, ruta activa)
-    logoUrl: '',       // opcional: URL/ruta a un logo (SVG o PNG) para la barra superior
+    logoUrl: 'icons/icon-192.png',       // opcional: URL/ruta a un logo (SVG o PNG) para la barra superior
   },
 
   vamsys: {

@@ -57,7 +57,7 @@ main { grid-area: main; overflow: auto; position: relative; -webkit-overflow-scr
 .view.full { max-width: none; padding: 0; height: 100%; }
 
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 700; letter-spacing: .01em; }
-.brand img { height: 28px; width: auto; }
+.brand img { height: 32px; width: 32px; border-radius: 8px; display: block; }
 .brand .mark { width: 28px; height: 28px; border-radius: 7px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
 .brand span.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
