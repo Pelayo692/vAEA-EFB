@@ -32,7 +32,7 @@ function applyTheme() {
   const eff = t === 'auto' ? (mq?.matches ? 'day' : 'night') : t;
   document.documentElement.setAttribute('data-theme', eff);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', eff === 'day' ? '#e8edf2' : '#0a121a');
+  if (meta) meta.setAttribute('content', eff === 'day' ? '#e8eef8' : '#0a1120');
   document.documentElement.style.setProperty('--accent', CONFIG.va.accent);
   document.documentElement.style.setProperty('--accent-ink', inkFor(CONFIG.va.accent));
 }

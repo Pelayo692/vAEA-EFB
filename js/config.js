@@ -8,7 +8,7 @@ export const CONFIG = {
     // Identificador de tu VA en vAMSYS (p. ej. "VTA3187", lo ves en Orwell). Si lo rellenas, la EFB
     // rechaza pilotos cuyo perfil indique otra aerolínea.
     vamsysId: '',
-    accent: '#46b8ff', // color de marca (se usa en botones, selección, ruta activa)
+    accent: '#2d69e1', // color de marca (se usa en botones, selección, ruta activa)
     logoUrl: 'icons/icon-192.png',       // opcional: URL/ruta a un logo (SVG o PNG) para la barra superior
   },
 

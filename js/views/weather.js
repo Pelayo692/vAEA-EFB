@@ -20,8 +20,8 @@ function windRose(wind, rwyHdg) {
   s.append(svg('circle', { r: 44, fill: 'none', stroke: 'var(--line)', 'stroke-width': 2 }));
   ['N', 'E', 'S', 'O'].forEach((t, i) => s.append(svg('text', { x: Math.sin(i * Math.PI / 2) * 37, y: -Math.cos(i * Math.PI / 2) * 37 + 4, 'text-anchor': 'middle', fill: 'var(--muted)', style: 'font-size:11px' }, t)));
   if (rwyHdg !== null) s.append(svg('line', { x1: 0, y1: 26, x2: 0, y2: -26, stroke: 'var(--muted)', 'stroke-width': 8, 'stroke-linecap': 'round', opacity: 0.45, transform: `rotate(${rwyHdg})` }));
-  if (wind && !wind.vrb && wind.dir !== null && wind.spd > 0) s.append(svg('g', { transform: `rotate(${wind.dir + 180})` }, svg('line', { x1: 0, y1: -30, x2: 0, y2: 24, stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-linecap': 'round' }), svg('path', { d: 'M-8 12 L0 26 L8 12 Z', fill: 'var(--accent)' })));
-  else if (wind?.vrb) s.append(svg('text', { x: 0, y: 5, 'text-anchor': 'middle', fill: 'var(--accent)', style: 'font-size:14px;font-weight:700' }, 'VRB'));
+  if (wind && !wind.vrb && wind.dir !== null && wind.spd > 0) s.append(svg('g', { transform: `rotate(${wind.dir + 180})` }, svg('line', { x1: 0, y1: -30, x2: 0, y2: 24, stroke: 'var(--accent-fg)', 'stroke-width': 3, 'stroke-linecap': 'round' }), svg('path', { d: 'M-8 12 L0 26 L8 12 Z', fill: 'var(--accent-fg)' })));
+  else if (wind?.vrb) s.append(svg('text', { x: 0, y: 5, 'text-anchor': 'middle', fill: 'var(--accent-fg)', style: 'font-size:14px;font-weight:700' }, 'VRB'));
   return s;
 }
 
