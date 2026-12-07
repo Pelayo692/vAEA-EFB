@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnóstico de vAMSYS</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; background: #0e151b; color: #e3e9ee; }
+  h1 { font-size: 1.3rem; }
+  button { font: inherit; padding: .5rem 1rem; border-radius: 6px; border: 0; background: #46b8ff; color: #04131c; cursor: pointer; margin-right: .5rem; }
+  pre { background: #16212a; padding: .75rem; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; }
+  .ok { color: #6fdc8c } .bad { color: #ff8a80 }
+</style>
+</head>
+<body>
+<h1>Diagnóstico de vAMSYS</h1>
+<p>Primero inicia sesión en la EFB (misma ventana del navegador). Después pulsa el botón. Copia el resultado y pégalo en el chat. No incluye el token ni tu correo.</p>
+<button id="run">Probar conexión</button><button id="copy" disabled>Copiar resultado</button>
+<pre id="out">Pulsa "Probar conexión".</pre>
+<script type="module">
+import { CONFIG } from './js/config.js';
+const out = document.getElementById('out');
+const copyBtn = document.getElementById('copy');
+const HIDE = /^(email|e-mail|name|first_name|last_name|full_name|phone|discord|ip|address|avatar|password|token|access_token|refresh_token)$/i;
+const redact = (v) => {
+  if (Array.isArray(v)) return v.slice(0, 2).map(redact).concat(v.length > 2 ? [`… (${v.length} elementos en total)`] : []);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, HIDE.test(k) ? '[oculto]' : redact(x)]));
+  if (typeof v === 'string') return v.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[correo]').replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[token]');
+  return v;
+};
+function token() {
+  try { const t = JSON.parse(localStorage.getItem('efb.vamsys.token') || 'null'); return t && t.access_token ? t : null; } catch { return null; }
+}
+async function probe(path, t) {
+  const url = CONFIG.vamsys.apiBase + path;
+  try {
+    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + t.access_token, Accept: 'application/json' } });
+    const text = await res.text();
+    let body; try { body = JSON.stringify(redact(JSON.parse(text)), null, 2); } catch { body = text.slice(0, 400); }
+    return `${res.ok ? '✔' : '✘'} GET ${path} → HTTP ${res.status}\n${body.slice(0, 3500)}\n`;
+  } catch (e) {
+    return `✘ GET ${path} → la petición no llegó (${e.name}: ${e.message}). Suele ser CORS o red.\n`;
+  }
+}
+document.getElementById('run').onclick = async () => {
+  const t = token();
+  if (!t) { out.textContent = 'No hay sesión guardada. Entra primero con vAMSYS en la EFB y vuelve a esta página.'; return; }
+  out.textContent = 'Probando…';
+  const lines = [`EFB: ${location.origin}${location.pathname}`, `Client ID: ${CONFIG.vamsys.clientId}`, `Scopes pedidos: ${CONFIG.vamsys.scopes}`, `Scope del token: ${t.scope || '(no indicado)'}`, `Caduca: ${t.expires_at ? new Date(t.expires_at).toISOString() : '?'}`, ''];
+  for (const p of ['/user', '/profile', '/bookings', '/me', '/pilot']) lines.push(await probe(p, t));
+  out.textContent = lines.join('\n');
+  copyBtn.disabled = false;
+};
+copyBtn.onclick = async () => { try { await navigator.clipboard.writeText(out.textContent); copyBtn.textContent = 'Copiado'; } catch { const r = document.createRange(); r.selectNodeContents(out); getSelection().removeAllRanges(); getSelection().addRange(r); } };
+</script>
+</body>
+</html>
