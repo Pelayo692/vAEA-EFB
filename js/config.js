@@ -15,7 +15,7 @@ export const CONFIG = {
   vamsys: {
     // Crea un cliente "Pilot API" en Orwell → Settings → API → API v3 y pega aquí su Client ID.
     // Redirect URI a registrar: la URL exacta donde publiques esta app (HTTPS).
-    clientId: '',
+    clientId: '1520',
     authorizeUrl: 'https://vamsys.io/oauth/authorize',
     tokenUrl: 'https://vamsys.io/oauth/token',
     apiBase: 'https://vamsys.io/api/v3/pilot',
