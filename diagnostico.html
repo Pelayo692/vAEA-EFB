@@ -36,10 +36,10 @@ async function probe(path, t) {
   try {
     const res = await fetch(url, { headers: { Authorization: 'Bearer ' + t.access_token, Accept: 'application/json' } });
     const text = await res.text();
-    let body; try { body = JSON.stringify(redact(JSON.parse(text)), null, 2); } catch { body = text.slice(0, 400); }
-    return `${res.ok ? '✔' : '✘'} GET ${path} → HTTP ${res.status}\n${body.slice(0, 3500)}\n`;
+    let body, json = null; try { json = JSON.parse(text); body = JSON.stringify(redact(json), null, 2); } catch { body = text.slice(0, 400); }
+    return { json, text: `${res.ok ? '✔' : '✘'} GET ${path} → HTTP ${res.status}\n${body.slice(0, 3500)}\n` };
   } catch (e) {
-    return `✘ GET ${path} → la petición no llegó (${e.name}: ${e.message}). Suele ser CORS o red.\n`;
+    return { json: null, text: `✘ GET ${path} → la petición no llegó (${e.name}: ${e.message}). Suele ser CORS o red.\n` };
   }
 }
 document.getElementById('run').onclick = async () => {
@@ -47,7 +47,13 @@ document.getElementById('run').onclick = async () => {
   if (!t) { out.textContent = 'No hay sesión guardada. Entra primero con vAMSYS en la EFB y vuelve a esta página.'; return; }
   out.textContent = 'Probando…';
   const lines = [`EFB: ${location.origin}${location.pathname}`, `Client ID: ${CONFIG.vamsys.clientId}`, `Scopes pedidos: ${CONFIG.vamsys.scopes}`, `Scope del token: ${t.scope || '(no indicado)'}`, `Caduca: ${t.expires_at ? new Date(t.expires_at).toISOString() : '?'}`, ''];
-  for (const p of ['/user', '/profile', '/bookings', '/me', '/pilot']) lines.push(await probe(p, t));
+  let bk = null;
+  for (const p of ['/user', '/profile', '/bookings']) { const r = await probe(p, t); lines.push(r.text); if (p === '/bookings') bk = r.json && r.json.data && r.json.data[0]; }
+  if (bk) {
+    lines.push('--- Búsqueda de aeropuertos, flota y avión por su id ---\n');
+    const extra = [`/airports/${bk.departure_id}`, `/airports/${bk.arrival_id}`, `/airports`, `/fleet/${bk.fleet_id}`, `/fleet`, `/aircraft/${bk.aircraft_id}`, `/routes/${bk.route_id}`, `/bookings/${bk.id}`, `/bookings?include=departure,arrival,aircraft,fleet`];
+    for (const p of extra) lines.push((await probe(p, t)).text);
+  }
   out.textContent = lines.join('\n');
   copyBtn.disabled = false;
 };
