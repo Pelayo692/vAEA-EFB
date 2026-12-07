@@ -29,8 +29,8 @@ export function normalizePilot(userJson, profileJson) {
     rank: pick(p, ['rank.name', 'rank', 'rank_name'], ''),
     hours: num(pick(p, ['hours', 'flight_hours', 'total_hours', 'stats.hours'])),
     // Identificador de la aerolínea, si la API lo expone (para bloquear la EFB a una sola VA).
-    vaId: pick(p, ['airline.identifier', 'airline.code', 'virtual_airline.identifier', 'va.identifier', 'airline_identifier', 'airline.id'],
-      pick(u, ['airline.identifier', 'airline.code', 'airline_identifier'], null)),
+    vaId: pick(p, ['airline.identifier', 'airline.code', 'virtual_airline.identifier', 'va.identifier', 'airline_identifier', 'airline.id', 'airline_id'],
+      pick(u, ['airline.identifier', 'airline.code', 'airline_identifier', 'pilot.airline_id', 'airline_id'], null)),
     vaName: pick(p, ['airline.name', 'virtual_airline.name', 'va.name'], ''),
     simbriefUser: pick(p, ['simbrief_username', 'simbrief.username', 'simbrief_id'], ''),
   };
@@ -69,22 +69,25 @@ export function normalizeBooking(raw) {
       type: String(pick(acObj, ['type_code', 'icao', 'icao_code', 'fleet.type_code', 'fleet.icao'], pick(b, ['fleet.type_code', 'fleet.icao', 'aircraft_type'], ''))).toUpperCase(),
       name: String(pick(acObj, ['name', 'fleet.name'], pick(b, ['fleet.name'], ''))),
     },
-    route: String(pick(b, ['route_string', 'routing', 'route.routing', 'route.route', 'flight_plan.route'], typeof b.route === 'string' ? b.route : '')),
+    route: String(pick(b, ['user_route', 'route_string', 'routing', 'route.routing', 'route.route', 'flight_plan.route'], typeof b.route === 'string' ? b.route : '')),
     cruiseAlt: num(pick(b, ['altitude', 'cruise_altitude', 'route.altitude'])),
     pax: num(pick(b, ['passengers', 'pax', 'load.passengers'])),
     cargo: num(pick(b, ['cargo', 'freight', 'load.cargo'])),
     depTimeMs: toMs(pick(b, ['departure_time', 'scheduled_departure', 'sobt', 'std', 'route.departure_time'])),
-    status: String(pick(b, ['status', 'state'], '')),
+    costIndex: num(pick(b, ['cost_index', 'costIndex'])),
+    arrTimeMs: toMs(pick(b, ['arrival_time', 'scheduled_arrival', 'sta'])),
+    network: String(pick(b, ['network'], '')),
+    ids: { dep: pick(b, ['departure_id'], null), arr: pick(b, ['arrival_id'], null), fleet: pick(b, ['fleet_id'], null), aircraft: pick(b, ['aircraft_id'], null), route: pick(b, ['route_id'], null) },
+    status: String(pick(b, ['status', 'state', 'type'], '')),
     ofp: null,
   };
 }
 
 export async function loadPilot() {
-  const [user, profile] = await Promise.all([
-    api(CONFIG.vamsys.endpoints.user).catch(() => null),
-    api(CONFIG.vamsys.endpoints.profile).catch((e) => { if (e.status === 401) throw e; return null; }),
-  ]);
-  if (!user && !profile) throw new Error('No se pudo leer el perfil de vAMSYS');
+  const errs = [];
+  const tryApi = (path) => api(path).catch((e) => { if (e.status === 401) throw e; errs.push(`${path}: ${e.status ? 'HTTP ' + e.status : 'sin respuesta (¿CORS?)'}`); return null; });
+  const [user, profile] = await Promise.all([tryApi(CONFIG.vamsys.endpoints.user), tryApi(CONFIG.vamsys.endpoints.profile)]);
+  if (!user && !profile) throw new Error(`No se pudo leer el perfil de vAMSYS (${errs.join('; ')}). Abre diagnostico.html para ver la respuesta.`);
   return normalizePilot(user, profile);
 }
 
