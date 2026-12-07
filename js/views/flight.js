@@ -53,7 +53,7 @@ export function mount(root, ctx) {
     const body = bookings.length
       ? bookings.map((b) => h('button', { class: 'booking', type: 'button', 'aria-current': String(flight?.id === b.id && flight?.source === 'vamsys'), onClick: async () => { await session.selectBooking(b); } },
         h('b', {}, b.callsign || b.flightNumber || 'Reserva'), h('small', {}, b.aircraft.type || ''),
-        h('small', {}, `${b.dep.icao || '????'} → ${b.arr.icao || '????'}`), h('small', {}, b.aircraft.reg || '')))
+        h('small', {}, `${b.dep.icao || '—'} → ${b.arr.icao || '—'}`), h('small', {}, b.aircraft.reg || '')))
       : [h('div', { class: 'panel-b muted' }, 'No hay reservas activas. Reserva un vuelo en vAMSYS y pulsa actualizar.')];
     return panel('Mis reservas', body, { actions: refresh, flush: true });
   }
@@ -69,7 +69,7 @@ export function mount(root, ctx) {
     return h('section', { class: 'strip', 'aria-label': 'Resumen del vuelo' },
       h('div', { class: 'cs' }, h('b', {}, flight.callsign || 'Sin indicativo'), h('small', {}, [flight.flightNumber && `Vuelo ${flight.flightNumber}`, flight.aircraft.type, flight.aircraft.reg].filter(Boolean).join(' · ') || 'Aeronave sin asignar')),
       h('div', { class: 'pair' },
-        h('div', { class: 'ends' }, h('div', {}, h('b', {}, flight.dep.icao || '????'), h('small', {}, flight.dep.name || ofp?.origin?.name || '')), h('div', {}, h('b', {}, flight.arr.icao || '????'), h('small', {}, flight.arr.name || ofp?.destination?.name || ''))),
+        h('div', { class: 'ends' }, h('div', {}, h('b', {}, flight.dep.icao || '—'), h('small', {}, flight.dep.name || ofp?.origin?.name || '')), h('div', {}, h('b', {}, flight.arr.icao || '—'), h('small', {}, flight.arr.name || ofp?.destination?.name || ''))),
         h('div', { class: 'rule', role: 'img', 'aria-label': 'Progreso del vuelo' }, h('div', { class: 'line' }), refs.rule.done, h('div', { class: 'end a' }), h('div', { class: 'end b' }), refs.rule.tod, refs.rule.plane)),
       h('div', { class: 'meta' },
         h('span', {}, 'Salida ', h('b', {}, dep ? fmtZ(dep) : '–')),
