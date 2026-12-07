@@ -2,7 +2,6 @@ import { h, icon, clear, svg, toast, append } from '../util.js';
 import { panel, empty, note, kvRows, limitRow, field, textInput } from '../ui.js';
 import { buildRoute, progress, findTod, windProfile } from '../nav.js';
 import { fmtWeight, fmtDur, fmtZ, fmtAlt, fmtNum, weightOut, wUnit } from '../fmt.js';
-import { icaoOk } from '../util.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -11,21 +10,9 @@ export function mount(root, ctx) {
   const view = h('div', { class: 'view stack' });
   root.append(view);
 
-  let route = null, tod = null, refs = {}, lastNext = -1, manualOpen = false;
+  let route = null, tod = null, refs = {}, lastNext = -1;
 
   const planeSvg = () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: PLANE }));
-
-  function actionsRow() {
-    const { settings, flight } = store.get();
-    const fileIn = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onChange: async (e) => {
-      const f = e.target.files?.[0]; if (!f) return;
-      try { session.loadOfpFromJson(await f.text()); toast('OFP cargado desde el archivo', 'ok'); } catch (err) { toast(err.message || 'No se pudo leer el archivo', 'error'); }
-      e.target.value = '';
-    } });
-    return h('div', { class: 'row' },
-      h('button', { class: 'btn', type: 'button', onClick: () => fileIn.click() }, icon('upload', 20), 'Cargar OFP (.json)'), fileIn,
-      h('button', { class: 'btn ghost', type: 'button', onClick: () => { manualOpen = !manualOpen; render(); } }, 'Vuelo manual'));
-  }
 
   /** Estado del plan de SimBrief: se carga solo; aquí solo se pide el usuario la primera vez. */
   function sbStatus() {
@@ -47,19 +34,6 @@ export function mount(root, ctx) {
         h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onClick: () => session.usePendingOfp() }, 'Usar ese plan igualmente')));
     }
     return note(h('span', {}, h('b', {}, 'Esperando el plan de SimBrief. '), `Despacha el vuelo${cs} en vAMSYS con "Dispatch via SimBrief"; aparecerá aquí solo.`));
-  }
-
-  function manualForm() {
-    const v = { callsign: '', dep: '', arr: '', type: '', reg: '' };
-    const mk = (key, label, ph, up = true, max = null) => field(label, textInput('', { upper: up, placeholder: ph, maxlength: max, name: key, onInput: (e) => { v[key] = e.target.value; } }));
-    return panel('Vuelo manual', h('div', { class: 'stack' },
-      h('div', { class: 'fields' }, mk('callsign', 'Indicativo', 'MAV1234'), mk('dep', 'Origen (ICAO)', 'LEMD', true, 4), mk('arr', 'Destino (ICAO)', 'LEBL', true, 4), mk('type', 'Tipo (ICAO)', 'A20N', true, 4), mk('reg', 'Matrícula', 'EC-MAV')),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onClick: async () => {
-        if (!icaoOk(v.dep) || !icaoOk(v.arr)) { toast('Origen y destino deben ser códigos ICAO de 4 letras', 'error'); return; }
-        manualOpen = false;
-        await session.setManualFlight(v);
-        toast('Vuelo creado', 'ok');
-      } }, 'Crear vuelo'), h('span', { class: 'muted' }, 'Sin plan no hay waypoints; se dibuja una línea directa entre aeropuertos.'))));
   }
 
   function bookingsPanel() {
@@ -214,11 +188,10 @@ export function mount(root, ctx) {
 
     if (!flight) {
       append(view, [
-        h('div', { class: 'row between' }, h('h1', { style: { fontSize: '24px' } }, pilot?.name ? `Hola, ${pilot.name.split(' ')[0]}` : 'Tu vuelo'), actionsRow()),
-        manualOpen ? manualForm() : null,
+        h('h1', { style: { fontSize: '24px' } }, pilot?.name ? `Hola, ${pilot.name.split(' ')[0]}` : 'Tu vuelo'),
         sbStatus(),
         bookingsPanel(),
-        panel('', empty('Todavía no hay vuelo', 'Elige una reserva de vAMSYS, espera al plan de SimBrief o crea un vuelo manual.'))]);
+        panel('', empty('Todavía no hay vuelo', 'Reserva un vuelo en vAMSYS y despáchalo con SimBrief: aparecerá aquí.'))]);
       return;
     }
 
@@ -226,8 +199,7 @@ export function mount(root, ctx) {
     refs.stats = h('div', {});
     refs.statsPlannedFn = () => statsPlanned(flight);
     refs.stats.append(statsPlanned(flight));
-    view.append(refs.stats, h('div', { class: 'row between' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : ''), actionsRow()));
-    if (manualOpen) view.append(manualForm());
+    view.append(refs.stats, h('div', { class: 'row' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : '')));
     if (flight.ofp?.times?.generatedMs && Date.now() - flight.ofp.times.generatedMs > 6 * 3600_000) view.append(note('Este plan se generó hace más de 6 horas. Revisa que sigue siendo válido (viento, combustible, NOTAM).', 'warn'));
     if (!flight.ofp) view.append(sbStatus());
 

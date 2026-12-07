@@ -81,7 +81,7 @@ Las checklists y los pesos incluidos son **genéricos de ejemplo**. Adáptalos a
 ## Si algo falla por CORS
 Si el navegador bloquea llamadas a vAMSYS, SimBrief o aviationweather.gov, despliega `proxy/worker.js` (Cloudflare
 Workers, gratis; instrucciones en el propio archivo) y pon su URL en `config.js → proxy.url`. La EFB solo lo usa como
-reserva cuando falla la petición directa. También puedes cargar un OFP desde un archivo `.json` (botón en Vuelo).
+reserva cuando falla la petición directa.
 
 ## Pruebas
 ```

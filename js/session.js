@@ -156,18 +156,6 @@ export function applyOfp(ofp, { silent = false, force = false } = {}) {
   return true;
 }
 
-export function loadOfpFromJson(text) {
-  const parsed = JSON.parse(text);
-  const ofp = normalizeOfp(parsed);
-  if (!ofp.origin.icao || !ofp.destination.icao) throw new Error('El archivo no parece un OFP de SimBrief (faltan origen y destino)');
-  return applyOfp(ofp, { force: true });
-}
-
-export function setManualFlight({ callsign, dep, arr, type, reg }) {
-  store.set({ flight: { source: 'manual', id: '', callsign: (callsign || '').toUpperCase(), flightNumber: '', dep: { icao: dep.toUpperCase(), name: '' }, arr: { icao: arr.toUpperCase(), name: '' }, aircraft: { type: (type || '').toUpperCase(), reg: (reg || '').toUpperCase(), name: '' }, route: '', cruiseAlt: null, ofp: null } });
-  return ensurePositions();
-}
-
 /** Para vuelos sin plan: busca las coordenadas de origen/destino y poder dibujar una línea directa. */
 export async function ensurePositions() {
   const f = store.get().flight;
