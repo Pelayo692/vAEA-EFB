@@ -54,6 +54,19 @@ document.getElementById('run').onclick = async () => {
     const extra = [`/airports/${bk.departure_id}`, `/airports/${bk.arrival_id}`, `/airports`, `/fleet/${bk.fleet_id}`, `/fleet`, `/aircraft/${bk.aircraft_id}`, `/routes/${bk.route_id}`, `/bookings/${bk.id}`, `/bookings?include=departure,arrival,aircraft,fleet`];
     for (const p of extra) lines.push((await probe(p, t)).text);
   }
+  lines.push('--- SimBrief: estructura del último plan ---\n');
+  try {
+    const user = JSON.parse(localStorage.getItem('efb.v1') || '{}').settings?.simbriefUser;
+    if (!user) lines.push('Sin usuario de SimBrief guardado.\n');
+    else {
+      const r = await fetch('https://www.simbrief.com/api/xml.fetcher.php?json=v2&username=' + encodeURIComponent(user));
+      const o = await r.json();
+      const short = (v) => (v && typeof v === 'object' ? JSON.stringify(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' && x.length > 50 ? x.slice(0, 50) + '…' : (x && typeof x === 'object' ? '{…}' : x)]))) : v);
+      lines.push('HTTP ' + r.status, 'claves de primer nivel: ' + Object.keys(o).join(', '));
+      for (const k of ['origin', 'destination', 'times', 'aircraft', 'atc']) lines.push(k + ': ' + short(o[k]));
+      lines.push('general: ' + short(o.general), 'fuel: ' + short(o.fuel), '');
+    }
+  } catch (e) { lines.push('SimBrief: ' + e.name + ': ' + e.message + '\n'); }
   out.textContent = lines.join('\n');
   copyBtn.disabled = false;
 };
