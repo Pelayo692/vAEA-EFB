@@ -15,6 +15,7 @@
 <body>
 <h1>Diagnóstico de vAMSYS</h1>
 <p>Primero inicia sesión en la EFB (misma ventana del navegador). Después pulsa el botón. Copia el resultado y pégalo en el chat. No incluye el token ni tu correo.</p>
+<p><label>Usuario de SimBrief (solo si no está guardado en este navegador): <input id="sbuser" type="text" autocomplete="off" style="font:inherit;padding:.3rem .5rem;border-radius:6px;border:1px solid #46576a;background:#16212a;color:inherit"></label></p>
 <button id="run">Probar conexión</button><button id="copy" disabled>Copiar resultado</button>
 <pre id="out">Pulsa "Probar conexión".</pre>
 <script type="module">
@@ -56,8 +57,8 @@ document.getElementById('run').onclick = async () => {
   }
   lines.push('--- SimBrief: estructura del último plan ---\n');
   try {
-    const user = JSON.parse(localStorage.getItem('efb.v1') || '{}').settings?.simbriefUser;
-    if (!user) lines.push('Sin usuario de SimBrief guardado.\n');
+    const user = document.getElementById('sbuser').value.trim() || JSON.parse(localStorage.getItem('efb.v1') || '{}').settings?.simbriefUser;
+    if (!user) lines.push('Sin usuario de SimBrief: escríbelo en el campo de arriba y vuelve a pulsar.\n');
     else {
       const r = await fetch('https://www.simbrief.com/api/xml.fetcher.php?json=v2&username=' + encodeURIComponent(user));
       const o = await r.json();
