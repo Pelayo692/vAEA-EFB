@@ -64,6 +64,7 @@ document.getElementById('run').onclick = async () => {
       const o = await r.json();
       const short = (v) => (v && typeof v === 'object' ? JSON.stringify(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' && x.length > 50 ? x.slice(0, 50) + '…' : (x && typeof x === 'object' ? '{…}' : x)]))) : v);
       lines.push('HTTP ' + r.status, 'claves de primer nivel: ' + Object.keys(o).join(', '));
+      if (o.fetch) lines.push('fetch: ' + JSON.stringify(o.fetch));
       for (const k of ['origin', 'destination', 'times', 'aircraft', 'atc']) lines.push(k + ': ' + short(o[k]));
       lines.push('general: ' + short(o.general), 'fuel: ' + short(o.fuel), '');
     }
