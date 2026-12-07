@@ -3,8 +3,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 export const CONFIG = {
   va: {
-    name: 'Mi Aerolínea Virtual',
-    short: 'MAV',
+    name: 'Virtual Air Europa',
+    short: 'vAEA',
     // Identificador de tu VA en vAMSYS (p. ej. "VTA3187", lo ves en Orwell). Si lo rellenas, la EFB
     // rechaza pilotos cuyo perfil indique otra aerolínea.
     vamsysId: '',
