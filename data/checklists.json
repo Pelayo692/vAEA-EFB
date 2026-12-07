@@ -1,0 +1,92 @@
+{
+  "_nota": "Checklists genéricas de ejemplo (formato 'Elemento|Respuesta'). No sustituyen al manual de tu avión ni al de tu aerolínea: edita este archivo para adaptarlas a tu operación.",
+  "lists": [
+    {
+      "id": "jet", "name": "Reactor genérico", "types": [],
+      "phases": [
+        { "id": "prep", "name": "Preparación", "items": [
+          "Documentos y OFP|Revisados", "Meteorología y NOTAM|Revisados", "Combustible|Según plan", "Pesos y centrado|Introducidos",
+          "Ruta en FMS|Cargada y verificada", "Base de datos de navegación|Vigente", "Altímetros|Ajustados" ] },
+        { "id": "start", "name": "Antes de arrancar", "items": [
+          "Puertas|Cerradas", "Baliza (beacon)|On", "Bombas de combustible|On", "Freno de estacionamiento|Puesto", "Autorización ATC|Recibida", "Briefing de salida|Completado" ] },
+        { "id": "taxi", "name": "Antes de rodar", "items": [
+          "Anti-hielo|Según necesidad", "Mandos de vuelo|Comprobados", "Flaps|Para despegue", "Compensador|Ajustado", "Autorización de rodaje|Recibida", "Luces de rodaje|On" ] },
+        { "id": "to", "name": "Antes del despegue", "items": [
+          "Briefing de despegue|Completado", "Pista|Confirmada", "Datos de despegue|Introducidos", "Transpondedor|TA/RA", "Luces exteriores|On", "Autorización de despegue|Recibida" ] },
+        { "id": "climb", "name": "Después del despegue", "items": [
+          "Tren de aterrizaje|Arriba", "Flaps|Retraídos", "Luces de aterrizaje|Según necesidad", "Altímetros|STD en altitud de transición" ] },
+        { "id": "cruise", "name": "Crucero", "items": [
+          "Combustible|Comprobado contra plan", "Sistemas|Normales", "Meteorología en ruta y destino|Revisada" ] },
+        { "id": "descent", "name": "Descenso y aproximación", "items": [
+          "ATIS / METAR destino|Recibido", "Datos de aterrizaje|Introducidos", "Briefing de aproximación|Completado", "Altímetros|QNH ajustado", "Cinturones|On", "Autofreno|Según procedimiento" ] },
+        { "id": "land", "name": "Aterrizaje", "items": [
+          "Tren de aterrizaje|Abajo", "Flaps|Configuración de aterrizaje", "Spoilers|Armados", "Autorización de aterrizaje|Recibida" ] },
+        { "id": "after", "name": "Después de aterrizar", "items": [
+          "Spoilers|Desarmados", "Flaps|Retraídos", "Luces de aterrizaje|Off", "Transpondedor|Standby", "APU|Según necesidad" ] },
+        { "id": "park", "name": "Estacionamiento", "items": [
+          "Freno de estacionamiento|Puesto", "Motores|Parados", "Baliza (beacon)|Off", "Cinturones|Off", "Bombas de combustible|Off", "Cabina|Asegurada" ] }
+      ]
+    },
+    {
+      "id": "a320", "name": "Familia A320 (genérica)", "types": ["A320", "A20N", "A21N", "A319", "A321"],
+      "phases": [
+        { "id": "prep", "name": "Preparación de cabina", "items": [
+          "Baterías|Auto / comprobadas", "ADIRS|NAV", "MCDU|Ruta y rendimiento introducidos", "Combustible|Cantidad comprobada", "Datos de despegue|Introducidos" ] },
+        { "id": "start", "name": "Antes de arrancar", "items": [
+          "Preparación de cabina|Completada", "Carenados y pasadores del tren|Retirados", "Señales|On / Auto", "ADIRS|NAV", "Cantidad de combustible|___ kg", "Datos de despegue|Introducidos", "Referencia barométrica|Ajustada", "Ventanillas y puertas|Cerradas", "Baliza|On", "Palancas de empuje|Ralentí", "Freno de estacionamiento|Según necesidad" ] },
+        { "id": "after-start", "name": "Después de arrancar", "items": [
+          "Anti-hielo|Según necesidad", "ECAM STATUS|Comprobado", "Compensador de cabeceo|Ajustado", "Compensador de timón|Cero" ] },
+        { "id": "to", "name": "Antes del despegue", "items": [
+          "Mandos de vuelo|Comprobados", "Flaps|Ajustados", "ECAM MEMO|T.O. sin azul", "Transpondedor|TA/RA", "Pista|Confirmada" ] },
+        { "id": "climb", "name": "Después del despegue", "items": [
+          "Tren de aterrizaje|Arriba", "Flaps|Retraídos", "Packs|On", "Referencia barométrica|STD" ] },
+        { "id": "appr", "name": "Aproximación", "items": [
+          "Briefing|Confirmado", "ECAM STATUS|Comprobado", "Cinturones|On", "Referencia barométrica|Ajustada", "MDA/DH|Ajustado", "Modo de motores|Según necesidad" ] },
+        { "id": "land", "name": "Aterrizaje", "items": [
+          "ECAM MEMO|Aterrizaje sin azul", "Autofreno|Según briefing" ] },
+        { "id": "after", "name": "Después de aterrizar", "items": [
+          "Spoilers|Desarmados", "Flaps|Retraídos", "Radar / PWS|Off", "APU|Según necesidad" ] },
+        { "id": "park", "name": "Parada", "items": [
+          "APU / alimentación exterior|Conectado", "Motores|Parados", "Baliza|Off", "Cinturones|Off", "Bombas de combustible|Off", "Freno de estacionamiento|Puesto" ] }
+      ]
+    },
+    {
+      "id": "b737", "name": "Familia 737NG/MAX (genérica)", "types": ["B737", "B738", "B739", "B38M", "B39M", "B736"],
+      "phases": [
+        { "id": "prep", "name": "Preparación de cabina", "items": [
+          "Alimentación eléctrica|Establecida", "IRS|NAV", "CDU|Preflight completado", "Combustible|Cantidad comprobada" ] },
+        { "id": "start", "name": "Antes de arrancar", "items": [
+          "Preparación de cabina|Completada", "Combustible|___ kg, bombas On", "Señales de pasajeros|Ajustadas", "Ventanillas|Cerradas", "MCP|V2, rumbo y altitud ajustados", "Velocidades de despegue|V1, VR, V2 ajustadas", "CDU|Preflight completado", "Compensadores de alerón y timón|Libres y a cero", "Briefing de rodaje y despegue|Completado", "Luz anticolisión|On", "Freno de estacionamiento|Puesto" ] },
+        { "id": "taxi", "name": "Antes de rodar", "items": [
+          "Generadores|On", "Calefacción de sondas|On", "Anti-hielo|Según necesidad", "Válvula de aislamiento|Auto", "Palancas de arranque|Ralentí", "Autofreno|RTO", "Mandos de vuelo|Comprobados", "Equipos de tierra|Libres" ] },
+        { "id": "to", "name": "Antes del despegue", "items": [
+          "Flaps|___ (luz verde)", "Compensador del estabilizador|___ unidades", "Transpondedor|TA/RA", "Pista|Confirmada" ] },
+        { "id": "climb", "name": "Después del despegue", "items": [
+          "Tren de aterrizaje|Arriba y OFF", "Flaps|Retraídos", "Packs|Auto", "Altímetros|STD" ] },
+        { "id": "descent", "name": "Descenso", "items": [
+          "Recall|Comprobado", "Autofreno|Ajustado", "Datos de aterrizaje|VREF y mínimos ajustados", "Briefing de aproximación|Completado" ] },
+        { "id": "appr", "name": "Aproximación", "items": [ "Altímetros|QNH ajustado", "Cinturones|On" ] },
+        { "id": "land", "name": "Aterrizaje", "items": [
+          "Spoilers|Armados", "Tren de aterrizaje|Abajo", "Flaps|___ (luz verde)" ] },
+        { "id": "park", "name": "Parada", "items": [
+          "Freno de estacionamiento|Puesto", "Palancas de arranque|Corte", "Baliza|Off", "Bombas de combustible|Off", "Alimentación eléctrica|Según necesidad" ] }
+      ]
+    },
+    {
+      "id": "c172", "name": "Aviación ligera (tipo C172)", "types": ["C172", "C152", "C182", "P28A", "DA40"],
+      "phases": [
+        { "id": "pre", "name": "Prevuelo exterior e interior", "items": [
+          "Documentos|A bordo", "Combustible|Cantidad y calidad", "Aceite|Nivel correcto", "Superficies de control|Libres", "Cinturones|Ajustados", "Frenos|Comprobados" ] },
+        { "id": "start", "name": "Arranque", "items": [
+          "Mezcla|Rica", "Cebador|Según temperatura", "Zona de hélice|Libre", "Master|On", "Baliza|On", "Magnetos|Both", "Presión de aceite|Verde" ] },
+        { "id": "to", "name": "Antes del despegue", "items": [
+          "Prueba de motor|Realizada", "Magnetos|Comprobados", "Flaps|Para despegue", "Compensador|Despegue", "Mandos|Libres y correctos", "Puertas y cinturones|Cerrados" ] },
+        { "id": "cruise", "name": "Crucero", "items": [ "Potencia|Ajustada", "Mezcla|Ajustada", "Combustible|Comprobado" ] },
+        { "id": "land", "name": "Antes del aterrizaje", "items": [
+          "Combustible|Selector en BOTH", "Mezcla|Rica", "Flaps|Según aproximación", "Cinturones|Ajustados" ] },
+        { "id": "park", "name": "Parada", "items": [
+          "Mezcla|Corte", "Magnetos|Off", "Master|Off", "Freno de estacionamiento|Puesto" ] }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "_nota": "Valores de referencia aproximados (kg). Si hay OFP de SimBrief se usan sus límites; esto solo rellena huecos. Tu addon puede diferir: edita este archivo con los datos de tu flota.",
+  "profiles": [
+    { "type": "A320", "name": "Airbus A320-200", "oew": 42600, "mzfw": 62500, "mtow": 78000, "mlw": 66000, "fuelCap": 18700, "burnPerHour": 2500, "family": "a320" },
+    { "type": "A20N", "name": "Airbus A320neo", "oew": 44300, "mzfw": 64300, "mtow": 79000, "mlw": 67400, "fuelCap": 18700, "burnPerHour": 2200, "family": "a320" },
+    { "type": "A21N", "name": "Airbus A321neo", "oew": 50100, "mzfw": 73800, "mtow": 97000, "mlw": 79200, "fuelCap": 23700, "burnPerHour": 2600, "family": "a320" },
+    { "type": "B738", "name": "Boeing 737-800", "oew": 41400, "mzfw": 62700, "mtow": 79000, "mlw": 65300, "fuelCap": 20800, "burnPerHour": 2500, "family": "b737" },
+    { "type": "B38M", "name": "Boeing 737 MAX 8", "oew": 45100, "mzfw": 65900, "mtow": 82200, "mlw": 69300, "fuelCap": 20800, "burnPerHour": 2300, "family": "b737" },
+    { "type": "C172", "name": "Cessna 172", "oew": 770, "mzfw": 1157, "mtow": 1157, "mlw": 1157, "fuelCap": 144, "burnPerHour": 21, "family": "c172" }
+  ]
+}

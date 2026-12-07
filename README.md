@@ -1,1 +1,110 @@
-# vAEA-EFB
+# EFB para tu aerolínea virtual (vAMSYS Pegasus)
+
+Bolsa de vuelo electrónica (EFB) web para tablet, móvil o segundo monitor. Se conecta a **vAMSYS** para traer
+las reservas del piloto y a **SimBrief** para el plan de vuelo. Funciona con cualquier simulador (MSFS, X-Plane,
+P3D…) porque no depende de ninguno: para ver el avión en el mapa usa un pequeño "puente" opcional (ver más abajo).
+
+**Qué incluye:** plan de vuelo con waypoints, combustible, pesos y viento en ruta · mapa con ruta, avión en vivo y
+aeropuertos coloreados por categoría de vuelo · METAR/TAF decodificados con viento cruzado y altitud densidad ·
+cálculos (pesos y centrado, pista y Vapp, descenso, combustible, conversiones, TAS/Mach) · visor de PDF e imágenes
+con modo noche · checklists interactivas · modo noche/día · instalable como app (PWA).
+
+Es una web estática: sin servidor, sin base de datos, sin compilar. Solo necesitas alojar la carpeta con HTTPS.
+
+---
+
+## Puesta en marcha (≈15 minutos)
+
+### 1. Crear el cliente OAuth en vAMSYS
+Necesitas ser **Owner** de la VA, y la VA debe tener **suscripción activa** (en periodo de prueba no hay acceso a la API).
+
+1. Orwell → **Settings → API → API v3 → New Client → Pilot API (Authorization Code + PKCE)**.
+2. **Redirect URI:** la URL exacta donde publicarás la EFB, p. ej. `https://efb.tuva.com/` (HTTPS, sin `#`).
+3. **Privacy Policy URL:** una política de privacidad pública que explique qué datos del piloto se usan.
+4. **Scopes:** identidad, perfil, vuelos (los que pide `js/config.js`: `identity:basic pilot:read flights:read`).
+5. Guarda y copia el **Client ID**. Después, como Owner, pulsa **Attest & Activate**: hasta entonces los pilotos no
+   pueden autorizar el cliente.
+
+### 2. Configurar la EFB
+Edita **solo** `js/config.js`:
+- `va.name`, `va.short`, `va.accent` (color de marca) y `va.logoUrl`.
+- `va.vamsysId`: el identificador de tu VA (p. ej. `VTA3187`, lo ves en Orwell). Si la API lo expone en el perfil,
+  la EFB rechaza a pilotos de otra aerolínea.
+- `vamsys.clientId`: el Client ID del paso anterior.
+- `allowDemo: false` para producción (quita el botón de demostración).
+- `documents`: manuales de la VA que quieras ofrecer en "Cartas".
+
+### 3. Publicar
+Sube la carpeta a cualquier hosting estático con HTTPS: GitHub Pages, Cloudflare Pages, Netlify, tu propio servidor…
+La URL final debe coincidir con el Redirect URI. Para probar en local: `python3 -m http.server 8080` y usa
+`http://localhost:8080/` solo en modo demostración (vAMSYS exige HTTPS en el Redirect URI).
+
+### 4. Cada piloto
+1. Abre la EFB e inicia sesión con vAMSYS.
+2. En **Ajustes → SimBrief** escribe su usuario de SimBrief (el alias de Navigraph o el ID numérico).
+3. Flujo de vuelo: reserva y **despacha en vAMSYS con "Dispatch via SimBrief"** → en la EFB pulsa **Actualizar plan de SimBrief**.
+   vAMSYS genera el plan en la cuenta SimBrief del piloto, y la EFB lee "el último plan". Si el plan no coincide con la
+   reserva (otro origen/destino), la EFB avisa en lugar de cargarlo.
+
+---
+
+## Cómo se limita a tu aerolínea
+- El cliente OAuth se crea **dentro de tu VA** y lo activas tú: un piloto de otra VA no puede autorizarlo.
+- Además, si pones `va.vamsysId`, se comprueba el perfil tras el acceso.
+- Honestidad: todo lo que está en `js/config.js` lo ve cualquiera que abra la web. Quien copie los archivos no obtiene
+  datos de tu VA (no tiene tu cliente activado), pero podría usar las herramientas de cálculo con otra configuración.
+  Tu protección real es que el cliente OAuth sea tuyo.
+
+## Conectar el simulador (posición en el mapa)
+Un navegador no puede leer MSFS/X-Plane/P3D directamente. La EFB acepta un **WebSocket local** (Ajustes → Simulador →
+Puente al simulador, por defecto `ws://localhost:8765`) que envíe este JSON al menos una vez por segundo:
+
+```json
+{ "lat": 40.47, "lon": -3.56, "alt_ft": 2100, "gs_kt": 160, "hdg_deg": 321, "vs_fpm": 0, "on_ground": false, "fuel_kg": 5400 }
+```
+
+- Para probarlo ya: `node bridge/mock-bridge.mjs` (vuelo simulado, sin dependencias).
+- Para un simulador real hace falta un programa pequeño por simulador (SimConnect en MSFS/P3D, UDP o API web en
+  X-Plane) que envíe ese JSON. Está fuera de esta entrega; el formato es la interfaz.
+- Sin puente, la EFB funciona igual salvo el avión en vivo y el progreso del vuelo.
+
+## Personalizar
+| Qué | Dónde |
+|---|---|
+| Marca, colores, vAMSYS, documentos | `js/config.js` |
+| Checklists (por familia de avión) | `data/checklists.json` — formato `"Elemento\|Respuesta"` |
+| Pesos de referencia por tipo | `data/aircraft.json` (se usan solo si no hay OFP) |
+| Mapa base | `js/config.js → map.tiles` |
+
+Las checklists y los pesos incluidos son **genéricos de ejemplo**. Adáptalos al manual de tu flota y de tu aerolínea.
+
+## Si algo falla por CORS
+Si el navegador bloquea llamadas a vAMSYS, SimBrief o aviationweather.gov, despliega `proxy/worker.js` (Cloudflare
+Workers, gratis; instrucciones en el propio archivo) y pon su URL en `config.js → proxy.url`. La EFB solo lo usa como
+reserva cuando falla la petición directa. También puedes cargar un OFP desde un archivo `.json` (botón en Vuelo).
+
+## Pruebas
+```
+node tests/core.test.mjs        # cálculos y METAR
+node tests/adapters.test.mjs    # SimBrief, vAMSYS, meteo, ruta
+node tests/e2e.cjs              # navegador real: OAuth PKCE, todas las vistas, móvil/tablet, puente
+```
+
+---
+
+## Qué está verificado y qué no
+**Verificado** (pruebas automáticas, con servicios externos simulados): flujo OAuth Authorization Code + PKCE (S256,
+sin secreto, `state`, limpieza de la URL), bloqueo por VA, lectura de reservas, normalizador del OFP, METAR/TAF,
+todos los cálculos, las siete vistas, diseño sin desbordes en móvil y tablet, puente WebSocket y pérdida de señal.
+
+**No verificado contra los servicios reales** (el entorno de desarrollo no tenía acceso a ellos):
+1. **Formato exacto de las respuestas de vAMSYS.** Las URL de OAuth y la base `https://vamsys.io/api/v3/pilot` con
+   `/user`, `/profile` y `/bookings` las confirmé en documentación y en proyectos de terceros, pero los nombres de
+   campo no. `js/vamsys.js` acepta varias variantes; si tu instancia usa otras, abre `/docs/pilot` en tu vAMSYS y añade
+   la ruta en `normalizeBooking`. Si tras iniciar sesión las reservas salen vacías o sin aeropuertos, es esto.
+2. **JSON v2 de SimBrief.** El normalizador sigue la estructura documentada del OFP; si algún dato sale vacío, descarga
+   el OFP real y revisa los nombres en `js/simbrief.js`.
+3. **CORS** de `vamsys.io/oauth/token` y de aviationweather.gov desde un navegador: si falla, usa el proxy.
+4. **Cálculos:** son aproximaciones para simulación (ISA, regla de 3°, etc.), **no para navegación real**. La velocidad de
+   despegue/aterrizaje y la longitud de pista necesaria se toman del FMS o del informe de pista de SimBrief (TLR); la
+   EFB no las inventa.

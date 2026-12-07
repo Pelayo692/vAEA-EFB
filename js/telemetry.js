@@ -1,0 +1,100 @@
+// Telemetría del simulador. Un navegador no puede hablar con el simulador, así que hay dos orígenes:
+//  · demo   → simula el vuelo sobre la ruta del plan (para probar y para demostraciones)
+//  · bridge → WebSocket a un programa local que lee tu simulador (MSFS, X-Plane, P3D…).
+// Mensaje JSON esperado del puente (una vez por segundo, o más):
+//   { "lat": 40.47, "lon": -3.56, "alt_ft": 2100, "gs_kt": 160, "hdg_deg": 321, "vs_fpm": 0, "on_ground": false, "fuel_kg": 5400 }
+import { pick, num } from './util.js';
+import { buildRoute, pointAt } from './nav.js';
+import { todPlan } from './calc.js';
+
+export const telemetry = {
+  mode: 'off',
+  status: 'off', // off | connecting | live | lost
+  data: null,
+  _subs: new Set(),
+  _timer: null, _ws: null, _lastMsg: 0, _watch: null,
+
+  subscribe(fn) { this._subs.add(fn); return () => this._subs.delete(fn); },
+  _emit() { this._subs.forEach((fn) => fn(this.data, this.status)); },
+
+  stop() {
+    clearInterval(this._timer); clearInterval(this._watch);
+    this._timer = null; this._watch = null;
+    if (this._ws) { this._ws.onclose = null; try { this._ws.close(); } catch { /* ya cerrado */ } this._ws = null; }
+    this.mode = 'off'; this.status = 'off'; this.data = null;
+    this._emit();
+  },
+
+  startBridge(url) {
+    this.stop();
+    this.mode = 'bridge';
+    const connect = () => {
+      this.status = 'connecting'; this._emit();
+      let ws;
+      try { ws = new WebSocket(url); } catch { this.status = 'lost'; this._emit(); return; }
+      this._ws = ws;
+      ws.onmessage = (ev) => {
+        try {
+          const m = JSON.parse(ev.data);
+          const lat = num(pick(m, ['lat', 'latitude'])), lon = num(pick(m, ['lon', 'lng', 'longitude']));
+          if (lat === null || lon === null) return;
+          this.data = {
+            lat, lon,
+            altFt: num(pick(m, ['alt_ft', 'altFt', 'altitude_ft', 'altitude'])),
+            gsKt: num(pick(m, ['gs_kt', 'gsKt', 'groundspeed', 'gs'])),
+            hdg: num(pick(m, ['hdg_deg', 'hdg', 'heading'])),
+            vsFpm: num(pick(m, ['vs_fpm', 'vsFpm', 'vs'])),
+            onGround: !!pick(m, ['on_ground', 'onGround'], false),
+            fuelKg: num(pick(m, ['fuel_kg', 'fuelKg'])),
+            t: Date.now(),
+          };
+          this._lastMsg = Date.now();
+          if (this.status !== 'live') this.status = 'live';
+          this._emit();
+        } catch { /* mensaje no válido: se ignora */ }
+      };
+      ws.onclose = () => { if (this.mode !== 'bridge') return; this.status = 'lost'; this._emit(); setTimeout(() => { if (this.mode === 'bridge') connect(); }, 3000); };
+      ws.onerror = () => { try { ws.close(); } catch { /* nada */ } };
+    };
+    connect();
+    this._watch = setInterval(() => {
+      if (this.status === 'live' && Date.now() - this._lastMsg > 5000) { this.status = 'lost'; this._emit(); }
+    }, 1000);
+  },
+
+  startDemo(flight, speed = 20) {
+    this.stop();
+    const route = buildRoute(flight);
+    if (route.pts.length < 2) return false;
+    this.mode = 'demo'; this.status = 'live';
+    const cruise = flight?.ofp?.cruiseAlt || flight?.cruiseAlt || 35000;
+    const dest = flight?.ofp?.destination?.elevFt ?? 0;
+    const orig = flight?.ofp?.origin?.elevFt ?? 0;
+    const tod = todPlan({ altFrom: cruise, altTo: dest, gsKt: 430 }).distNm;
+    const climb = Math.min(110, route.total * 0.25);
+    const fuel0 = flight?.ofp?.fuel?.ramp ? flight.ofp.fuel.ramp * (flight.ofp.units === 'lb' ? 0.4536 : 1) : 6000;
+    const burn = flight?.ofp?.fuel?.trip && route.total ? (flight.ofp.fuel.trip * (flight.ofp.units === 'lb' ? 0.4536 : 1)) / route.total : 4;
+    let along = 0, last = Date.now();
+    const tick = () => {
+      const now = Date.now(), dt = Math.min(2, (now - last) / 1000); last = now;
+      const frac = along / Math.max(1, route.total);
+      const todAt = Math.max(climb, route.total - tod);
+      const alt = along < climb ? orig + (cruise - orig) * (along / climb) : along > todAt ? dest + (cruise - dest) * Math.max(0, (route.total - along) / Math.max(1, route.total - todAt)) : cruise;
+      const gs = along < 3 ? 20 + along * 40 : along > route.total - 3 ? 150 : alt < 10000 ? 250 : 430;
+      along = Math.min(route.total, along + (gs / 3600) * dt * speed);
+      const p = pointAt(route, along);
+      this.data = {
+        lat: p.lat, lon: p.lon, altFt: Math.round(alt), gsKt: Math.round(gs), hdg: Math.round(p.hdg),
+        vsFpm: along < climb ? 1800 : along > todAt ? -1500 : 0,
+        onGround: along < 1.5 || along >= route.total - 0.5,
+        fuelKg: Math.max(0, fuel0 - burn * along), t: now,
+      };
+      void frac;
+      this._emit();
+      if (along >= route.total) { clearInterval(this._timer); this._timer = null; }
+    };
+    this._timer = setInterval(tick, 1000);
+    tick();
+    return true;
+  },
+};

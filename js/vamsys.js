@@ -1,0 +1,95 @@
+// Cliente de la Pilot API de vAMSYS + normalizadores.
+// OJO: la referencia OpenAPI vive en tu instancia (/docs/pilot). Los nombres de campo de abajo son
+// candidatos tolerantes: si tu API usa otros, añade la ruta a la lista correspondiente.
+import { CONFIG } from './config.js';
+import { netFetch } from './net.js';
+import { getAccessToken, logout } from './auth.js';
+import { pick, num, arr, toMs } from './util.js';
+
+async function api(path) {
+  const token = await getAccessToken();
+  const res = await netFetch(CONFIG.vamsys.apiBase + path, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+  if (res.status === 401) { logout(); throw Object.assign(new Error('La sesión ha caducado'), { status: 401 }); }
+  if (!res.ok) throw Object.assign(new Error(`vAMSYS respondió HTTP ${res.status}`), { status: res.status });
+  return res.json();
+}
+
+const unwrap = (j) => (j && typeof j === 'object' && 'data' in j ? j.data : j);
+
+export function normalizePilot(userJson, profileJson) {
+  const u = unwrap(userJson) || {};
+  const p = unwrap(profileJson) || {};
+  const first = pick(p, ['first_name', 'firstName', 'user.first_name'], pick(u, ['first_name', 'firstName'], ''));
+  const last = pick(p, ['last_name', 'lastName', 'user.last_name'], pick(u, ['last_name', 'lastName'], ''));
+  const name = pick(p, ['name', 'full_name', 'user.name'], pick(u, ['name', 'full_name'], `${first} ${last}`.trim()));
+  return {
+    id: pick(p, ['id', 'pilot_id'], pick(u, ['id'], null)),
+    username: pick(p, ['username', 'callsign', 'pilot.username'], pick(u, ['username'], '')),
+    name: name || 'Piloto',
+    rank: pick(p, ['rank.name', 'rank', 'rank_name'], ''),
+    hours: num(pick(p, ['hours', 'flight_hours', 'total_hours', 'stats.hours'])),
+    // Identificador de la aerolínea, si la API lo expone (para bloquear la EFB a una sola VA).
+    vaId: pick(p, ['airline.identifier', 'airline.code', 'virtual_airline.identifier', 'va.identifier', 'airline_identifier', 'airline.id'],
+      pick(u, ['airline.identifier', 'airline.code', 'airline_identifier'], null)),
+    vaName: pick(p, ['airline.name', 'virtual_airline.name', 'va.name'], ''),
+    simbriefUser: pick(p, ['simbrief_username', 'simbrief.username', 'simbrief_id'], ''),
+  };
+}
+
+/** Comprueba que el piloto pertenece a la VA configurada. Si la API no expone el dato, no puede bloquear. */
+export function checkVa(pilot) {
+  const want = String(CONFIG.va.vamsysId || '').trim().toUpperCase();
+  if (!want) return { ok: true, verified: false };
+  const got = pilot.vaId === null || pilot.vaId === undefined ? '' : String(pilot.vaId).trim().toUpperCase();
+  if (!got) return { ok: true, verified: false };
+  return got === want ? { ok: true, verified: true } : { ok: false, verified: true, got, want };
+}
+
+const icaoOf = (v) => {
+  if (!v) return '';
+  if (typeof v === 'string') return v.toUpperCase();
+  return String(pick(v, ['icao', 'icao_code', 'code', 'identifier', 'ident'], '')).toUpperCase();
+};
+
+export function normalizeBooking(raw) {
+  const b = raw || {};
+  const dep = pick(b, ['departure', 'departure_airport', 'dep', 'route.departure', 'route.departure_airport', 'origin']);
+  const arr_ = pick(b, ['arrival', 'arrival_airport', 'arr', 'route.arrival', 'route.arrival_airport', 'destination']);
+  const ac = pick(b, ['aircraft', 'airframe']);
+  const acObj = ac && typeof ac === 'object' ? ac : {};
+  return {
+    source: 'vamsys',
+    id: String(pick(b, ['id', 'booking_id', 'uuid'], '')),
+    callsign: String(pick(b, ['callsign', 'route.callsign', 'flight.callsign'], '')).toUpperCase(),
+    flightNumber: String(pick(b, ['flight_number', 'route.flight_number', 'flightNumber'], '')),
+    dep: { icao: icaoOf(dep), name: String(pick(dep || {}, ['name', 'airport_name'], '')) },
+    arr: { icao: icaoOf(arr_), name: String(pick(arr_ || {}, ['name', 'airport_name'], '')) },
+    aircraft: {
+      reg: String(pick(acObj, ['registration', 'reg'], typeof ac === 'string' ? ac : '')).toUpperCase(),
+      type: String(pick(acObj, ['type_code', 'icao', 'icao_code', 'fleet.type_code', 'fleet.icao'], pick(b, ['fleet.type_code', 'fleet.icao', 'aircraft_type'], ''))).toUpperCase(),
+      name: String(pick(acObj, ['name', 'fleet.name'], pick(b, ['fleet.name'], ''))),
+    },
+    route: String(pick(b, ['route_string', 'routing', 'route.routing', 'route.route', 'flight_plan.route'], typeof b.route === 'string' ? b.route : '')),
+    cruiseAlt: num(pick(b, ['altitude', 'cruise_altitude', 'route.altitude'])),
+    pax: num(pick(b, ['passengers', 'pax', 'load.passengers'])),
+    cargo: num(pick(b, ['cargo', 'freight', 'load.cargo'])),
+    depTimeMs: toMs(pick(b, ['departure_time', 'scheduled_departure', 'sobt', 'std', 'route.departure_time'])),
+    status: String(pick(b, ['status', 'state'], '')),
+    ofp: null,
+  };
+}
+
+export async function loadPilot() {
+  const [user, profile] = await Promise.all([
+    api(CONFIG.vamsys.endpoints.user).catch(() => null),
+    api(CONFIG.vamsys.endpoints.profile).catch((e) => { if (e.status === 401) throw e; return null; }),
+  ]);
+  if (!user && !profile) throw new Error('No se pudo leer el perfil de vAMSYS');
+  return normalizePilot(user, profile);
+}
+
+export async function loadBookings() {
+  const j = await api(CONFIG.vamsys.endpoints.bookings);
+  const list = arr(pick(j, ['data', 'bookings', 'items'], j));
+  return list.map(normalizeBooking).filter((b) => b.dep.icao || b.arr.icao || b.callsign);
+}

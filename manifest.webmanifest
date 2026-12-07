@@ -1,0 +1,16 @@
+{
+  "name": "EFB de la aerolínea",
+  "short_name": "EFB",
+  "description": "Bolsa de vuelo electrónica para pilotos de la aerolínea virtual",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a121a",
+  "theme_color": "#0a121a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

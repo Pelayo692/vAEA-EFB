@@ -1,0 +1,82 @@
+import { h, icon, clear, toast } from '../util.js';
+import { panel, empty, selectInput, loading } from '../ui.js';
+import { flightKey } from '../store.js';
+
+let DATA = null;
+async function lists() {
+  if (DATA) return DATA;
+  try { DATA = (await (await fetch('data/checklists.json')).json()).lists || []; } catch { DATA = []; }
+  return DATA;
+}
+
+export function mount(root, ctx) {
+  const { store } = ctx;
+  const view = h('div', { class: 'view stack' }, loading());
+  root.append(view);
+  let alive = true;
+
+  lists().then((all) => {
+    if (!alive) return;
+    clear(view);
+    if (!all.length) { view.append(panel('', empty('No se pudieron cargar las checklists', 'Falta el archivo data/checklists.json.'))); return; }
+    const { flight } = store.get();
+    const type = flight?.aircraft?.type;
+    const auto = all.find((l) => type && l.types.includes(type)) || all.find((l) => l.id === 'jet') || all[0];
+    const st = { list: auto, phase: 0 };
+    const key = () => flightKey(store.get().flight);
+
+    const done = () => (store.get().checklist[key()]?.[st.list.id]) || {};
+    const isOn = (pid, i) => !!done()[`${pid}:${i}`];
+    const setOn = (pid, i, on) => {
+      const cl = structuredClone(store.get().checklist);
+      cl[key()] ??= {}; cl[key()][st.list.id] ??= {};
+      if (on) cl[key()][st.list.id][`${pid}:${i}`] = true; else delete cl[key()][st.list.id][`${pid}:${i}`];
+      store.set({ checklist: cl });
+    };
+    const phaseCount = (p) => p.items.filter((_, i) => isOn(p.id, i)).length;
+
+    const host = h('div', {});
+    function draw() {
+      clear(host);
+      const L = st.list, P = L.phases[st.phase];
+      const total = P.items.length, n = phaseCount(P);
+      const complete = n === total;
+
+      const sel = selectInput(all.map((l) => [l.id, l.name]), L.id, (e) => { st.list = all.find((x) => x.id === e.target.value); st.phase = 0; draw(); });
+      const phases = h('div', { class: 'phase-list' }, L.phases.map((p, i) => {
+        const c = phaseCount(p), full = c === p.items.length;
+        return h('button', { class: `phase-btn${full ? ' done' : ''}`, type: 'button', 'aria-current': String(i === st.phase), onClick: () => { st.phase = i; draw(); } }, h('span', {}, p.name), h('small', {}, full ? '✓' : `${c}/${p.items.length}`));
+      }));
+
+      const items = P.items.map((raw, i) => {
+        const [c, r] = raw.split('|');
+        const on = isOn(P.id, i);
+        const el = h('button', { class: 'cl-item', type: 'button', role: 'checkbox', 'aria-checked': String(on), onClick: () => {
+          const now = el.getAttribute('aria-checked') !== 'true';
+          setOn(P.id, i, now); el.setAttribute('aria-checked', String(now));
+          const cnt = phaseCount(P);
+          prog.textContent = `${cnt} de ${total}`;
+          const li = phases.children[st.phase]; li.classList.toggle('done', cnt === total); li.lastChild.textContent = cnt === total ? '✓' : `${cnt}/${total}`;
+          nextBtn.classList.toggle('primary', cnt === total);
+          if (now && cnt === total) toast(`${P.name}: completada`, 'ok');
+        } }, h('span', { class: 'box' }, icon('check', 18)), h('span', { class: 'c' }, c), h('span', { class: 'r' }, r || ''));
+        return el;
+      });
+
+      const prog = h('b', {}, `${n} de ${total}`);
+      const nextBtn = h('button', { class: `btn${complete ? ' primary' : ''}`, type: 'button', disabled: st.phase >= L.phases.length - 1, onClick: () => { st.phase++; draw(); } }, 'Siguiente fase');
+      const resetPhase = h('button', { class: 'btn ghost', type: 'button', onClick: () => { P.items.forEach((_, i) => setOn(P.id, i, false)); draw(); } }, 'Reiniciar fase');
+
+      host.append(h('div', { class: 'stack' },
+        h('div', { class: 'row between' }, h('div', { style: { minWidth: '240px', flex: '0 1 340px' } }, sel), h('div', { class: 'muted' }, flight ? `${flight.callsign || ''} ${flight.dep.icao || ''}→${flight.arr.icao || ''}` : 'Sin vuelo: el progreso se guarda igualmente')),
+        h('div', { class: 'cl-layout' },
+          panel('Fases', phases, { flush: true }),
+          panel(P.name, h('div', {}, items), { flush: true, actions: [h('span', { class: 'muted' }, prog), resetPhase, nextBtn] })),
+        h('div', { class: 'muted', style: { fontSize: '13.5px' } }, 'Checklists genéricas de ejemplo: adáptalas al manual de tu avión y de tu aerolínea editando data/checklists.json.')));
+    }
+    draw();
+    view.append(host);
+  });
+
+  return () => { alive = false; };
+}

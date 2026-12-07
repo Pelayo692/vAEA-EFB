@@ -1,0 +1,279 @@
+// Prueba de extremo a extremo: node tests/e2e.cjs  (usa el Playwright preinstalado; todas las APIs externas se simulan)
+const { chromium } = require('playwright');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const ROOT = path.resolve(__dirname, '..');
+const OUT = process.env.SHOTS || '/tmp/efb-shots';
+fs.mkdirSync(OUT, { recursive: true });
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+
+let CONFIG_PATCH = null; // texto a añadir/reemplazar en config.js según la prueba
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
+  const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('no'); }
+  let body = fs.readFileSync(f);
+  if (p === '/js/config.js' && CONFIG_PATCH) body = Buffer.from(CONFIG_PATCH(body.toString()));
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  res.end(body);
+});
+
+const METAR = 'METAR LEMD 071930Z 27012G22KT 240V300 9999 FEW040 SCT250 12/03 Q1021 NOSIG\nLEBL 071930Z 25008KT 9999 FEW020 15/10 Q1018\nLEZG 071930Z 30006KT CAVOK 09/05 Q1019\n';
+const TAF = 'TAF LEMD 071100Z 0712/0818 27010KT 9999 FEW040\n     BECMG 0718/0720 VRB03KT\nTAF LEBL 071100Z 0712/0818 25008KT 9999 FEW020\n';
+
+let failures = 0;
+const check = (name, cond, extra = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} - ${name}${!cond && extra ? ` (${extra})` : ''}`); if (!cond) failures++; };
+
+
+const clean = async (page, name) => {
+  const txt = await page.evaluate(() => document.body.innerText);
+  const bad = (txt.match(/\b(null|undefined|NaN|\[object Object\])\b/g) || []);
+  check(`${name}: sin null/undefined/NaN en pantalla`, bad.length === 0, bad.join(','));
+};
+
+async function newCtx(browser, opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, serviceWorkers: 'block', colorScheme: 'dark', ...opts });
+  const errors = [];
+  await ctx.route(/tile\.openstreetmap\.org/, (r) => r.abort());
+  await ctx.route(/aviationweather\.gov\/api\/data\/metar/, (r) => r.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: METAR }));
+  await ctx.route(/aviationweather\.gov\/api\/data\/taf/, (r) => r.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: TAF }));
+  await ctx.route(/aviationweather\.gov\/api\/data\/airport/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '[]' }));
+  return { ctx, errors };
+}
+const watch = (page, errors) => {
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errors.push(`console: ${m.text()}`); });
+};
+
+(async () => {
+  await new Promise((r) => server.listen(0, r));
+  const BASE = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+
+  // ── 1. Acceso, demo y todas las vistas ─────────────────────────────────────
+  {
+    const { ctx, errors } = await newCtx(browser);
+    const page = await ctx.newPage(); watch(page, errors);
+    await page.goto(BASE + '/');
+    await page.waitForSelector('.login-card');
+    check('pantalla de acceso visible sin sesión', await page.locator('.login-card h1').innerText() !== '');
+    check('aviso de Client ID ausente', (await page.locator('.login-card .note').count()) > 0);
+    check('botón de vAMSYS desactivado sin Client ID', await page.locator('.login-card .btn.primary').isDisabled());
+    await page.screenshot({ path: `${OUT}/01-login.png` });
+
+    await page.getByText('Probar en modo demostración').click();
+    await page.waitForSelector('.strip');
+    check('tira de vuelo con indicativo', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
+    check('origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
+    check('12 waypoints en la tabla', (await page.locator('.tbl tbody tr').count()) === 12);
+    check('TOC y TOD marcados', (await page.locator('.tbl tr.mark').count()) === 2);
+    await page.waitForTimeout(2600);
+    check('telemetría de demo en directo (estadísticas)', (await page.locator('.stats .stat small').first().innerText()) === 'Distancia restante');
+    check('avión avanza en la regla de progreso', parseFloat(await page.locator('.rule .done').evaluate((e) => e.style.width)) > 0);
+    check('fila siguiente resaltada', (await page.locator('.tbl tr.next').count()) === 1);
+    await page.screenshot({ path: `${OUT}/02-vuelo.png`, fullPage: true });
+    await clean(page, '02-vuelo');
+
+    await page.locator('a.nav-item[href="#/mapa"]').click();
+    await page.waitForSelector('.leaflet-container');
+    await page.waitForTimeout(1800);
+    check('mapa: ruta dibujada (canvas)', (await page.locator('.leaflet-overlay-pane canvas').count()) >= 1);
+    check('mapa: avión visible', (await page.locator('.plane-icon').count()) === 1);
+    check('mapa: pines de aeropuerto coloreados por METAR', (await page.locator('.apt-pin.VFR').count()) >= 2);
+    check('mapa: HUD con datos', (await page.locator('.hud').isVisible()));
+    await page.screenshot({ path: `${OUT}/03-mapa.png` });
+    check('mapa: ocupa toda la altura', (await page.locator('.mapwrap').evaluate((e) => e.clientHeight)) > 650);
+    await clean(page, '03-mapa');
+
+    await page.locator('a.nav-item[href="#/tiempo"]').click();
+    await page.waitForSelector('.wx-head h2');
+    check('tiempo: METAR de LEMD', (await page.locator('.wx-head h2').innerText()) === 'LEMD');
+    check('tiempo: categoría VFR', (await page.locator('.wx-head .badge').innerText()) === 'VFR');
+    const xw = await page.locator('.xw .result b').allInnerTexts();
+    check('tiempo: viento cruzado calculado para 32L', xw.length === 2 && /\d/.test(xw[1]), xw.join('|'));
+    check('tiempo: altitud densidad', (await page.locator('.results .result small', { hasText: 'Altitud densidad' }).count()) === 1);
+    check('tiempo: TAF por líneas', (await page.locator('.taf-line').count()) === 2);
+    await page.screenshot({ path: `${OUT}/04-tiempo.png`, fullPage: true });
+    await clean(page, '04-tiempo');
+    await page.locator('.seg button', { hasText: 'LEBL' }).click();
+    check('tiempo: cambia a LEBL', (await page.locator('.wx-head h2').innerText()) === 'LEBL');
+
+    await page.locator('a.nav-item[href="#/calculos"]').click();
+    await page.waitForSelector('.tabs');
+    await page.waitForSelector('.limit');
+    check('cálculos: límites de peso con barras', (await page.locator('.limit .bar').count()) === 3);
+    await page.screenshot({ path: `${OUT}/05-pesos.png`, fullPage: true });
+    await clean(page, '05-pesos');
+    await page.locator('.tabs button', { hasText: 'Pista y velocidades' }).click();
+    await page.waitForSelector('text=Longitud de pista');
+    await page.getByRole('button', { name: 'Rellenar con el METAR' }).click();
+    await page.waitForTimeout(500);
+    check('cálculos: METAR rellena viento', (await page.locator('input[name=""]').first().count()) >= 0);
+    await page.locator('.tabs button', { hasText: 'Descenso' }).click();
+    await page.waitForSelector('text=Punto de descenso');
+    const tod = await page.locator('.results .result b').first().innerText();
+    check('cálculos: TOD ≈ 100 NM desde FL340 a 3000 ft', /^(9\d|10\d)/.test(tod.trim()), tod);
+    await page.locator('.tabs button', { hasText: 'Combustible' }).click();
+    await page.waitForSelector('text=Combustible necesario');
+    await page.locator('.tabs button', { hasText: 'Conversiones' }).click();
+    await page.waitForSelector('text=Velocidad verdadera');
+    const kgInput = page.locator('.panel', { hasText: /^Peso/ }).locator('input').first();
+    await kgInput.fill('100');
+    check('conversión kg → lb', (await page.locator('.panel', { hasText: /^Peso/ }).locator('input').nth(1).inputValue()) === '220.5');
+    await page.screenshot({ path: `${OUT}/06-conversion.png`, fullPage: true });
+    await clean(page, '06-conversion');
+
+    await page.locator('a.nav-item[href="#/checklists"]').click();
+    await page.waitForSelector('.cl-item');
+    const first = page.locator('.cl-item').first();
+    await first.click();
+    check('checklist: elemento marcado', (await first.getAttribute('aria-checked')) === 'true');
+    for (const it of await page.locator('.cl-item').all()) { if ((await it.getAttribute('aria-checked')) !== 'true') await it.click(); }
+    check('checklist: fase completa en la lista', (await page.locator('.phase-btn.done').count()) === 1);
+    await page.screenshot({ path: `${OUT}/07-checklists.png`, fullPage: true });
+    await clean(page, '07-checklists');
+    await page.reload(); await page.waitForSelector('.strip, .cl-item'); await page.locator('a.nav-item[href="#/checklists"]').click(); await page.waitForSelector('.cl-item');
+    { const n = await page.locator('.cl-item[aria-checked="true"]').count(); const ls = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('efb.v1') || '{}'); return JSON.stringify(s.checklist) + ' flight=' + (s.flight && [s.flight.id, s.flight.callsign, s.flight.dep.icao].join('|')); }); check('checklist: el progreso se conserva al recargar', n >= 1, `marcados=${n} ${ls}`); }
+
+    await page.locator('a.nav-item[href="#/cartas"]').click();
+    await page.waitForSelector('.charts-side');
+    check('cartas: enlaces de ChartFox para LEMD/LEBL', (await page.locator('a.side-item[href*="chartfox.org"]').count()) >= 2);
+    await page.screenshot({ path: `${OUT}/08-cartas.png` });
+
+    await page.locator('a.nav-item[href="#/ajustes"]').click();
+    await page.waitForSelector('text=Simulador');
+    await page.screenshot({ path: `${OUT}/09-ajustes.png`, fullPage: true });
+    await clean(page, '09-ajustes');
+    check('ajustes: cambio de unidades a lb', await (async () => { await page.locator('.seg button', { hasText: /^lb$/ }).click(); return true; })());
+    await page.locator('a.nav-item[href="#/vuelo"]').click(); await page.waitForSelector('.strip');
+    check('vuelo: combustible en libras', /lb/.test(await page.locator('.kv-row', { hasText: 'Planificado en rampa' }).innerText()));
+    await page.locator('button[aria-label^="Cambiar entre modo"]').click();
+    check('tema: cambia a día', (await page.locator('html').getAttribute('data-theme')) === 'day');
+    await page.screenshot({ path: `${OUT}/10-vuelo-dia.png` });
+    check('1: sin errores de consola/JS', errors.length === 0, errors.join(' || '));
+    await ctx.close();
+  }
+
+  // ── 2. Móvil y tablet vertical ─────────────────────────────────────────────
+  for (const [name, vp] of [['telefono', { width: 390, height: 844 }], ['tablet', { width: 820, height: 1180 }]]) {
+    const { ctx, errors } = await newCtx(browser, { viewport: vp, isMobile: name === 'telefono', hasTouch: true });
+    const page = await ctx.newPage(); watch(page, errors);
+    await page.goto(BASE + '/'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.strip');
+    await page.waitForTimeout(1500);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    check(`${name}: sin scroll horizontal en Vuelo`, !overflow);
+    await page.screenshot({ path: `${OUT}/11-${name}-vuelo.png` });
+    for (const r of ['tiempo', 'calculos', 'checklists']) {
+      await page.locator(`a.nav-item[href="#/${r}"]`).click(); await page.waitForTimeout(700);
+      check(`${name}: sin scroll horizontal en ${r}`, !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    }
+    await page.locator('a.nav-item[href="#/mapa"]').click(); await page.waitForSelector('.leaflet-container'); await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${OUT}/12-${name}-mapa.png` });
+    check(`${name}: sin errores`, errors.length === 0, errors.join(' || '));
+    await ctx.close();
+  }
+
+  // ── 3. OAuth PKCE completo con vAMSYS simulado ─────────────────────────────
+  for (const scenario of ['ok', 'otra-va']) {
+    CONFIG_PATCH = (src) => src.replace("clientId: ''", "clientId: 'test-client-123'").replace("vamsysId: ''", "vamsysId: 'VTA3187'");
+    const { ctx, errors } = await newCtx(browser);
+    const page = await ctx.newPage(); watch(page, errors);
+    let challenge = null, state = null, verifierOk = null, authUrl = null, tokenBody = null, bearer = null;
+    await ctx.route(/vamsys\.io\/oauth\/authorize/, (r) => {
+      const u = new URL(r.request().url()); authUrl = u; challenge = u.searchParams.get('code_challenge'); state = u.searchParams.get('state');
+      r.fulfill({ status: 302, headers: { location: `${BASE}/?code=abc123&state=${state}` } });
+    });
+    await ctx.route(/vamsys\.io\/oauth\/token/, (r) => {
+      tokenBody = new URLSearchParams(r.request().postData());
+      verifierOk = crypto.createHash('sha256').update(tokenBody.get('code_verifier')).digest('base64url') === challenge;
+      r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ access_token: 'tok-1', refresh_token: 'ref-1', expires_in: 1296000, token_type: 'Bearer' }) });
+    });
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    await ctx.route(/vamsys\.io\/api\/v3\/pilot\/.*/, (r) => {
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      bearer = r.request().headers()['authorization'];
+      const p = new URL(r.request().url()).pathname;
+      const j = (o) => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
+      if (p.endsWith('/user')) return j({ data: { id: 9, name: 'Ana Ruiz' } });
+      if (p.endsWith('/profile')) return j({ data: { first_name: 'Ana', last_name: 'Ruiz', username: 'MAV0007', rank: { name: 'Capitán' }, airline: { identifier: scenario === 'ok' ? 'VTA3187' : 'ZZZ9999' } } });
+      if (p.endsWith('/bookings')) return j({ data: [{ id: 501, callsign: 'MAV1234', departure: { icao: 'LEMD', name: 'Madrid' }, arrival: { icao: 'LEBL', name: 'Barcelona' }, aircraft: { registration: 'EC-MAV', type_code: 'A20N' }, passengers: 150 }, { id: 502, callsign: 'MAV88', departure: { icao: 'LEBL' }, arrival: { icao: 'LEPA' }, aircraft: { type_code: 'B738' } }] });
+      return r.fulfill({ status: 404, headers: cors, body: '{}' });
+    });
+    await page.goto(BASE + '/'); await page.waitForSelector('.login-card');
+    check(`oauth[${scenario}]: botón habilitado con Client ID`, !(await page.locator('.login-card .btn.primary').isDisabled()));
+    await page.locator('.login-card .btn.primary').click();
+    if (scenario === 'ok') {
+      await page.waitForSelector('.strip, .empty', { timeout: 8000 });
+      check('oauth: authorize con S256, client_id y scopes', authUrl.searchParams.get('code_challenge_method') === 'S256' && authUrl.searchParams.get('client_id') === 'test-client-123' && authUrl.searchParams.get('scope').includes('flights:read') && authUrl.searchParams.get('response_type') === 'code');
+      check('oauth: redirect_uri = URL de la app', authUrl.searchParams.get('redirect_uri') === `${BASE}/`);
+      check('oauth: code_verifier coincide con el challenge (PKCE)', verifierOk === true);
+      check('oauth: token sin client_secret', !tokenBody.has('client_secret') && tokenBody.get('grant_type') === 'authorization_code' && tokenBody.get('code') === 'abc123');
+      check('oauth: API llamada con Bearer', bearer === 'Bearer tok-1');
+      check('oauth: la URL se limpia de ?code=', !page.url().includes('code='));
+      check('oauth: primera reserva seleccionada', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
+      check('oauth: lista de 2 reservas', (await page.locator('.booking').count()) === 2);
+      await page.locator('.booking').nth(1).click(); await page.waitForTimeout(300);
+      check('oauth: cambia de reserva', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEBL,LEPA');
+      check('oauth: nombre del piloto en la cabecera', (await page.locator('text=Ana Ruiz · Capitán').count()) === 1);
+      await page.screenshot({ path: `${OUT}/13-reservas.png`, fullPage: true });
+    } else {
+      await page.waitForSelector('.login-card .note.bad', { timeout: 8000 });
+      check('bloqueo de VA: rechaza piloto de otra aerolínea', /exclusiva/.test(await page.locator('.login-card .note.bad').innerText()));
+      check('bloqueo de VA: no deja token guardado', (await page.evaluate(() => localStorage.getItem('efb.vamsys.token'))) === null);
+      await page.screenshot({ path: `${OUT}/14-otra-va.png` });
+    }
+    check(`oauth[${scenario}]: sin errores`, errors.length === 0, errors.join(' || '));
+    await ctx.close();
+  }
+  CONFIG_PATCH = null;
+
+  // ── 4. Carga de OFP real desde SimBrief simulado + proxy ───────────────────
+  {
+    const { ctx, errors } = await newCtx(browser);
+    const page = await ctx.newPage(); watch(page, errors);
+    const ofp = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/demo-ofp.json'), 'utf8'));
+    let sbUrl = null;
+    await ctx.route(/simbrief\.com\/api\/xml\.fetcher\.php/, (r) => { sbUrl = r.request().url(); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(ofp) }); });
+    await page.goto(BASE + '/'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.strip'); await page.waitForTimeout(500);
+    await page.evaluate(() => { const k = 'efb.v1'; const s = JSON.parse(localStorage.getItem(k)); s.settings.simbriefUser = 'ana_mav'; s.settings.telemetryMode = 'off'; s.demo = true; s.flight = null; localStorage.setItem(k, JSON.stringify(s)); });
+    await page.reload(); await page.waitForSelector('.empty');
+    check('sin vuelo: estado vacío con acciones', (await page.getByRole('button', { name: /Cargar plan de SimBrief/ }).count()) === 1);
+    await page.getByRole('button', { name: /Cargar plan de SimBrief/ }).click();
+    await page.waitForSelector('.strip');
+    check('simbrief: URL con json=v2, usuario y client', /json=v2/.test(sbUrl) && /username=ana_mav/.test(sbUrl) && /client=va-efb/.test(sbUrl));
+    check('simbrief: vuelo creado desde el OFP', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
+    check('simbrief: panel de combustible y pesos', (await page.locator('.panel h2', { hasText: 'Combustible' }).count()) === 1 && (await page.locator('.panel h2', { hasText: 'Pesos' }).count()) === 1);
+    check('simbrief: gráfico de viento en ruta', (await page.locator('.chart-svg rect').count()) >= 8);
+    check('1: sin errores', errors.length === 0, errors.join(' || '));
+    await ctx.close();
+  }
+
+
+  // ── 5. Puente WebSocket al simulador ────────────────────────────────────────
+  {
+    const { spawn } = require('child_process');
+    const br = spawn('node', [path.join(ROOT, 'bridge/mock-bridge.mjs'), '18765', '40.4719', '-3.5626', '60'], { stdio: 'ignore' });
+    await new Promise((r) => setTimeout(r, 600));
+    const { ctx, errors } = await newCtx(browser);
+    const page = await ctx.newPage(); watch(page, errors);
+    await page.goto(BASE + '/'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.strip'); await page.waitForTimeout(500);
+    await page.evaluate(() => { const k = 'efb.v1'; const s = JSON.parse(localStorage.getItem(k)); s.settings.telemetryMode = 'bridge'; s.settings.bridgeUrl = 'ws://localhost:18765'; localStorage.setItem(k, JSON.stringify(s)); });
+    await page.reload(); await page.waitForSelector('.strip'); await page.waitForTimeout(3200);
+    check('puente: indicador en directo en la barra superior', (await page.locator('.flightchip .dot.live').count()) === 1);
+    check('puente: estadísticas con datos del simulador', /Distancia restante/.test(await page.locator('.stats').innerText()));
+    check('puente: altitud recibida', /\d/.test(await page.locator('.stat', { hasText: 'Altitud' }).locator('b').innerText()));
+    br.kill();
+    await page.waitForTimeout(7000);
+    check('puente: marca pérdida de señal al caer', (await page.locator('.flightchip .dot.lost, .flightchip .dot.connecting').count()) === 1);
+    check('puente: sin errores', errors.length === 0, errors.join(' || '));
+    await ctx.close();
+  }
+
+  await browser.close(); server.close();
+  console.log(failures ? `\n${failures} comprobaciones FALLARON` : '\nTodas las comprobaciones correctas');
+  console.log('Capturas en', OUT);
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

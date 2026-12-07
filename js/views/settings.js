@@ -1,0 +1,62 @@
+import { CONFIG, APP_VERSION } from '../config.js';
+import { h, clear, toast } from '../util.js';
+import { panel, field, textInput, numInput, seg, note, kvRows } from '../ui.js';
+import { telemetry } from '../telemetry.js';
+import { redirectUri, isConfigured } from '../auth.js';
+
+export function mount(root, ctx) {
+  const { store, session } = ctx;
+  const view = h('div', { class: 'view stack' });
+  root.append(view);
+  const S = () => store.get().settings;
+
+  function render() {
+    clear(view);
+    const { pilot, demo } = store.get();
+    const s = S();
+
+    // Cuenta
+    view.append(panel('Cuenta', h('div', { class: 'stack' },
+      kvRows([['Piloto', pilot?.name || '–'], pilot?.username ? ['Usuario', pilot.username] : null, pilot?.rank ? ['Rango', pilot.rank] : null, ['Aerolínea', CONFIG.va.name],
+        ['Origen de la sesión', demo ? 'Modo demostración' : 'vAMSYS', demo ? 'warn-t' : 'ok-t'],
+        !demo && CONFIG.va.vamsysId ? ['Verificación de aerolínea', pilot?.vaVerified ? 'Verificada' : 'La API no indica la aerolínea; el acceso queda limitado por el cliente OAuth de tu VA'] : null]),
+      h('div', { class: 'row' }, h('button', { class: 'btn danger', type: 'button', onClick: () => { session.endSession(); location.hash = ''; location.reload(); } }, demo ? 'Salir de la demostración' : 'Cerrar sesión')))));
+
+    // SimBrief
+    const sb = textInput(s.simbriefUser, { placeholder: 'Usuario o ID numérico', onInput: (e) => store.setSettings({ simbriefUser: e.target.value.trim() }) });
+    const test = h('button', { class: 'btn', type: 'button', onClick: async () => { test.disabled = true; await session.loadSimbrief(); test.disabled = false; } }, 'Probar y cargar el último plan');
+    view.append(panel('SimBrief', h('div', { class: 'stack' },
+      field('Usuario de SimBrief', sb, { hint: 'Es el alias de Navigraph o el ID numérico que ves en SimBrief → Ajustes de la cuenta. vAMSYS genera el plan en esa cuenta al despachar.' }),
+      h('div', { class: 'row' }, test))));
+
+    // Simulador
+    const bridge = textInput(s.bridgeUrl, { placeholder: CONFIG.telemetry.bridgeUrl, onInput: (e) => store.setSettings({ bridgeUrl: e.target.value.trim() }) });
+    const statusTxt = { off: 'Desconectado', connecting: 'Conectando…', live: 'Recibiendo datos', lost: 'Sin señal' };
+    const status = h('span', { class: 'pill' }, h('span', { class: `dot ${telemetry.status === 'off' ? '' : telemetry.status}` }), statusTxt[telemetry.status]);
+    const offTel = telemetry.subscribe((_d, st) => { if (!status.isConnected) { offTel(); return; } clear(status); status.append(h('span', { class: `dot ${st === 'off' ? '' : st}` }), statusTxt[st]); });
+    view.append(panel('Simulador', h('div', { class: 'stack' },
+      h('div', { class: 'row between' }, seg([['off', 'Desconectado'], ['demo', 'Demostración'], ['bridge', 'Puente al simulador']], s.telemetryMode, (v) => { store.setSettings({ telemetryMode: v }); render(); }, { label: 'Origen de los datos' }), status),
+      s.telemetryMode === 'demo' ? field('Velocidad de la simulación', seg([[1, '1×'], [10, '10×'], [20, '20×'], [60, '60×']], s.demoSpeed, (v) => store.setSettings({ demoSpeed: Number(v) }), { label: 'Velocidad' })) : null,
+      s.telemetryMode === 'bridge' ? field('Dirección del puente (WebSocket)', bridge, { hint: 'Un navegador no puede leer MSFS, X-Plane ni P3D. Necesitas un programa en tu PC que envíe la posición por WebSocket (formato en el README).' }) : null,
+      s.telemetryMode === 'off' ? note('Sin simulador conectado verás el plan y las herramientas, pero no la posición del avión en el mapa.') : null)));
+
+    // Unidades y apariencia
+    view.append(panel('Unidades y apariencia', h('div', { class: 'stack' },
+      h('div', { class: 'fields' },
+        field('Peso', seg([['kg', 'kg'], ['lb', 'lb']], s.weight, (v) => store.setSettings({ weight: v }), { label: 'Peso' })),
+        field('Presión', seg([['hpa', 'hPa'], ['inhg', 'inHg']], s.pressure, (v) => store.setSettings({ pressure: v }), { label: 'Presión' })),
+        field('Tema', seg([['auto', 'Automático'], ['night', 'Noche'], ['day', 'Día']], s.theme, (v) => store.setSettings({ theme: v }), { label: 'Tema' }))))));
+
+    // Conexión con vAMSYS (diagnóstico)
+    view.append(panel('Conexión con vAMSYS', h('div', { class: 'stack' },
+      kvRows([['Cliente OAuth', isConfigured() ? 'Configurado' : 'Falta el Client ID', isConfigured() ? 'ok-t' : 'bad-t'], ['Redirect URI a registrar', redirectUri()], ['Permisos solicitados', CONFIG.vamsys.scopes], ['Proxy CORS', CONFIG.proxy.url ? 'Configurado' : 'No configurado']]),
+      h('p', { class: 'muted' }, 'Estos valores se cambian en js/config.js. El Redirect URI debe coincidir exactamente con el registrado en Orwell → Settings → API.'))));
+
+    // Datos
+    view.append(panel('Datos del dispositivo', h('div', { class: 'row' },
+      h('button', { class: 'btn danger', type: 'button', onClick: () => { if (confirm('Se borrarán ajustes, vuelo actual y progreso de checklists de este dispositivo.')) { store.clearAll(); session.endSession(); location.hash = ''; location.reload(); } } }, 'Borrar datos locales'),
+      h('span', { class: 'muted' }, `Versión ${APP_VERSION}`))));
+  }
+  render();
+  return null;
+}
