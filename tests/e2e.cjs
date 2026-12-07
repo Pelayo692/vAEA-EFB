@@ -263,6 +263,8 @@ const watch = (page, errors) => {
       check('simbrief: panel de combustible y pesos', (await page.locator('.panel h2', { hasText: 'Combustible' }).count()) === 1 && (await page.locator('.panel h2', { hasText: 'Pesos' }).count()) === 1);
       await page.reload(); await page.waitForSelector('.strip'); await page.waitForTimeout(800);
       check('simbrief: el usuario se recuerda tras recargar', (await page.evaluate(() => JSON.parse(localStorage.getItem('efb.v1')).settings.simbriefUser)) === 'ana_mav' && (await page.locator('input[name="simbrief-user"]').count()) === 0);
+      await page.locator('button[aria-label="Actualizar reservas"]').click(); await page.waitForTimeout(800);
+      check('simbrief: al refrescar reservas se conservan origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
     } else {
       await page.waitForSelector('text=otro vuelo', { timeout: 8000 });
       check('simbrief: avisa si el plan es de otro vuelo y no lo carga', (await page.locator('.strip .ends b').allInnerTexts()).join() !== 'LEMD,LEBL');

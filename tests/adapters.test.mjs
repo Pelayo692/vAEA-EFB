@@ -59,3 +59,21 @@ t('Ruta: distancia, proyección y TOD', () => {
   assert.ok(windProfile(r).length > 8);
 });
 console.log(`\n${n} pruebas correctas`);
+
+// ── Estructura real de SimBrief v2 (duraciones en HH:MM:SS) y reserva de vAMSYS sin ICAO ──
+{
+  const real = {
+    general: { icao_airline: 'AEA', flight_number: '1', initial_altitude: '31000', costindex: '39', route: 'DCT NANDO', route_distance: '329' },
+    origin: { icao_code: 'LEMD', name: 'ADOLFO SUAREZ MADRID-BARAJAS' }, destination: { icao_code: 'LEPA', name: 'PALMA DE MALLORCA' },
+    times: { est_time_enroute: '01:00:56', taxi_out: '00:20:00', taxi_in: '00:08:00', sched_out: '2026-12-07T23:05:00Z', sched_in: '2026-12-08T00:30:00Z' },
+    aircraft: { icaocode: 'BCS3', name: 'A220-300', reg: 'N203SB' }, atc: { callsign: 'AEA1' }, fuel: {}, navlog: { fix: [] },
+  };
+  const o = normalizeOfp(real);
+  assert.equal(o.times.eteS, 3656); assert.equal(o.times.taxiOutS, 1200); assert.equal(o.times.taxiInS, 480);
+  const booking = { source: 'vamsys', id: '1', callsign: 'AEA1', flightNumber: '1', dep: { icao: '', name: '' }, arr: { icao: '', name: '' }, aircraft: { reg: '', type: '', name: '' }, route: '', cruiseAlt: 30000, depTimeMs: Date.parse('2026-12-07T23:05:00Z'), ofp: null };
+  assert.ok(ofpMatches(booking, o), 'reserva sin ICAO: se asocia por indicativo');
+  assert.ok(!ofpMatches({ ...booking, callsign: 'AEA9', flightNumber: '9', depTimeMs: Date.parse('2026-12-07T10:00:00Z') }, o), 'otro vuelo no coincide');
+  const m = mergeOfp(booking, o);
+  assert.equal(m.dep.icao, 'LEMD'); assert.equal(m.arr.icao, 'LEPA'); assert.equal(m.aircraft.type, 'BCS3');
+  console.log('ok - SimBrief real: duraciones HH:MM:SS y reserva sin ICAO');
+}

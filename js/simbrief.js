@@ -18,6 +18,13 @@ export async function fetchOfp(username) {
   return normalizeOfp(j);
 }
 
+/** Duración de SimBrief: "01:00:56" (HH:MM:SS) o segundos sueltos. Devuelve segundos. */
+const dur = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const m = String(v).trim().match(/^(\d+):(\d{2})(?::(\d{2}))?$/);
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0) : num(v);
+};
+
 const airport = (a) => ({
   icao: String(pick(a, ['icao_code', 'icao'], '')).toUpperCase(),
   name: String(pick(a, ['name'], '')),
@@ -97,8 +104,8 @@ export function normalizeOfp(j) {
       schedOut: toMs(pick(o, ['times.sched_out'])), schedIn: toMs(pick(o, ['times.sched_in'])),
       estOut: toMs(pick(o, ['times.est_out'])), estOff: toMs(pick(o, ['times.est_off'])),
       estOn: toMs(pick(o, ['times.est_on'])), estIn: toMs(pick(o, ['times.est_in'])),
-      eteS: num(pick(o, ['times.est_time_enroute'])),
-      taxiOutS: num(pick(o, ['times.taxi_out'])), taxiInS: num(pick(o, ['times.taxi_in'])),
+      eteS: dur(pick(o, ['times.est_time_enroute'])),
+      taxiOutS: dur(pick(o, ['times.taxi_out'])), taxiInS: dur(pick(o, ['times.taxi_in'])),
       generatedMs: toMs(pick(o, ['params.time_generated'])),
     },
     fuel: {

@@ -30,7 +30,11 @@ export async function refreshBookings({ silent = false } = {}) {
     if (!cur && bookings.length) await selectBooking(bookings[0], { silent: true });
     else if (cur?.source === 'vamsys') {
       const same = bookings.find((b) => b.id && b.id === cur.id);
-      if (same) store.set({ flight: { ...same, ofp: cur.ofp, posDep: cur.posDep, posArr: cur.posArr } });
+      if (same) {
+        // Si ya hay plan de SimBrief, se vuelve a unir: la reserva de vAMSYS no trae códigos de aeropuerto.
+        const base = cur.ofp ? mergeOfp(same, cur.ofp) : same;
+        store.set({ flight: { ...base, posDep: cur.posDep, posArr: cur.posArr } });
+      }
     }
     if (!silent) toast(bookings.length ? `${bookings.length} reserva(s) en vAMSYS` : 'No tienes reservas activas en vAMSYS', 'ok');
     return bookings;
