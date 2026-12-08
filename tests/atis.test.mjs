@@ -84,3 +84,15 @@ test('vuelo en vivo: las pistas del ATIS según salida o llegada', () => {
   assert.deepEqual(atisRunwayInfo(n.EGLL, 'arr').list, ['27L']);
   assert.equal(atisRunwayInfo({ atis: [], atc: [] }, 'dep'), null);
 });
+
+test('dos ATIS sin _D_/_A_ en el indicativo: la tarjeta usa el mismo que los chips (por lo que dice el texto)', () => {
+  const feed = { atis: [
+    { callsign: 'LEMD_ATIS', frequency: '118.255', atis_code: 'O', text_atis: ['LANDING RUNWAY 32R. ILS RWY 32R.'] },
+    { callsign: 'LEMD_ATIS', frequency: '130.855', atis_code: 'M', text_atis: ['DEPARTURE RUNWAY 36L.'] },
+  ], controllers: [] };
+  const n = netForAirports(feed, ['LEMD']);
+  assert.deepEqual(n.LEMD.atis.map((a) => a.kind), ['arr', 'dep']);
+  const d = atisRunwayInfo(n.LEMD, 'dep'), a = atisRunwayInfo(n.LEMD, 'arr');
+  assert.equal(d.code, 'M'); assert.equal(d.freq, '130.855'); assert.deepEqual(d.list, ['36L']);
+  assert.equal(a.code, 'O'); assert.equal(a.freq, '118.255'); assert.deepEqual(a.list, ['32R']);
+});

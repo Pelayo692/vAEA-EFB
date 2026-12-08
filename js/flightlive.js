@@ -48,15 +48,18 @@ export function netForAirports(feed, icaos, fir = null) {
 export function atisRunwayInfo(net, role) {
   const list = net?.atis || [];
   if (!list.length) return null;
-  const mine = list.filter((a) => !a.role || a.role === (role === 'dep' ? 'dep' : 'arr'));
+  const want = role === 'dep' ? 'dep' : 'arr';
+  // Mismo criterio que los chips de abajo: el ATIS de su papel (por indicativo o por lo que dice el texto) manda.
+  const mine = list.filter((a) => !a.kind || a.kind === want);
   const use = mine.length ? mine : list;
-  const merged = { dep: [], arr: [], both: [] };
-  for (const a of use) for (const k of ['dep', 'arr', 'both']) merged[k].push(...a.runways[k]);
+  const rwOf = (a) => (want === 'dep' ? a.runways.dep : a.runways.arr);
+  // El que da las pistas: primero uno con pistas propias de su papel, luego uno con pistas "en uso", si no el primero.
+  const src = use.find((a) => rwOf(a).length) || use.find((a) => a.runways.both.length) || use[0];
   const uniq = (l) => [...new Set(l)];
-  const rw = { dep: uniq(merged.dep), arr: uniq(merged.arr), both: uniq(merged.both) };
-  const own = role === 'dep' ? rw.dep : rw.arr;
-  const rwList = own.length ? own : rw.both;
-  return { code: use[0].code, freq: use[0].freq, callsign: use[0].callsign, list: rwList, kind: own.length ? role : 'both', rw, has: rwList.length > 0 };
+  const own = uniq(rwOf(src)), both = uniq(src.runways.both);
+  const rwList = own.length ? own : both;
+  return { code: src.code, freq: src.freq, callsign: src.callsign, atisKind: src.kind, list: rwList, kind: own.length ? want : 'both',
+    rw: { dep: uniq(src.runways.dep), arr: uniq(src.runways.arr), both }, has: rwList.length > 0 };
 }
 
 /** Carga todo lo "en vivo" del vuelo. Si algo falla, devuelve lo que sí llegó. */

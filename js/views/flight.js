@@ -93,7 +93,7 @@ export function mount(root, ctx) {
     if (info?.has) {
       const differs = plan && !info.list.some((r) => sameRwy(r, plan));
       return h('div', { class: 'fl-rwys' },
-        h('div', { class: 'fl-rwys-h' }, h('small', {}, kindTxt), h('span', { class: 'fl-atis' }, `ATIS ${info.code || ''}`.trim(), info.freq ? h('em', {}, info.freq) : null)),
+        h('div', { class: 'fl-rwys-h' }, h('small', {}, kindTxt), h('span', { class: 'fl-atis' }, `ATIS ${info.atisKind === 'dep' ? 'salida' : info.atisKind === 'arr' ? 'llegada' : ''} ${info.code || ''}`.replace(/\s+/g, ' ').trim(), info.freq ? h('em', {}, info.freq) : null)),
         h('div', { class: 'fl-rwy-row' }, ...info.list.map((r) => chip(r, true))),
         differs ? h('small', { class: 'warn-t' }, `Tu plan usa la ${plan}: no coincide con el ATIS.`) : (plan ? h('small', { class: 'ok-t' }, `Coincide con tu plan (${plan}).`) : null),
         big ? null : compsEl(comps(m, info.list[0])));
