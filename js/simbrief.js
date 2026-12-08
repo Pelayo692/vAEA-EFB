@@ -4,6 +4,9 @@ import { CONFIG } from './config.js';
 import { getJson } from './net.js';
 import { pick, num, arr, toMs } from './util.js';
 
+/** Sube cuando cambia cómo se interpreta el plan: así los planes guardados con una versión antigua se vuelven a leer. */
+export const OFP_VERSION = 3;
+
 export async function fetchOfp(username) {
   const user = String(username || '').trim();
   if (!user) throw new Error('Indica tu usuario de SimBrief en Ajustes');
@@ -81,6 +84,7 @@ export function normalizeOfp(j) {
   const alternate = airport(arr(o.alternate)[0] || {});
   const callsign = String(pick(o, ['atc.callsign'], `${pick(g, ['icao_airline'], '')}${pick(g, ['flight_number'], '')}`)).toUpperCase();
   return {
+    v: OFP_VERSION,
     units,
     callsign,
     flightNumber: String(pick(g, ['flight_number'], '')),

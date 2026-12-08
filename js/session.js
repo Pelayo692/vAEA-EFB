@@ -97,7 +97,7 @@ export async function syncSimbrief({ force = false } = {}) {
     }
     if (ofpMatches(cur, ofp)) {
       pendingOfp = null;
-      const changed = !cur.ofp || cur.ofp.times?.generatedMs !== ofp.times?.generatedMs;
+      const changed = !cur.ofp || cur.ofp.v !== ofp.v || cur.ofp.times?.generatedMs !== ofp.times?.generatedMs;
       if (changed || force) {
         const first = !cur.ofp;
         applyOfp(ofp, { silent: true });

@@ -11,6 +11,10 @@ export function buildRoute(flight) {
   if (pts.length < 2 && flight?.posDep && flight?.posArr) {
     pts = [{ ident: flight.dep.icao, lat: flight.posDep.lat, lon: flight.posDep.lon }, { ident: flight.arr.icao, lat: flight.posArr.lat, lon: flight.posArr.lon }];
   }
+  const o = ofp?.origin, d = ofp?.destination;
+  if (pts.length < 2 && Number.isFinite(o?.lat) && Number.isFinite(o?.lon) && Number.isFinite(d?.lat) && Number.isFinite(d?.lon)) {
+    pts = [{ ident: o.icao, lat: o.lat, lon: o.lon }, { ident: d.icao, lat: d.lat, lon: d.lon }];
+  }
   let total = 0;
   pts.forEach((p, i) => {
     if (i === 0) { p.cum = 0; return; }
