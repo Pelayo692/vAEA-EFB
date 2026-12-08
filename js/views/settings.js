@@ -1,5 +1,6 @@
 import { CONFIG, APP_VERSION } from '../config.js';
-import { h, clear, toast } from '../util.js';
+import { h, icon, clear, toast } from '../util.js';
+import { PRESETS, getWallpaper, wallpaperCss, setPreset, setImage, clearWallpaper } from '../wallpaper.js';
 import { panel, field, textInput, numInput, seg, note, kvRows } from '../ui.js';
 import { telemetry } from '../telemetry.js';
 import { redirectUri, isConfigured } from '../auth.js';
@@ -21,6 +22,29 @@ export function mount(root, ctx) {
         ['Origen de la sesión', demo ? 'Modo demostración' : 'vAMSYS', demo ? 'warn-t' : 'ok-t'],
         !demo && CONFIG.va.vamsysId ? ['Verificación de aerolínea', pilot?.vaVerified ? 'Verificada' : 'La API no indica la aerolínea; el acceso queda limitado por el cliente OAuth de tu VA'] : null]),
       h('div', { class: 'row' }, h('button', { class: 'btn danger', type: 'button', onClick: () => { session.endSession(); location.hash = ''; location.reload(); } }, demo ? 'Salir de la demostración' : 'Cerrar sesión')))));
+
+    // Fondo de pantalla
+    const wp = getWallpaper();
+    const prev = h('div', { class: 'wp-prev' }); prev.style.background = wallpaperCss(wp);
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onChange: async (e) => {
+      const f = e.target.files?.[0]; e.target.value = '';
+      if (!f) return;
+      try {
+        const r = await setImage(f);
+        toast(r.saved ? 'Fondo cambiado' : 'Fondo cambiado, pero no cabe en el almacenamiento: se perderá al cerrar la EFB', r.saved ? 'ok' : 'info');
+      } catch (err) { toast(err.message, 'error'); }
+      render();
+    } });
+    view.append(panel('Fondo de pantalla', h('div', { class: 'stack' },
+      h('div', { class: 'wp-row' }, prev, h('div', { class: 'stack' },
+        h('div', { class: 'row' },
+          h('button', { class: 'btn primary', type: 'button', onClick: () => file.click() }, icon('image', 20), 'Elegir foto'),
+          wp.kind === 'image' ? h('button', { class: 'btn', type: 'button', onClick: () => { clearWallpaper(); render(); } }, 'Quitar foto') : null), file,
+        h('span', { class: 'muted' }, 'La foto se guarda solo en este dispositivo y se ajusta a la pantalla de inicio.'))),
+      field('Fondos de la EFB', h('div', { class: 'wp-row' }, PRESETS.map(([id, name, css]) => {
+        const b = h('button', { class: 'wp-sw', type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(wp.kind === 'preset' && wp.id === id), onClick: () => { setPreset(id); render(); } });
+        b.style.background = css; return b;
+      }))))));
 
     // SimBrief
     const sb = textInput(s.simbriefUser, { placeholder: 'Usuario o ID numérico', onInput: (e) => store.setSettings({ simbriefUser: e.target.value.trim() }) });

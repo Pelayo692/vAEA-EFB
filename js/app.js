@@ -5,18 +5,11 @@ import { handleCallback, isLoggedIn, isConfigured, login, redirectUri } from './
 import * as session from './session.js';
 import { h, icon, clear, fmtClock, toast } from './util.js';
 import { note } from './ui.js';
+import { APPS, HOME } from './apps.js';
 
 const root = document.getElementById('root');
 
-const ROUTES = [
-  ['vuelo', 'Vuelo', 'flight', () => import('./views/flight.js')],
-  ['mapa', 'Mapa', 'map', () => import('./views/map.js')],
-  ['tiempo', 'Tiempo', 'cloud', () => import('./views/weather.js')],
-  ['calculos', 'Cálculos', 'calc', () => import('./views/perf.js')],
-  ['cartas', 'Cartas', 'chart', () => import('./views/charts.js')],
-  ['checklists', 'Checklists', 'check', () => import('./views/checklists.js')],
-  ['ajustes', 'Ajustes', 'gear', () => import('./views/settings.js')],
-];
+const ROUTES = [[HOME.id, 'Inicio', 'home', HOME.load], ...APPS.map((a) => [a.id, a.label, a.icon, a.load])];
 
 // ── Tema y marca ───────────────────────────────────────────────────────────
 function inkFor(hex) {
@@ -67,7 +60,7 @@ let cleanup = null;
 let routeToken = 0;
 
 function currentRoute() {
-  const id = (location.hash.replace(/^#\/?/, '') || 'vuelo').split('?')[0];
+  const id = (location.hash.replace(/^#\/?/, '') || HOME.id).split('?')[0];
   return ROUTES.find((r) => r[0] === id) || ROUTES[0];
 }
 
@@ -76,7 +69,9 @@ async function renderRoute(main) {
   if (cleanup) { try { cleanup(); } catch { /* vista ya desmontada */ } cleanup = null; }
   clear(main);
   const [id, , , load] = currentRoute();
-  document.querySelectorAll('.nav-item').forEach((a) => (a.getAttribute('href') === `#/${id}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  const app = document.getElementById('app');
+  if (app) { app.classList.toggle('is-home', id === HOME.id); app.dataset.app = id; }
+  main.classList.remove('opening'); void main.offsetWidth; main.classList.add('opening');
   try {
     const mod = await load();
     if (token !== routeToken) return;
@@ -103,12 +98,8 @@ function start() {
   const paintTheme = () => { clear(themeBtn); themeBtn.append(icon(document.documentElement.getAttribute('data-theme') === 'day' ? 'moon' : 'sun', 20)); };
 
   const top = h('header', { class: 'top' }, brand(), chip, h('div', { class: 'clock', 'aria-label': 'Hora' }, clockZ, clockL), themeBtn);
-  const rail = h('nav', { class: 'rail', 'aria-label': 'Secciones' }, ROUTES.map(([id, label, ic]) => {
-    const a = h('a', { class: 'nav-item', href: `#/${id}` }, icon(ic, 24), h('span', {}, label));
-    if (id === 'ajustes') return [h('div', { class: 'spacer' }), a];
-    return a;
-  }));
-  root.append(h('div', { id: 'app' }, top, rail, main));
+  const homeBtn = h('a', { class: 'home-btn', href: `#/${HOME.id}`, 'aria-label': 'Volver a la pantalla de inicio', title: 'Inicio' }, icon('home', 26));
+  root.append(h('div', { id: 'app' }, top, main, homeBtn));
 
   const paintChip = () => {
     const { flight } = store.get();

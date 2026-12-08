@@ -58,6 +58,8 @@ const ICONS = {
   info: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5h0',
   upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  home: 'M3 11.5L12 4l9 7.5M5.5 10v10h4.5v-6h4v6h4.5V10',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h0',
 };
 
 export function icon(name, size = 22) {

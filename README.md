@@ -75,6 +75,8 @@ Puente al simulador, por defecto `ws://localhost:8765`) que envíe este JSON al 
 | Checklists (por familia de avión) | `data/checklists.json` — formato `"Elemento\|Respuesta"` |
 | Pesos de referencia por tipo | `data/aircraft.json` (se usan solo si no hay OFP) |
 | Mapa base | `js/config.js → map.tiles` |
+| Aplicaciones de la pantalla de inicio (nombre, icono, color) | `js/apps.js` |
+| Fondos de pantalla de la EFB | `js/wallpaper.js` (el piloto también puede subir su foto desde Ajustes) |
 
 Las checklists y los pesos incluidos son **genéricos de ejemplo**. Adáptalos al manual de tu flota y de tu aerolínea.
 

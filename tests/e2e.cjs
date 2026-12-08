@@ -10,6 +10,10 @@ const OUT = process.env.SHOTS || '/tmp/efb-shots';
 fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
+async function openApp(page, id) {
+  if (await page.locator('.home-btn').isVisible().catch(() => false)) await page.locator('.home-btn').click();
+  await page.locator(`a.app-icon[href="#/${id}"]`).click();
+}
 let CONFIG_PATCH = null; // texto a añadir/reemplazar en config.js según la prueba
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
@@ -66,7 +70,17 @@ const watch = (page, errors) => {
     await page.screenshot({ path: `${OUT}/01-login.png` });
 
     await page.getByText('Probar en modo demostración').click();
+    await page.waitForSelector('.app-grid');
+    check('inicio: 7 aplicaciones como iconos', (await page.locator('.app-icon').count()) === 7);
+    check('inicio: widget con el vuelo actual', /MAV1234/.test(await page.locator('.home-widget').innerText()));
+    check('inicio: sin botón de inicio estando en inicio', !(await page.locator('.home-btn').isVisible()));
+    await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/02a-inicio.png` });
+    await openApp(page, 'vuelo');
     await page.waitForSelector('.strip');
+    check('apps: botón de inicio visible', await page.locator('.home-btn').isVisible());
+    await page.locator('.home-btn').click(); await page.waitForSelector('.app-grid');
+    check('apps: el botón de inicio vuelve a la pantalla de inicio', (await page.locator('.app-icon').count()) === 7);
+    await page.locator('a.app-icon[href="#/vuelo"]').click(); await page.waitForSelector('.strip');
     check('tira de vuelo con indicativo', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
     check('origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
     check('12 waypoints en la tabla', (await page.locator('.tbl tbody tr').count()) === 12);
@@ -78,7 +92,7 @@ const watch = (page, errors) => {
     await page.screenshot({ path: `${OUT}/02-vuelo.png`, fullPage: true });
     await clean(page, '02-vuelo');
 
-    await page.locator('a.nav-item[href="#/mapa"]').click();
+    await openApp(page, 'mapa');
     await page.waitForSelector('.leaflet-container');
     await page.waitForTimeout(1800);
     check('mapa: ruta dibujada (canvas)', (await page.locator('.leaflet-overlay-pane canvas').count()) >= 1);
@@ -89,7 +103,7 @@ const watch = (page, errors) => {
     check('mapa: ocupa toda la altura', (await page.locator('.mapwrap').evaluate((e) => e.clientHeight)) > 650);
     await clean(page, '03-mapa');
 
-    await page.locator('a.nav-item[href="#/tiempo"]').click();
+    await openApp(page, 'tiempo');
     await page.waitForSelector('.wx-head h2');
     check('tiempo: METAR de LEMD', (await page.locator('.wx-head h2').innerText()) === 'LEMD');
     check('tiempo: categoría VFR', (await page.locator('.wx-head .badge').innerText()) === 'VFR');
@@ -102,7 +116,7 @@ const watch = (page, errors) => {
     await page.locator('.seg button', { hasText: 'LEBL' }).click();
     check('tiempo: cambia a LEBL', (await page.locator('.wx-head h2').innerText()) === 'LEBL');
 
-    await page.locator('a.nav-item[href="#/calculos"]').click();
+    await openApp(page, 'calculos');
     await page.waitForSelector('.tabs');
     await page.waitForSelector('.limit');
     check('cálculos: límites de peso con barras', (await page.locator('.limit .bar').count()) === 3);
@@ -127,7 +141,7 @@ const watch = (page, errors) => {
     await page.screenshot({ path: `${OUT}/06-conversion.png`, fullPage: true });
     await clean(page, '06-conversion');
 
-    await page.locator('a.nav-item[href="#/checklists"]').click();
+    await openApp(page, 'checklists');
     await page.waitForSelector('.cl-item');
     const first = page.locator('.cl-item').first();
     await first.click();
@@ -136,20 +150,20 @@ const watch = (page, errors) => {
     check('checklist: fase completa en la lista', (await page.locator('.phase-btn.done').count()) === 1);
     await page.screenshot({ path: `${OUT}/07-checklists.png`, fullPage: true });
     await clean(page, '07-checklists');
-    await page.reload(); await page.waitForSelector('.strip, .cl-item'); await page.locator('a.nav-item[href="#/checklists"]').click(); await page.waitForSelector('.cl-item');
+    await page.reload(); await page.waitForSelector('.strip, .cl-item'); await openApp(page, 'checklists'); await page.waitForSelector('.cl-item');
     { const n = await page.locator('.cl-item[aria-checked="true"]').count(); const ls = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('efb.v1') || '{}'); return JSON.stringify(s.checklist) + ' flight=' + (s.flight && [s.flight.id, s.flight.callsign, s.flight.dep.icao].join('|')); }); check('checklist: el progreso se conserva al recargar', n >= 1, `marcados=${n} ${ls}`); }
 
-    await page.locator('a.nav-item[href="#/cartas"]').click();
+    await openApp(page, 'cartas');
     await page.waitForSelector('.charts-side');
     check('cartas: enlaces de ChartFox para LEMD/LEBL', (await page.locator('a.side-item[href*="chartfox.org"]').count()) >= 2);
     await page.screenshot({ path: `${OUT}/08-cartas.png` });
 
-    await page.locator('a.nav-item[href="#/ajustes"]').click();
+    await openApp(page, 'ajustes');
     await page.waitForSelector('text=Simulador');
     await page.screenshot({ path: `${OUT}/09-ajustes.png`, fullPage: true });
     await clean(page, '09-ajustes');
     check('ajustes: cambio de unidades a lb', await (async () => { await page.locator('.seg button', { hasText: /^lb$/ }).click(); return true; })());
-    await page.locator('a.nav-item[href="#/vuelo"]').click(); await page.waitForSelector('.strip');
+    await openApp(page, 'vuelo'); await page.waitForSelector('.strip');
     check('vuelo: combustible en libras', /lb/.test(await page.locator('.kv-row', { hasText: 'Planificado en rampa' }).innerText()));
     await page.locator('button[aria-label^="Cambiar entre modo"]').click();
     check('tema: cambia a día', (await page.locator('html').getAttribute('data-theme')) === 'day');
@@ -163,16 +177,16 @@ const watch = (page, errors) => {
   for (const [name, vp] of [['telefono', { width: 390, height: 844 }], ['tablet', { width: 820, height: 1180 }]]) {
     const { ctx, errors } = await newCtx(browser, { viewport: vp, isMobile: name === 'telefono', hasTouch: true });
     const page = await ctx.newPage(); watch(page, errors);
-    await page.goto(BASE + '/'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.strip');
+    await page.goto(BASE + '/#/vuelo'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.strip');
     await page.waitForTimeout(1500);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     check(`${name}: sin scroll horizontal en Vuelo`, !overflow);
     await page.screenshot({ path: `${OUT}/11-${name}-vuelo.png` });
     for (const r of ['tiempo', 'calculos', 'checklists']) {
-      await page.locator(`a.nav-item[href="#/${r}"]`).click(); await page.waitForTimeout(700);
+      await openApp(page, r); await page.waitForTimeout(700);
       check(`${name}: sin scroll horizontal en ${r}`, !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
     }
-    await page.locator('a.nav-item[href="#/mapa"]').click(); await page.waitForSelector('.leaflet-container'); await page.waitForTimeout(1200);
+    await openApp(page, 'mapa'); await page.waitForSelector('.leaflet-container'); await page.waitForTimeout(1200);
     await page.screenshot({ path: `${OUT}/12-${name}-mapa.png` });
     check(`${name}: sin errores`, errors.length === 0, errors.join(' || '));
     await ctx.close();
@@ -208,7 +222,7 @@ const watch = (page, errors) => {
     check(`oauth[${scenario}]: botón habilitado con Client ID`, !(await page.locator('.login-card .btn.primary').isDisabled()));
     await page.locator('.login-card .btn.primary').click();
     if (scenario === 'ok') {
-      await page.waitForSelector('.strip, .empty', { timeout: 8000 });
+      await page.waitForSelector('.app-grid', { timeout: 8000 }); await openApp(page, 'vuelo'); await page.waitForSelector('.strip, .empty', { timeout: 8000 });
       check('oauth: authorize con S256, client_id y scopes', authUrl.searchParams.get('code_challenge_method') === 'S256' && authUrl.searchParams.get('client_id') === 'test-client-123' && authUrl.searchParams.get('scope').includes('flights:read') && authUrl.searchParams.get('response_type') === 'code');
       check('oauth: redirect_uri = URL de la app', authUrl.searchParams.get('redirect_uri') === `${BASE}/`);
       check('oauth: code_verifier coincide con el challenge (PKCE)', verifierOk === true);
@@ -252,7 +266,7 @@ const watch = (page, errors) => {
     });
     await ctx.route(/simbrief\.com\/api\/xml\.fetcher\.php/, (r) => { sbCalls++; sbUrl = r.request().url(); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(ofp) }); });
     await page.goto(BASE + '/'); await page.waitForSelector('.login-card'); await page.locator('.login-card .btn.primary').click();
-    await page.waitForSelector('.strip');
+    await page.waitForSelector('.app-grid'); await openApp(page, 'vuelo'); await page.waitForSelector('.strip');
     check(`simbrief[${scenario}]: sin botón "Cargar plan de SimBrief"`, (await page.getByRole('button', { name: /Cargar plan de SimBrief|Actualizar plan de SimBrief/ }).count()) === 0);
     check(`simbrief[${scenario}]: pide el usuario solo si falta`, (await page.locator('input[name="simbrief-user"]').count()) === 1 && sbCalls === 0);
     await page.locator('input[name="simbrief-user"]').fill('ana_mav'); await page.getByRole('button', { name: 'Guardar' }).click();
@@ -276,6 +290,44 @@ const watch = (page, errors) => {
   }
   CONFIG_PATCH = null;
 
+  // ── 4b. Pantalla de inicio: fondo de pantalla, foto propia, tableta y móvil ──
+  {
+    const { ctx, errors } = await newCtx(browser, { viewport: { width: 1180, height: 820 } });
+    const page = await ctx.newPage(); watch(page, errors);
+    await page.goto(BASE + '/'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.app-grid');
+    const bg0 = await page.locator('.home').evaluate((e) => e.style.background);
+    await openApp(page, 'ajustes'); await page.waitForSelector('.wp-sw');
+    await page.locator('.wp-sw[aria-label="Amanecer"]').click(); await page.waitForTimeout(200);
+    check('fondo: elegir uno de la EFB lo marca', (await page.locator('.wp-sw[aria-label="Amanecer"]').getAttribute('aria-pressed')) === 'true');
+    // Foto propia: un PNG generado al vuelo
+    const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 2400; c.height = 1500; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 2400, 1500); gr.addColorStop(0, '#ff6b6b'); gr.addColorStop(1, '#3b6bff'); g.fillStyle = gr; g.fillRect(0, 0, 2400, 1500); return c.toDataURL('image/png').split(',')[1]; });
+    fs.writeFileSync('/tmp/efb-foto.png', Buffer.from(png, 'base64'));
+    await page.locator('input[type=file][accept="image/*"]').setInputFiles('/tmp/efb-foto.png'); await page.waitForTimeout(800);
+    check('fondo: aparece "Quitar foto" tras subir una imagen', (await page.getByRole('button', { name: 'Quitar foto' }).count()) === 1);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('efb.wallpaper') || 'null'));
+    check('fondo: la foto se guarda reducida (JPEG)', stored?.kind === 'image' && /^data:image\/jpeg/.test(stored.data) && stored.data.length < 2_600_000);
+    await page.locator('.home-btn').click(); await page.waitForSelector('.app-grid');
+    check('fondo: la pantalla de inicio usa la foto', /url\(/.test(await page.locator('.home').evaluate((e) => e.style.background)));
+    await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/15-inicio-foto.png` });
+    await page.reload(); await page.waitForSelector('.app-grid');
+    check('fondo: se recuerda tras recargar', /url\(/.test(await page.locator('.home').evaluate((e) => e.style.background)));
+    await openApp(page, 'ajustes'); await page.getByRole('button', { name: 'Quitar foto' }).click(); await page.locator('.home-btn').click(); await page.waitForSelector('.app-grid');
+    check('fondo: quitar la foto vuelve al fondo de la EFB', !/url\(/.test(await page.locator('.home').evaluate((e) => e.style.background)));
+    await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/16-inicio-tableta.png` });
+    check('inicio: sin scroll horizontal en tableta', !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    await ctx.close();
+    const { ctx: c2, errors: e2 } = await newCtx(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const p2 = await c2.newPage(); watch(p2, e2);
+    await p2.goto(BASE + '/'); await p2.getByText('Probar en modo demostración').click(); await p2.waitForSelector('.app-grid');
+    check('inicio móvil: sin scroll horizontal', !(await p2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    await p2.waitForTimeout(450); await p2.screenshot({ path: `${OUT}/17-inicio-movil.png` });
+    await openApp(p2, 'vuelo'); await p2.waitForSelector('.strip'); await p2.waitForTimeout(600);
+    check('móvil: el botón de inicio no tapa el contenido (hay margen inferior)', await p2.evaluate(() => { const v = document.querySelector('.view'); return parseFloat(getComputedStyle(v).paddingBottom) >= 80; }));
+    await p2.waitForTimeout(450); await p2.screenshot({ path: `${OUT}/18-vuelo-movil.png` });
+    check('inicio: sin errores', errors.length === 0 && e2.length === 0, errors.concat(e2).join(' || '));
+    await c2.close();
+  }
+
   // ── 5. Puente WebSocket al simulador ────────────────────────────────────────
   {
     const { spawn } = require('child_process');
@@ -283,7 +335,7 @@ const watch = (page, errors) => {
     await new Promise((r) => setTimeout(r, 600));
     const { ctx, errors } = await newCtx(browser);
     const page = await ctx.newPage(); watch(page, errors);
-    await page.goto(BASE + '/'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.strip'); await page.waitForTimeout(500);
+    await page.goto(BASE + '/#/vuelo'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.strip'); await page.waitForTimeout(500);
     await page.evaluate(() => { const k = 'efb.v1'; const s = JSON.parse(localStorage.getItem(k)); s.settings.telemetryMode = 'bridge'; s.settings.bridgeUrl = 'ws://localhost:18765'; localStorage.setItem(k, JSON.stringify(s)); });
     await page.reload(); await page.waitForSelector('.strip'); await page.waitForTimeout(3200);
     check('puente: indicador en directo en la barra superior', (await page.locator('.flightchip .dot.live').count()) === 1);
