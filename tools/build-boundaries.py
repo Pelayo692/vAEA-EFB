@@ -43,11 +43,15 @@ for line in open(os.path.join(vatspy_dir, 'VATSpy.dat'), encoding='utf-8', error
         if len(c) >= 4: fir_rows.append(c)
 bounds = {ft['properties']['id']: polys(ft['geometry']) for ft in json.load(open(os.path.join(vatspy_dir, 'Boundaries.geojson')))['features']}
 mapping = {}
+names = {}
 for c in fir_rows:
     bid = c[3] or c[0]
     if bid in bounds:
         mapping.setdefault(c[2] or c[0], bid)
         mapping[c[0]] = bid  # el indicativo habitual de un centro es su propio ID (LECM_CTR)
+        # Nombre de la estación: lo que va tras " - " (o el nombre entero) sin paréntesis; p. ej. "Madrid".
+        nm = c[1].split(' - ')[-1].split('(')[0].strip()
+        names[bid] = nm
 used = {b: bounds[b] for b in set(mapping.values())}
-json.dump({'map': mapping, 'b': used}, open(os.path.join(out, 'firs.json'), 'w'), separators=(',', ':'))
+json.dump({'map': mapping, 'b': used, 'n': {b: names.get(b, '') for b in used}}, open(os.path.join(out, 'firs.json'), 'w'), separators=(',', ':'))
 for n in ('tracons', 'firs'): print(n, os.path.getsize(os.path.join(out, n + '.json')) // 1024, 'KB')

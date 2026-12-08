@@ -136,7 +136,7 @@ export function mount(root, ctx) {
       const bb = poly.getBounds();
       const at = kind === 'app' ? [bb.getNorth(), bb.getCenter().lng] : bb.getCenter();
       const mk = L.marker(at, { icon: L.divIcon({ className: '', html: `<div class="net-freq ${kind}">${esc(name)}</div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 250 }).addTo(labelGroup);
-      mk.bindPopup(`<b>${esc(name)}</b>${who ? `<br>${esc(who)}` : ''}<br>${esc(freq || '—')}`, { closeButton: false, offset: [0, -4], className: 'net-pop' });
+      mk.bindPopup(`<b>${esc(who || name)}</b>${who ? `<br><small>${esc(name)}</small>` : ''}<br>${esc(freq || '—')}`, { closeButton: false, offset: [0, -4], className: 'net-pop' });
       mk.on('mouseover', () => { poly.setStyle(hot); poly.bringToFront(); mk.getElement()?.firstChild?.classList.add('hot'); });
       mk.on('mouseout', () => { poly.setStyle(base); mk.getElement()?.firstChild?.classList.remove('hot'); });
     });
@@ -149,14 +149,14 @@ export function mount(root, ctx) {
     const areas = await loadAreas();
     if (!areas) return;
     if (on.ctr) netData.centers.forEach((c) => {
-      const polys = firFor(c.call, areas.fir);
+      const hit = firFor(c.call, areas.fir), polys = hit?.polys;
       const base = { color: '#3ddc84', weight: 1, opacity: 0.7, fillColor: '#3ddc84', fillOpacity: 0.16 }, hot = { color: '#7dffb0', weight: 3, opacity: 1, fillOpacity: 0.34 };
-      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), c.call.replace(/_CTR$|_FSS$/, ''), c.freq, 'ctr', base, hot, c.name);
+      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), c.call.replace(/_CTR$|_FSS$/, ''), c.freq, 'ctr', base, hot, hit.name);
     });
     if (on.app) netData.approach.forEach((a) => {
-      const polys = traconFor(a.call, areas.tr);
+      const hit = traconFor(a.call, areas.tr), polys = hit?.polys;
       const base = { color: '#ff9a2e', weight: 2, opacity: 0.95, fill: false }, hot = { color: '#ffd08a', weight: 5, opacity: 1 };
-      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), a.call.replace(/_(APP|DEP)$/, '') + (a.call.endsWith('_DEP') ? ' DEP' : ' APP'), a.freq, 'app', base, hot, a.name);
+      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), a.call.replace(/_(APP|DEP)$/, '') + (a.call.endsWith('_DEP') ? ' DEP' : ' APP'), a.freq, 'app', base, hot, hit.name);
     });
     placeLabels();
   };
@@ -171,7 +171,7 @@ export function mount(root, ctx) {
     if (on.atc) netData.airports.filter((a) => b.contains([a.lat, a.lon])).forEach((a) => {
       const chips = [...new Set(a.pos.filter((p) => BADGE[p.kind]).map((p) => p.kind))].map((k) => `<i class="nb ${BADGE[k][1]}">${BADGE[k][0]}</i>`).join('');
       if (!chips) return;
-      const rows = a.pos.map((p) => `<div class="net-row"><b>${esc(posName(p))}</b> ${esc(p.freq)}${p.name && p.kind !== 'ATIS' ? `<br><small>${esc(p.name)}</small>` : ''}</div>`).join('');
+      const rows = a.pos.map((p) => `<div class="net-row"><b>${esc(posName(p))}</b> ${esc(p.freq)}</div>`).join('');
       L.marker([a.lat, a.lon], { icon: L.divIcon({ className: '', html: `<div class="net-atc"><strong>${esc(a.icao)}</strong><span>${chips}</span></div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 300 })
         .bindPopup(`<b>${esc(a.icao)}</b>${rows}`, { closeButton: false, offset: [0, -10], className: 'net-pop', autoPan: false }).addTo(netGroup);
     });

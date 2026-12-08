@@ -44,25 +44,25 @@ export function loadAreas() {
   return _areas;
 }
 
-/** Área de aproximación/salidas para un indicativo (LEMD_APP, LEMD_E_APP, LEMD_DEP…). Polígonos [[lat,lon]…] o null. */
+/** Área de aproximación/salidas para un indicativo (LEMD_APP, LEMD_E_APP, LEMD_DEP…): { polys, name } o null. */
 export function traconFor(call, tracons) {
   const parts = call.split('_'); const suf = parts.pop();
   for (let n = parts.length; n >= 1; n--) {
     const prefix = parts.slice(0, n).join('_');
     const hit = tracons.find((t) => t.s === suf && t.p.includes(prefix));
-    if (hit) return hit.c;
+    if (hit) return { polys: hit.c, name: hit.n };
   }
   return null;
 }
 
-/** Área de un centro (LECM_CTR, LECB_CCC_CTR…). */
+/** Área de un centro (LECM_CTR, LIRR_SU1_CTR…): { polys, name: "Madrid Control" } o null. */
 export function firFor(call, fir) {
   const parts = call.split('_'); parts.pop();
   for (let n = parts.length; n >= 1; n--) {
     const pre = parts.slice(0, n).join('_');
     // LIRR_SU1_CTR es el sector LIRR_SU: se prueba también sin el número final.
     const id = fir.map[pre] || fir.map[pre.replace(/\d+$/, '')];
-    if (id) return fir.b[id];
+    if (id) return { polys: fir.b[id], name: `${fir.n?.[id] || id} ${/_FSS$/.test(call) ? 'Radio' : 'Control'}` };
   }
   return null;
 }
