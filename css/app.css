@@ -470,5 +470,5 @@ main.opening { animation: app-open .22s var(--ease); }
 .trail-legend { position: absolute; left: 12px; bottom: 96px; z-index: 500; display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--text); border: 1px solid var(--line); font-size: 12px; backdrop-filter: blur(6px); }
 .trail-legend small { color: var(--muted); font-size: 11px; }
 .trail-legend span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-.trail-bar { width: 150px; height: 8px; border-radius: 4px; margin: 2px 0 1px; }
-.trail-ticks { display: flex; justify-content: space-between; width: 150px; color: var(--muted); font-size: 10px; }
+.trail-bar { width: 160px; height: 8px; border-radius: 4px; margin: 2px 0 1px; }
+.trail-ticks { display: flex; justify-content: space-between; width: 160px; color: var(--muted); font-size: 10px; }

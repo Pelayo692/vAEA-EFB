@@ -92,14 +92,14 @@ export function mount(root, ctx) {
   const nightBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Alternar mapa oscuro', title: 'Mapa oscuro', onClick: () => { const on = !mapEl.classList.contains('night-tiles'); mapEl.classList.toggle('night-tiles', on); store.setSettings({ mapNight: on }); } }, icon('moon', 22));
   wrap.append(h('div', { class: 'map-tools' }, followBtn, fitBtn, nightBtn));
 
-  // Rastro real recorrido: el color cambia poco a poco con la altura (verde abajo, azul y violeta arriba)
-  const MAX_ALT = 40000;
-  const altColor = (alt) => `hsl(${Math.round(140 + 130 * Math.min(1, Math.max(0, (alt ?? 0) / MAX_ALT)))} 85% 55%)`;
+  // Rastro real recorrido: el color cambia poco a poco con la altura (verde abajo, azul y violeta, y fucsia en lo más alto)
+  const MAX_ALT = 50000;
+  const altColor = (alt) => `hsl(${Math.round(140 + 175 * Math.min(1, Math.max(0, (alt ?? 0) / MAX_ALT)))} 85% 55%)`;
   let drawn = 0, trailRef = telemetry.trail;
   const trailGroup = L.layerGroup().addTo(map);
   const legend = h('div', { class: 'trail-legend', hidden: true }, h('small', {}, 'Altura (×1000 ft)'),
-    h('div', { class: 'trail-bar', style: `background: linear-gradient(to right, ${[0, 10000, 20000, 30000, 40000].map((a, i) => `${altColor(a)} ${i * 25}%`).join(', ')})` }),
-    h('div', { class: 'trail-ticks' }, ['0', '10', '20', '30', '40'].map((t) => h('span', {}, t))));
+    h('div', { class: 'trail-bar', style: `background: linear-gradient(to right, ${[0, 10000, 20000, 30000, 40000, 50000].map((a, i) => `${altColor(a)} ${i * 20}%`).join(', ')})` }),
+    h('div', { class: 'trail-ticks' }, ['0', '10', '20', '30', '40', '50'].map((t) => h('span', {}, t))));
   wrap.append(legend);
   const paintTrail = () => {
     if (trailRef !== telemetry.trail || telemetry.trail.length < drawn) { trailRef = telemetry.trail; trailGroup.clearLayers(); drawn = 0; }
