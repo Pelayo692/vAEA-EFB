@@ -69,7 +69,8 @@ export function mount(root, ctx) {
       m = L.circleMarker([p.lat, p.lon], { radius: edge ? 0 : 3.5, color: routeColor, weight: 2, fillColor: '#0a121a', fillOpacity: 1 }).addTo(map);
       label = p.ident || '';
     }
-    m.bindTooltip(h('span', {}, label), { permanent: true, direction: 'top', offset: [0, na ? -10 : -4], className: 'wp-label', opacity: 1 });
+    // Los extremos son los aeropuertos: su pin ya dice el código, y una segunda etiqueta taparía las letras del ATIS.
+    if (!edge) m.bindTooltip(h('span', {}, label), { permanent: true, direction: 'top', offset: [0, na ? -10 : -4], className: 'wp-label', opacity: 1 });
     return m;
   }).filter(Boolean);
   const paintLabels = () => { const show = map.getZoom() >= 7; wps.forEach((m) => { const t = m.getTooltip(); if (t?.getElement?.()) t.getElement().style.display = show ? '' : 'none'; }); };
