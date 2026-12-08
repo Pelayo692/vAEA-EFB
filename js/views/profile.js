@@ -45,15 +45,23 @@ export function mount(root, ctx) {
       stat('Horas de vuelo', has(pilot?.hours) ? fmtN(pilot.hours) : '—', has(pilot?.hours) ? 'h' : ''),
       stat('PIREPs completados', has(pilot?.flights) ? fmtN(pilot.flights) : '—'),
       stat('Puntos', has(pilot?.points) ? fmtN(pilot.points) : '—'),
+      stat('Puntos de bonus', has(pilot?.bonus) ? fmtN(pilot.bonus) : '—'),
       stat('Mejor aterrizaje', has(pilot?.bestLanding) ? fmtN(pilot.bestLanding) : '—', has(pilot?.bestLanding) ? 'fpm' : ''));
 
-    const rp = rankProgress(pilot?.hours);
+    const rp = rankProgress(pilot);
+    const unit = { hours: 'h', points: '', bonus: '', pireps: '' };
     const rank = rp ? h('section', { class: 'pf-card pf-rank' },
       h('div', { class: 'pf-rank-top' },
         h('div', {}, h('small', {}, 'Rango actual'), h('b', {}, rp.current)),
         rp.next ? h('div', { class: 'r' }, h('small', {}, 'Siguiente rango'), h('b', {}, rp.next)) : h('div', { class: 'r' }, h('b', {}, 'Máximo rango'))),
-      h('div', { class: 'pf-bar', role: 'progressbar', 'aria-valuenow': Math.round(rp.pct), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Progreso hacia el siguiente rango' }, h('i', { style: { width: `${rp.pct}%` } })),
-      rp.next ? h('p', { class: 'muted' }, `Te faltan ${fmtN(Math.round(rp.remaining * 10) / 10)} h para ${rp.next}`) : h('p', { class: 'muted' }, 'Has alcanzado el rango más alto de la escala.')) : null;
+      rp.next
+        ? h('div', { class: 'pf-reqs' }, rp.reqs.map((r) => h('div', { class: `pf-req${r.left === 0 ? ' done' : ''}` },
+          h('div', { class: 'pf-req-top' }, h('span', {}, r.label), h('b', {}, `${fmtN(Math.round(r.have * 10) / 10)} / ${fmtN(r.need)}${unit[r.key] ? ' ' + unit[r.key] : ''}`)),
+          h('div', { class: 'pf-bar', role: 'progressbar', 'aria-valuenow': Math.round(r.pct), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': r.label }, h('i', { style: { width: `${r.pct}%` } })))))
+        : null,
+      rp.next
+        ? h('p', { class: 'muted' }, `Para ${rp.next} te faltan: ${rp.reqs.filter((r) => r.left > 0).map((r) => `${fmtN(Math.round(r.left * 10) / 10)} ${r.key === 'hours' ? 'h' : r.label}`).join(', ') || 'nada, ya los cumples todos'}`)
+        : h('p', { class: 'muted' }, 'Has alcanzado el rango más alto de la escala.')) : null;
 
     const conn = (label, ok, text) => h('div', { class: 'pf-conn' }, h('span', { class: `dot ${ok ? 'live' : ''}` }), h('span', {}, label), h('b', { class: ok ? 'ok-t' : 'muted' }, text));
     const connections = h('section', { class: 'pf-card' }, h('h2', {}, 'Conexiones'),

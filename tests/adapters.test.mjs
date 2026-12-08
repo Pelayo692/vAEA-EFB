@@ -23,11 +23,20 @@ t('vAMSYS: el staff tiene rango honorífico y el de piloto se resuelve aparte', 
   assert.equal(normalizePilot(null, { data: { rank: { name: 'Captain', honorary_rank: false } } }).rank, 'Captain');
 });
 
-t('Rangos: escala por horas y progreso al siguiente', () => {
-  assert.equal(rankFor(0), 'Cadet'); assert.equal(rankFor(49.9), 'Cadet'); assert.equal(rankFor(50), 'Junior Officer'); assert.equal(rankFor(5000), 'Commander');
-  const p = rankProgress(87.5);
-  assert.equal(p.current, 'Junior Officer'); assert.equal(p.next, 'Second Officer'); assert.equal(p.remaining, 37.5); assert.equal(Math.round(p.pct), 50);
-  assert.equal(rankProgress(9999).next, null);
+t('Rangos: requisitos a la vez, de uno en uno, y lo que falta', () => {
+  const st = (hours, points, bonus, flights) => ({ hours, points, bonus, flights });
+  assert.equal(rankFor(st(0, 0, 0, 0)), 'Cadet');
+  assert.equal(rankFor(st(60, 3000, 0, 30)), 'Cadet');                 // horas sí, puntos no
+  assert.equal(rankFor(st(60, 4000, 0, 19)), 'Cadet');                 // faltan PIREPs
+  assert.equal(rankFor(st(60, 4000, 0, 20)), 'Junior Officer');
+  assert.equal(rankFor(st(300, 30000, 1999, 50)), 'Second Officer');   // faltan 1 de bonus para First Officer
+  assert.equal(rankFor(st(300, 30000, 2000, 50)), 'First Officer');
+  assert.equal(rankFor(st(9000, 900000, 99999, 9999)), 'Commander');
+  const p = rankProgress(st(60, 2000, 0, 10));
+  assert.equal(p.current, 'Cadet'); assert.equal(p.next, 'Junior Officer');
+  assert.deepEqual(p.reqs.map((r) => [r.key, r.left]), [['hours', 0], ['points', 2000], ['pireps', 10]]);
+  assert.equal(Math.round(p.pct), 50);
+  assert.equal(rankProgress(st(9000, 900000, 99999, 9999)).next, null);
 });
 
 t('OFP: campos básicos y números desde texto', () => {

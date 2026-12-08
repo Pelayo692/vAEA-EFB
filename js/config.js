@@ -8,11 +8,17 @@ export const CONFIG = {
     // Identificador de tu VA en vAMSYS (p. ej. "VTA3187", lo ves en Orwell). Si lo rellenas, la EFB
     // rechaza pilotos cuyo perfil indique otra aerolínea.
     vamsysId: '',
-    // Escala de rangos por horas de vuelo (de menor a mayor). Se usa si vAMSYS no da rango, p. ej. al staff.
+    // Escala de rangos (de menor a mayor). Se usa si vAMSYS no da rango, p. ej. al staff.
+    // Requisitos de cada rango (como en vAMSYS): hay que cumplirlos todos a la vez, y se sube de rango de uno en uno.
     ranks: [
-      { name: 'Cadet', hours: 0 }, { name: 'Junior Officer', hours: 50 }, { name: 'Second Officer', hours: 125 },
-      { name: 'First Officer', hours: 250 }, { name: 'Junior Captain', hours: 500 }, { name: 'Captain', hours: 1000 },
-      { name: 'Senior Captain', hours: 2000 }, { name: 'Commander', hours: 4000 },
+      { name: 'Cadet', hours: 0, points: 0, bonus: 0, pireps: 0 },
+      { name: 'Junior Officer', hours: 50, points: 4000, bonus: 0, pireps: 20 },
+      { name: 'Second Officer', hours: 125, points: 14000, bonus: 0, pireps: 0 },
+      { name: 'First Officer', hours: 250, points: 30000, bonus: 2000, pireps: 0 },
+      { name: 'Junior Captain', hours: 500, points: 60000, bonus: 3000, pireps: 0 },
+      { name: 'Captain', hours: 1000, points: 100000, bonus: 5000, pireps: 0 },
+      { name: 'Senior Captain', hours: 2000, points: 200000, bonus: 7500, pireps: 0 },
+      { name: 'Commander', hours: 4000, points: 400000, bonus: 14000, pireps: 500 },
     ],
     accent: '#2d69e1', // color de marca (se usa en botones, selección, ruta activa)
     logoUrl: 'icons/icon-192.png',       // opcional: URL/ruta a un logo (SVG o PNG) para la barra superior

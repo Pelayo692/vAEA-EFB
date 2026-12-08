@@ -397,3 +397,8 @@ main.opening { animation: app-open .22s var(--ease); }
 .pf-bar { height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--line); }
 .pf-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2d69e1, #6aa0ff); transition: width .6s var(--ease); }
 .pf-rank p { margin: 10px 0 0; font-size: 15px; }
+
+.pf-reqs { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 22px; }
+.pf-req-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 14.5px; }
+.pf-req-top span { color: var(--muted); }
+.pf-req.done .pf-bar i { background: linear-gradient(90deg, #17b26a, #4fd69a); }
