@@ -59,7 +59,9 @@ export function traconFor(call, tracons) {
 export function firFor(call, fir) {
   const parts = call.split('_'); parts.pop();
   for (let n = parts.length; n >= 1; n--) {
-    const id = fir.map[parts.slice(0, n).join('_')];
+    const pre = parts.slice(0, n).join('_');
+    // LIRR_SU1_CTR es el sector LIRR_SU: se prueba también sin el número final.
+    const id = fir.map[pre] || fir.map[pre.replace(/\d+$/, '')];
     if (id) return fir.b[id];
   }
   return null;
