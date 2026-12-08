@@ -5,30 +5,64 @@ const TRX = 'https://data.vatsim.net/v3/transceivers-data.json';
 
 export const FACILITY = { 1: 'FSS', 2: 'DEL', 3: 'GND', 4: 'TWR', 5: 'APP', 6: 'CTR' };
 
-/** Convierte los dos feeds en { airports: [{icao, lat, lon, pos:[{call, kind, freq}]}], centers: [...], pilots: [...] }. */
+/** Convierte los dos feeds en { airports: [{icao, lat, lon, pos:[{call, kind, freq}]}], approach: [...], centers: [...], pilots: [...] }. */
 export function parseVatsim(feed, trx) {
   const where = new Map();
   for (const t of Array.isArray(trx) ? trx : []) {
     const pts = (t?.transceivers || []).filter((x) => Number.isFinite(x.latDeg) && Number.isFinite(x.lonDeg));
     if (t?.callsign && pts.length) where.set(t.callsign, { lat: pts.reduce((a, x) => a + x.latDeg, 0) / pts.length, lon: pts.reduce((a, x) => a + x.lonDeg, 0) / pts.length });
   }
-  const airports = new Map(), centers = [];
+  const airports = new Map(), centers = [], approach = [];
+  const add = (call, kind, freq) => {
+    const at = where.get(call);
+    const icao = call.split('_')[0];
+    const a = airports.get(icao) || (at ? { icao, lat: at.lat, lon: at.lon, pos: [] } : null);
+    if (!a) return;
+    a.pos.push({ call, kind, freq: String(freq || '') });
+    airports.set(icao, a);
+  };
   for (const c of feed?.controllers || []) {
     const kind = FACILITY[c.facility];
-    const at = where.get(c.callsign);
-    if (!kind || !at || /_OBS$/.test(c.callsign)) continue;
+    if (!kind || /_OBS$/.test(c.callsign)) continue;
     const freq = String(c.frequency || '');
-    if (kind === 'CTR' || kind === 'FSS') { centers.push({ call: c.callsign, kind, freq, ...at }); continue; }
-    const icao = c.callsign.split('_')[0];
-    const a = airports.get(icao) || { icao, lat: at.lat, lon: at.lon, pos: [] };
-    a.pos.push({ call: c.callsign, kind, freq });
-    airports.set(icao, a);
+    if (kind === 'CTR' || kind === 'FSS') { centers.push({ call: c.callsign, kind, freq, ...(where.get(c.callsign) || {}) }); continue; }
+    if (kind === 'APP') approach.push({ call: c.callsign, freq });
+    else add(c.callsign, kind, freq);
   }
-  const order = ['DEL', 'GND', 'TWR', 'APP'];
+  for (const a of feed?.atis || []) if (a?.callsign) add(a.callsign, 'ATIS', a.frequency);
+  const order = ['DEL', 'GND', 'TWR', 'ATIS'];
   airports.forEach((a) => a.pos.sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind)));
   const pilots = (feed?.pilots || []).filter((p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
     .map((p) => ({ call: p.callsign, lat: p.latitude, lon: p.longitude, hdg: p.heading, alt: p.altitude, gs: p.groundspeed }));
-  return { airports: [...airports.values()], centers, pilots };
+  return { airports: [...airports.values()], approach, centers, pilots };
+}
+
+// Áreas de control (datos de VATSIM: VATSpy y SimAware, ya reducidos en data/*.json). Se cargan solo cuando se piden.
+let _areas = null;
+export function loadAreas() {
+  if (!_areas) _areas = Promise.all([fetch('data/tracons.json').then((r) => r.json()), fetch('data/firs.json').then((r) => r.json())]).then(([tr, fir]) => ({ tr, fir })).catch(() => { _areas = null; return null; });
+  return _areas;
+}
+
+/** Área de aproximación/salidas para un indicativo (LEMD_APP, LEMD_E_APP, LEMD_DEP…). Polígonos [[lat,lon]…] o null. */
+export function traconFor(call, tracons) {
+  const parts = call.split('_'); const suf = parts.pop();
+  for (let n = parts.length; n >= 1; n--) {
+    const prefix = parts.slice(0, n).join('_');
+    const hit = tracons.find((t) => t.s === suf && t.p.includes(prefix));
+    if (hit) return hit.c;
+  }
+  return null;
+}
+
+/** Área de un centro (LECM_CTR, LECB_CCC_CTR…). */
+export function firFor(call, fir) {
+  const parts = call.split('_'); parts.pop();
+  for (let n = parts.length; n >= 1; n--) {
+    const id = fir.map[parts.slice(0, n).join('_')];
+    if (id) return fir.b[id];
+  }
+  return null;
 }
 
 export async function fetchVatsim() {

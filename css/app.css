@@ -475,12 +475,17 @@ main.opening { animation: app-open .22s var(--ease); }
 
 /* Red online (VATSIM) en el mapa */
 .net-tools { position: absolute; z-index: 500; right: 12px; top: 140px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.net-panel { background: var(--panel, #fff); color: var(--text); border: 1px solid var(--line, rgba(0,0,0,.15)); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; min-width: 250px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.net-panel { background: #0c1824; color: #eef6fd; border: 2px solid var(--accent); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; min-width: 280px; box-shadow: 0 8px 28px rgba(0,0,0,.55); }
 .net-panel[hidden] { display: none; }
-.net-net { display: grid; gap: 2px; } .net-net small { color: var(--muted); }
-.net-opt { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
-.net-atc, .net-ctr { position: absolute; transform: translate(-50%, calc(-100% - 22px)); white-space: nowrap; font-size: 11px; line-height: 1.25; border-radius: 6px; padding: 3px 6px; border: 1px solid rgba(255,255,255,.55); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
-.net-atc { background: rgba(14,52,92,.92); color: #e6f2ff; display: grid; }
-.net-atc strong { font-size: 12px; } .net-atc span b { color: #7fd0ff; font-weight: 700; margin-right: 3px; }
-.net-ctr { background: rgba(98,40,120,.92); color: #f6e6ff; }
-.net-pilot svg { width: 18px; height: 18px; fill: #9fb4c7; stroke: #0a121a; stroke-width: .8; }
+.net-net { display: flex; align-items: baseline; gap: 8px; font-size: 15px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.18); margin-bottom: 4px; }
+.net-net.soon { border: 0; border-top: 1px solid rgba(255,255,255,.18); margin: 6px 0 0; padding: 8px 0 0; opacity: .75; }
+.net-net small { color: #ffcf6b; font-weight: 600; }
+.net-opt { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; padding: 7px 8px; border-radius: 8px; }
+.net-opt:hover { background: rgba(255,255,255,.08); }
+.net-opt input { width: 18px; height: 18px; accent-color: var(--accent); }
+.net-atc { position: absolute; transform: translate(-50%, calc(-100% - 20px)); white-space: nowrap; display: grid; justify-items: center; gap: 2px; pointer-events: auto; }
+.net-atc strong { font-size: 12px; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); }
+.net-atc span { display: flex; gap: 2px; }
+.nb { font-style: normal; font-weight: 800; font-size: 11px; line-height: 16px; min-width: 16px; text-align: center; border-radius: 3px; color: #fff; padding: 0 2px; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.nb.del { background: #2f7bf5; } .nb.gnd { background: #2fae5a; } .nb.twr { background: #e5342d; } .nb.atis { background: #f2a516; color: #261a00; }
+.net-pilot svg { width: 18px; height: 18px; fill: #4f8dff; stroke: #0a121a; stroke-width: .8; }

@@ -186,7 +186,7 @@ export const EN = {
   'Ya viene puesta: no hace falta cambiarla.': 'It is already filled in: no need to change it.',
   // Mapa
   'Rumbo': 'Heading', 'Tiempo de vuelo': 'Flight time', 'Altura (×1000 ft)': 'Altitude (×1000 ft)', 'Altura': 'Altitude',
-  'Red online': 'Online network', 'IVAO: no disponible (exige autorización de IVAO)': 'IVAO: not available (IVAO requires authorisation)',
-  'Controladores en aeropuertos': 'Airport controllers', 'Controladores de ruta (centros)': 'En-route controllers (centres)', 'Otros pilotos': 'Other pilots',
+  'Red online': 'Online network', 'En desarrollo': 'In development',
+  'Aeropuertos (Delivery, Ground, Torre, ATIS)': 'Airports (Delivery, Ground, Tower, ATIS)', 'Aproximación (área)': 'Approach (area)', 'Control / centros (área)': 'Control / centres (area)', 'Otros pilotos': 'Other pilots',
   'No se pudieron cargar los datos de VATSIM.': 'Could not load VATSIM data.',
 };

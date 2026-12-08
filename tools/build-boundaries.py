@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Genera data/tracons.json y data/firs.json (áreas de control de VATSIM) para el mapa.
+Uso: python3 tools/build-boundaries.py <simaware-tracon-project> <vatspy-data-project>
+(Los dos son copias de https://github.com/vatsimnetwork/... ; los datos son de VATSIM, licencia CC-BY-SA.)"""
+import glob, json, os, sys
+
+tracon_dir, vatspy_dir = sys.argv[1], sys.argv[2]
+out = os.path.join(os.path.dirname(__file__), '..', 'data')
+
+def ring(r):
+    pts, last = [], None
+    for lon, lat in r:
+        p = [round(lat, 3), round(lon, 3)]
+        if p != last: pts.append(p)
+        last = p
+    return pts if len(pts) >= 3 else None
+
+def polys(geom):
+    mp = geom['coordinates'] if geom['type'] == 'MultiPolygon' else [geom['coordinates']]
+    res = []
+    for poly in mp:
+        rings = [x for x in (ring(r) for r in poly) if x]
+        if rings: res.append(rings)
+    return res
+
+tr = []
+for f in sorted(glob.glob(os.path.join(tracon_dir, 'Boundaries', '**', '*.json'), recursive=True)):
+    try: j = json.load(open(f))
+    except Exception: continue
+    feats = j.get('features') if j.get('type') == 'FeatureCollection' else [j]
+    for ft in feats:
+        pr = ft.get('properties') or {}
+        if not pr.get('prefix') or not ft.get('geometry'): continue
+        tr.append({'id': pr.get('id'), 'p': pr['prefix'], 's': pr.get('suffix') or 'APP', 'n': pr.get('name', ''), 'c': polys(ft['geometry'])})
+json.dump(tr, open(os.path.join(out, 'tracons.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+
+fir_rows, sect = [], None
+for line in open(os.path.join(vatspy_dir, 'VATSpy.dat'), encoding='utf-8', errors='ignore'):
+    line = line.strip()
+    if line.startswith('['): sect = line; continue
+    if sect == '[FIRs]' and line and not line.startswith(';'):
+        c = line.split('|')
+        if len(c) >= 4: fir_rows.append(c)
+bounds = {ft['properties']['id']: polys(ft['geometry']) for ft in json.load(open(os.path.join(vatspy_dir, 'Boundaries.geojson')))['features']}
+mapping = {}
+for c in fir_rows:
+    bid = c[3] or c[0]
+    if bid in bounds:
+        mapping.setdefault(c[2] or c[0], bid)
+        mapping[c[0]] = bid  # el indicativo habitual de un centro es su propio ID (LECM_CTR)
+used = {b: bounds[b] for b in set(mapping.values())}
+json.dump({'map': mapping, 'b': used}, open(os.path.join(out, 'firs.json'), 'w'), separators=(',', ':'))
+for n in ('tracons', 'firs'): print(n, os.path.getsize(os.path.join(out, n + '.json')) // 1024, 'KB')
