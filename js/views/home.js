@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { h, icon, clear, fmtClock } from '../util.js';
 import { fmtZ } from '../fmt.js';
 import { APPS } from '../apps.js';
+import { appArt } from '../appicons.js';
 import { wallpaperCss, onWallpaper } from '../wallpaper.js';
 
 export function mount(root, ctx) {
@@ -55,7 +56,7 @@ export function mount(root, ctx) {
 
   const grid = h('nav', { class: 'app-grid', 'aria-label': 'Aplicaciones' }, APPS.map((a) =>
     h('a', { class: 'app-icon', href: `#/${a.id}` },
-      h('span', { class: 'tile', style: { background: `linear-gradient(160deg, ${a.tint[0]}, ${a.tint[1]})` } }, icon(a.icon, 40)),
+      h('span', { class: 'tile', style: { background: `linear-gradient(160deg, ${a.tint[0]}, ${a.tint[1]})` } }, appArt(a.id, a.tint)),
       h('span', { class: 'lbl' }, a.label))));
 
   home.append(status, widget, grid);

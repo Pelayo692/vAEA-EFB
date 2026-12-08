@@ -317,18 +317,18 @@ main.opening { animation: app-open .22s var(--ease); }
 .hw-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; font-size: 14px; }
 .hw-side small { opacity: .85; font-size: 13px; }
 
-.app-grid { margin: auto; display: grid; grid-template-columns: repeat(4, 112px); gap: 34px 36px; justify-content: center; padding: 8px 0; }
-.app-icon { display: flex; flex-direction: column; align-items: center; gap: 9px; color: #fff; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-.app-icon .tile { width: 92px; height: 92px; border-radius: 22px; display: grid; place-items: center; color: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.28); transition: transform .15s var(--ease), filter .15s; }
-.app-icon:hover .tile { transform: translateY(-2px); filter: brightness(1.07); }
+.app-grid { --tile: clamp(96px, 11.5vw, 132px); flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: space-evenly; justify-items: center; gap: 24px 12px; padding: 12px 0 4px; }
+.app-icon { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #fff; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.app-icon .tile { position: relative; overflow: hidden; width: var(--tile); height: var(--tile); border-radius: 23%; display: grid; place-items: center; color: #fff; box-shadow: 0 12px 26px rgba(0,0,0,.36), 0 2px 0 rgba(255,255,255,.18) inset, 0 0 0 1px rgba(255,255,255,.12) inset; transition: transform .15s var(--ease), filter .15s; }
+.app-icon .tile::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 85% at 22% 0%, rgba(255,255,255,.42), rgba(255,255,255,0) 56%), linear-gradient(to top, rgba(0,0,0,.16), rgba(0,0,0,0) 45%); pointer-events: none; }
+.app-icon .tile .art { position: relative; width: 72%; height: 72%; filter: drop-shadow(0 2px 3px rgba(0,0,0,.28)); }
+.app-icon:hover .tile { transform: translateY(-3px); filter: brightness(1.08); }
 .app-icon:active .tile { transform: scale(.93); }
 .app-icon:focus-visible { outline: none; }
-.app-icon:focus-visible .tile { outline: 3px solid #fff; outline-offset: 3px; }
-.app-icon .lbl { font-size: 15px; font-weight: 600; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.app-icon:focus-visible .tile { outline: 3px solid #fff; outline-offset: 4px; }
+.app-icon .lbl { font-size: clamp(15px, 1.5vw, 18px); font-weight: 600; letter-spacing: .01em; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
 @media (max-width: 560px) {
-  .app-grid { grid-template-columns: repeat(3, minmax(0, 88px)); gap: 26px 20px; }
-  .app-icon .tile { width: 72px; height: 72px; border-radius: 17px; }
-  .app-icon .tile .ico { width: 34px; height: 34px; }
+  .app-grid { --tile: clamp(76px, 22vw, 96px); grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 8px; }
   .home-clock b { font-size: 24px; }
   .home-status .brand .name { display: none; }
   .home-widget { padding: 14px 16px; }

@@ -1,0 +1,72 @@
+// Dibujos de las aplicaciones (viewBox 64×64): formas blancas con detalles de color, para los iconos de inicio.
+import { svg } from './util.js';
+
+const W = '#ffffff';
+const el = (tag, attrs) => svg(tag, attrs);
+const rot = (deg, cx = 32, cy = 32) => `rotate(${deg} ${cx} ${cy})`;
+const polar = (r, deg, cx = 32, cy = 32) => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)];
+
+const ART = {
+  // Avión en vuelo ascendente con su estela
+  vuelo: () => [
+    el('path', { d: 'M9 53 C 14 36 26 22 47 13', fill: 'none', stroke: W, 'stroke-opacity': '.55', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6.5' }),
+    el('path', { transform: `translate(4 3) ${rot(40)} scale(.9) translate(3.5 3.5)`, fill: W, d: 'M32 6 C34.4 6 35.8 7.8 35.8 10.2 L35.8 23 L55 34 L55 39.5 L35.8 34.2 L35.8 46.5 L41.8 51 L41.8 55.5 L32 52.6 L22.2 55.5 L22.2 51 L28.2 46.5 L28.2 34.2 L9 39.5 L9 34 L28.2 23 L28.2 10.2 C28.2 7.8 29.6 6 32 6 Z' }),
+  ],
+  // Mapa plegado con chincheta
+  mapa: (t) => [
+    el('path', { d: 'M7 19 L22 13.5 L22 49.5 L7 55 Z', fill: W, 'fill-opacity': '.72' }),
+    el('path', { d: 'M22 13.5 L42 20 L42 56 L22 49.5 Z', fill: W }),
+    el('path', { d: 'M42 20 L57 14.5 L57 50.5 L42 56 Z', fill: W, 'fill-opacity': '.72' }),
+    el('path', { d: 'M12 42 C 17 40 19 44 22 43 M42 30 C 47 33 52 29 54 31', fill: 'none', stroke: t[1], 'stroke-opacity': '.45', 'stroke-width': 2, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M32 43 C25.5 35.5 23.5 31.5 23.5 27.5 A8.5 8.5 0 0 1 40.5 27.5 C40.5 31.5 38.5 35.5 32 43 Z', fill: '#f0483a', stroke: W, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }),
+    el('circle', { cx: 32, cy: 27.5, r: 3.4, fill: W }),
+  ],
+  // Sol asomando tras una nube
+  tiempo: () => [
+    ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const [x1, y1] = polar(14, a, 24, 23); const [x2, y2] = polar(19, a, 24, 23); return el('line', { x1, y1, x2, y2, stroke: '#ffd23f', 'stroke-width': 3.4, 'stroke-linecap': 'round' }); }),
+    el('circle', { cx: 24, cy: 23, r: 10.5, fill: '#ffd23f' }),
+    el('circle', { cx: 22, cy: 44, r: 9.5, fill: W }),
+    el('circle', { cx: 35, cy: 38, r: 13, fill: W }),
+    el('circle', { cx: 47.5, cy: 45.5, r: 8.5, fill: W }),
+    el('rect', { x: 22, y: 44, width: 26, height: 10, fill: W }),
+  ],
+  // Calculadora con pantalla y teclas
+  calculos: (t) => [
+    el('rect', { x: 13, y: 7, width: 38, height: 50, rx: 7, fill: W }),
+    el('rect', { x: 18.5, y: 12.5, width: 27, height: 13, rx: 3.5, fill: t[1] }),
+    el('rect', { x: 36, y: 17, width: 6.5, height: 3.4, rx: 1.7, fill: W, 'fill-opacity': '.9' }),
+    ...[0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => el('circle', { cx: 23 + c * 9, cy: 34 + r * 8.2, r: 3, fill: r === 2 && c === 2 ? '#f0483a' : t[1], 'fill-opacity': r === 2 && c === 2 ? 1 : '.85' }))),
+  ],
+  // Carta de navegación: hoja con ruta y rumbo
+  cartas: (t) => [
+    el('path', { d: 'M15 7 H38.5 L51 19.5 V57 H15 Z', fill: W }),
+    el('path', { d: 'M38.5 7 V19.5 H51 Z', fill: t[1], 'fill-opacity': '.35' }),
+    el('path', { d: 'M21 49 L29 37 L35 42.5 L44 29', fill: 'none', stroke: t[1], 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+    el('circle', { cx: 21, cy: 49, r: 3.2, fill: W, stroke: t[1], 'stroke-width': 2.4 }),
+    el('circle', { cx: 29, cy: 37, r: 2.6, fill: t[1] }),
+    el('circle', { cx: 35, cy: 42.5, r: 2.6, fill: t[1] }),
+    el('path', { d: 'M44 24 L49 32 L39 32 Z', fill: '#f0483a' }),
+    el('rect', { x: 21, y: 15, width: 13, height: 3.6, rx: 1.8, fill: t[1], 'fill-opacity': '.4' }),
+  ],
+  // Portapapeles con comprobaciones
+  checklists: (t) => [
+    el('rect', { x: 11, y: 10, width: 42, height: 48, rx: 8, fill: W }),
+    el('rect', { x: 22, y: 5, width: 20, height: 11, rx: 4.5, fill: t[1], stroke: W, 'stroke-width': 2.4 }),
+    ...[0, 1, 2].flatMap((i) => [
+      el('path', { d: `M18.5 ${28 + i * 10} l3.6 3.8 7-8.4`, fill: 'none', stroke: i === 2 ? '#c9d2dc' : '#17b26a', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+      el('rect', { x: 35, y: 26 + i * 10, width: 12, height: 4.4, rx: 2.2, fill: t[1], 'fill-opacity': i === 2 ? '.2' : '.45' }),
+    ]),
+  ],
+  // Engranaje
+  ajustes: (t) => [
+    ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => el('rect', { x: 27.5, y: 6, width: 9, height: 12, rx: 3, fill: W, transform: rot(a) })),
+    el('circle', { cx: 32, cy: 32, r: 19, fill: W }),
+    el('circle', { cx: 32, cy: 32, r: 8.5, fill: t[1] }),
+    el('circle', { cx: 32, cy: 32, r: 4, fill: W, 'fill-opacity': '.9' }),
+  ],
+};
+
+export function appArt(id, tint) {
+  const parts = (ART[id] || ART.vuelo)(tint);
+  return svg('svg', { viewBox: '0 0 64 64', class: 'art', 'aria-hidden': 'true' }, parts);
+}
