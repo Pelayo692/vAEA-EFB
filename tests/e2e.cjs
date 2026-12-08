@@ -84,15 +84,16 @@ const watch = (page, errors) => {
     await page.locator('a.app-icon[href="#/vuelo"]').click(); await page.waitForSelector('.strip');
     check('tira de vuelo con indicativo', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
     check('origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
-    await page.locator('.fl-tabs button', { hasText: 'En ruta' }).click(); await page.waitForSelector('.tbl');
-    check('12 waypoints en la tabla', (await page.locator('.tbl tbody tr').count()) === 12);
-    check('TOC y TOD marcados', (await page.locator('.tbl tr.mark').count()) === 2);
+    await page.locator('.fl-tabs button', { hasText: 'En ruta' }).click(); await page.waitForSelector('.fl-pf');
+    check('perfil con 12 puntos', (await page.locator('.fl-pf .pf-pt').count()) === 12);
+    check('TOC y TOD marcados', (await page.locator('.fl-pf .pf-pt.big').count()) === 2);
+    check('viento por nivel y niveles de crucero', (await page.locator('.wl-r').count()) > 3 && (await page.locator('.lv-r').count()) > 0);
     await page.locator('.fl-tabs button', { hasText: 'Resumen' }).click();
     await page.waitForTimeout(2600);
     check('telemetría de demo en directo (estadísticas)', (await page.locator('.stats .stat small').first().innerText()) === 'Distancia restante');
     check('avión avanza en la regla de progreso', (await page.locator('.fl-bar .seg i').evaluateAll((a) => a.reduce((t, e) => t + (parseFloat(e.style.width) || 0), 0))) > 0);
     await page.locator('.fl-tabs button', { hasText: 'En ruta' }).click();
-    check('fila siguiente resaltada', (await page.locator('.tbl tr.next').count()) === 1);
+    check('siguiente punto visible', (await page.locator('.fl-next').count()) === 1);
     await page.screenshot({ path: `${OUT}/02-vuelo.png`, fullPage: true });
     await clean(page, '02-vuelo');
 
