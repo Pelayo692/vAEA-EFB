@@ -1,6 +1,8 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  'Limitado a': 'Limited to',
+  'para no pasar el máximo de aterrizaje': 'so as not to exceed the maximum landing weight',
   'Ver todas las columnas': 'Show all columns',
   'Ver menos': 'Show less',
   'Hora (ETO)': 'Time (ETO)',

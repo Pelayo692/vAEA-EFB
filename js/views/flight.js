@@ -471,12 +471,14 @@ export function mount(root, ctx) {
         tile('Capacidad de los tanques', `${v(f.maxTanks)} ${unit}`, full !== null ? `sales con el ${full} % lleno` : 'máximo del avión'),
         tile('Consumo medio', f.avgFlow ? `${fmtNum(f.avgFlow)} ${u}/h` : '–')));
     // Pesos: valor, límite y margen (sin barras).
-    const wrows = [['Sin combustible', 'ZFW', wt.zfw, wt.maxZfw], ['Despegue', 'TOW', wt.tow, wt.maxTow], ['Aterrizaje', 'LDW', wt.ldw, wt.maxLdw]].filter((x) => x[2]);
-    const wts = wrows.length ? h('section', { class: 'fl-wtiles' }, ...wrows.map(([name, code, val, max]) => {
-      const m = max ? max - val : null, kind = m === null ? '' : m < 0 ? 'bad' : m / max < 0.03 ? 'warn' : 'ok';
+    const wrows = [['Sin combustible', 'ZFW', wt.zfw, wt.maxZfw], ['Despegue', 'TOW', wt.tow, wt.maxTow, wt.maxTowLimit], ['Aterrizaje', 'LDW', wt.ldw, wt.maxLdw]].filter((x) => x[2]);
+    const wts = wrows.length ? h('section', { class: 'fl-wtiles' }, ...wrows.map(([name, code, val, max, lim]) => {
+      const limited = lim && max && lim < max ? lim : null, eff = limited || max;
+      const m = eff ? eff - val : null, kind = m === null ? '' : m < 0 ? 'bad' : m / eff < 0.03 ? 'warn' : 'ok';
       return h('div', { class: 'wt' }, h('small', {}, `Peso ${name.toLowerCase()} · ${code}`), h('b', {}, `${v(val)} ${unit}`),
         max ? h('span', { class: `wm ${kind}` }, m < 0 ? `${v(-m)} ${unit} sobre el máximo` : `${v(m)} ${unit} de margen`) : null,
-        max ? h('em', {}, `Máximo ${v(max)} ${unit}`) : null);
+        max ? h('em', {}, `Máximo ${v(max)} ${unit}`) : null,
+        limited ? h('em', { class: 'warn-t' }, `Limitado a ${v(limited)} ${unit} para no pasar el máximo de aterrizaje`) : null);
     })) : null;
     return h('div', { class: 'stack' }, top, wts, fuelChart(o, v, unit));
   }

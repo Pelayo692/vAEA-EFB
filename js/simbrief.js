@@ -5,7 +5,7 @@ import { getJson } from './net.js';
 import { pick, num, arr, toMs } from './util.js';
 
 /** Sube cuando cambia cómo se interpreta el plan: así los planes guardados con una versión antigua se vuelven a leer. */
-export const OFP_VERSION = 6;
+export const OFP_VERSION = 7;
 
 export async function fetchOfp(username) {
   const user = String(username || '').trim();
@@ -126,7 +126,7 @@ export function normalizeOfp(j) {
       oew: num(pick(o, ['weights.oew'])), payload: num(pick(o, ['weights.payload'])),
       pax: num(pick(o, ['weights.pax_count'])), bags: num(pick(o, ['weights.bag_count'])), cargo: num(pick(o, ['weights.cargo'])),
       zfw: num(pick(o, ['weights.est_zfw'])), maxZfw: num(pick(o, ['weights.max_zfw'])),
-      tow: num(pick(o, ['weights.est_tow'])), maxTow: num(pick(o, ['weights.max_tow'])),
+      tow: num(pick(o, ['weights.est_tow'])), maxTow: num(pick(o, ['weights.max_tow_struct', 'weights.max_tow'])), maxTowLimit: num(pick(o, ['weights.max_tow'])),
       ldw: num(pick(o, ['weights.est_ldw'])), maxLdw: num(pick(o, ['weights.max_ldw'])),
     },
     navlog,
