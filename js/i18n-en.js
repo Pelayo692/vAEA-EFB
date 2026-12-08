@@ -180,4 +180,8 @@ export const EN = {
   // Fondos y varios
   'Azul AEA': 'AEA blue', 'Amanecer': 'Dawn', 'Cielo': 'Sky', 'Grafito': 'Graphite',
   'Elige un archivo de imagen (JPG, PNG o WebP).': 'Choose an image file (JPG, PNG or WebP).', 'No se pudo leer esa imagen.': 'Could not read that image.',
+  // AEA Connect
+  'Un navegador no puede leer el simulador. Para eso hay un programa de Windows, AEA Connect: descárgalo, ábrelo, elige X-Plane 12 o MSFS y déjalo abierto mientras vuelas. Solo lo eliges la primera vez.': 'A browser cannot read the simulator. For that there is a Windows program, AEA Connect: download it, open it, choose X-Plane 12 or MSFS and leave it open while you fly. You only choose once.',
+  'Descargar AEA Connect para Windows': 'Download AEA Connect for Windows',
+  'Ya viene puesta: no hace falta cambiarla.': 'It is already filled in: no need to change it.',
 };

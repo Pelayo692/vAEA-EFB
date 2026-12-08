@@ -64,9 +64,12 @@ Puente al simulador, por defecto `ws://localhost:8765`) que envíe este JSON al 
 ```
 
 - Para probarlo ya: `node bridge/mock-bridge.mjs` (vuelo simulado, sin dependencias).
-- **X-Plane 12** (12.1.1 o posterior): `node bridge/xplane-bridge.mjs`. Lee la API web de X-Plane (puerto 8086, sin
-  plugins) y reenvía la posición a la EFB. Necesita Node 22 o posterior. Pasos detallados abajo.
-- MSFS/P3D necesitarían otro puente con SimConnect (aún no incluido); el formato JSON de arriba es la interfaz.
+- **AEA Connect (Windows)**: programa de doble clic para X-Plane 12 y MSFS 2020/2024. El piloto elige su simulador la
+  primera vez. Se descarga desde la EFB (Ajustes → Simulador → Puente al simulador) o en `downloads/`. El código está en
+  `connect/`; para reconstruirlo: `cd connect && npm install && node build.mjs` y copiar `dist/AEA-Connect-windows.zip`
+  a `downloads/`. (El `.exe` va sin firma digital, así que Windows pedirá confirmación la primera vez.)
+- Para quien prefiera la terminal: `node bridge/xplane-bridge.mjs` (solo X-Plane 12.1.1+, necesita Node 22).
+- El formato JSON de arriba es la interfaz: cualquier otro simulador puede conectarse enviándolo por WebSocket.
 - Sin puente, la EFB funciona igual salvo el avión en vivo y el progreso del vuelo.
 
 ### Conectar X-Plane 12, paso a paso
