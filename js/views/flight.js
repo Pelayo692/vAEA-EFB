@@ -478,7 +478,7 @@ export function mount(root, ctx) {
       return h('div', { class: 'wt' }, h('small', {}, `Peso ${name.toLowerCase()} · ${code}`), h('b', {}, `${v(val)} ${unit}`),
         max ? h('span', { class: `wm ${kind}` }, m < 0 ? `${v(-m)} ${unit} sobre el máximo` : `${v(m)} ${unit} de margen`) : null,
         max ? h('em', {}, `Máximo ${v(max)} ${unit}`) : null,
-        limited ? h('em', { class: 'warn-t' }, `Limitado a ${v(limited)} ${unit} para no pasar el máximo de aterrizaje`) : null);
+        limited ? h('em', { class: 'warn-t' }, `Hoy puedes despegar con ${v(limited)} ${unit} como mucho: más haría pasar el peso máximo de aterrizaje`) : null);
     })) : null;
     return h('div', { class: 'stack' }, top, wts, fuelChart(o, v, unit));
   }
