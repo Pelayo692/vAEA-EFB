@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 import { CONFIG, APP_VERSION } from '../config.js';
 import { h, icon, clear, toast } from '../util.js';
 import { PRESETS, getWallpaper, wallpaperCss, setPreset, setImage, clearWallpaper } from '../wallpaper.js';
@@ -69,6 +70,7 @@ export function mount(root, ctx) {
       h('div', { class: 'fields' },
         field('Peso', seg([['kg', 'kg'], ['lb', 'lb']], s.weight, (v) => store.setSettings({ weight: v }), { label: 'Peso' })),
         field('Presión', seg([['hpa', 'hPa'], ['inhg', 'inHg']], s.pressure, (v) => store.setSettings({ pressure: v }), { label: 'Presión' })),
+        field('Idioma', seg([['es', 'Español'], ['en', 'English']], s.lang || 'es', (v) => { store.setSettings({ lang: v }); location.reload(); }, { label: 'Idioma' })),
         field('Tema', seg([['auto', 'Automático'], ['night', 'Noche'], ['day', 'Día']], s.theme, (v) => store.setSettings({ theme: v }), { label: 'Tema' }))))));
 
     // Conexión con vAMSYS (diagnóstico)
@@ -78,7 +80,7 @@ export function mount(root, ctx) {
 
     // Datos
     view.append(panel('Datos del dispositivo', h('div', { class: 'row' },
-      h('button', { class: 'btn danger', type: 'button', onClick: () => { if (confirm('Se borrarán ajustes, vuelo actual y progreso de checklists de este dispositivo.')) { store.clearAll(); session.endSession(); location.hash = ''; location.reload(); } } }, 'Borrar datos locales'),
+      h('button', { class: 'btn danger', type: 'button', onClick: () => { if (confirm(tr('Se borrarán ajustes, vuelo actual y progreso de checklists de este dispositivo.'))) { store.clearAll(); session.endSession(); location.hash = ''; location.reload(); } } }, 'Borrar datos locales'),
       h('span', { class: 'muted' }, `Versión ${APP_VERSION}`))));
   }
   render();

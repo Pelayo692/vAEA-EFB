@@ -1,3 +1,4 @@
+import { startTranslator } from './i18n.js';
 import { CONFIG, APP_VERSION } from './config.js';
 import { store } from './store.js';
 import { telemetry } from './telemetry.js';
@@ -130,6 +131,7 @@ function start() {
 
 // ── Arranque ───────────────────────────────────────────────────────────────
 async function init() {
+  startTranslator();
   applyTheme();
   const cb = await handleCallback();
   if (cb && cb.startsWith('error:')) { renderLogin(`No se pudo iniciar sesión: ${cb.slice(6)}`); return; }

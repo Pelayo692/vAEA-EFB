@@ -1,4 +1,5 @@
 // Cálculos de aviación puros (sin DOM). Todos son aproximaciones para simulación.
+import { locale } from './i18n.js';
 const RAD = Math.PI / 180;
 const NM_PER_M = 1 / 1852;
 
@@ -128,5 +129,5 @@ export function fmtHM(totalMinutes) {
 export function fmtNum(v, digits = 0) {
   if (v === null || v === undefined || v === '' || !isFinite(Number(v))) return '–';
   // Sin separador de miles: así se leen los OFP y los FMS ("59080 kg", "12000 ft") y no se mezclan formatos.
-  return Number(v).toLocaleString('es-ES', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
+  return Number(v).toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
 }

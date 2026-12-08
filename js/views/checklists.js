@@ -21,7 +21,7 @@ export function mount(root, ctx) {
     if (!all.length) { view.append(panel('', empty('No se pudieron cargar las checklists', 'Falta el archivo data/checklists.json.'))); return; }
     const { flight } = store.get();
     const type = flight?.aircraft?.type;
-    const auto = all.find((l) => type && l.types.includes(type)) || all.find((l) => l.id === 'jet') || all[0];
+    const auto = all.find((l) => type && l.types.includes(type)) || all[0];
     const st = { list: auto, phase: 0 };
     const key = () => flightKey(store.get().flight);
 
@@ -31,6 +31,12 @@ export function mount(root, ctx) {
       const cl = structuredClone(store.get().checklist);
       cl[key()] ??= {}; cl[key()][st.list.id] ??= {};
       if (on) cl[key()][st.list.id][`${pid}:${i}`] = true; else delete cl[key()][st.list.id][`${pid}:${i}`];
+      store.set({ checklist: cl });
+    };
+    const setAll = (p, on) => {
+      const cl = structuredClone(store.get().checklist);
+      cl[key()] ??= {}; cl[key()][st.list.id] ??= {};
+      p.items.forEach((_, i) => { if (on) cl[key()][st.list.id][`${p.id}:${i}`] = true; else delete cl[key()][st.list.id][`${p.id}:${i}`]; });
       store.set({ checklist: cl });
     };
     const phaseCount = (p) => p.items.filter((_, i) => isOn(p.id, i)).length;
@@ -58,21 +64,22 @@ export function mount(root, ctx) {
           prog.textContent = `${cnt} de ${total}`;
           const li = phases.children[st.phase]; li.classList.toggle('done', cnt === total); li.lastChild.textContent = cnt === total ? '✓' : `${cnt}/${total}`;
           nextBtn.classList.toggle('primary', cnt === total);
-          if (now && cnt === total) toast(`${P.name}: completada`, 'ok');
+          if (now && cnt === total) toast(`${P.name}: ${'completada'}`, 'ok');
         } }, h('span', { class: 'box' }, icon('check', 18)), h('span', { class: 'c' }, c), h('span', { class: 'r' }, r || ''));
         return el;
       });
 
       const prog = h('b', {}, `${n} de ${total}`);
-      const nextBtn = h('button', { class: `btn${complete ? ' primary' : ''}`, type: 'button', disabled: st.phase >= L.phases.length - 1, onClick: () => { st.phase++; draw(); } }, 'Siguiente fase');
-      const resetPhase = h('button', { class: 'btn ghost', type: 'button', onClick: () => { P.items.forEach((_, i) => setOn(P.id, i, false)); draw(); } }, 'Reiniciar fase');
+      const nextBtn = h('button', { class: `btn${complete ? ' primary' : ''}`, type: 'button', disabled: st.phase >= L.phases.length - 1, onClick: () => { st.phase++; draw(); } }, 'Siguiente checklist');
+      const resetPhase = h('button', { class: 'btn ghost', type: 'button', onClick: () => { setAll(P, false); draw(); } }, 'Reiniciar checklist');
+      const markAll = h('button', { class: 'btn', type: 'button', disabled: complete, onClick: () => { setAll(P, true); draw(); toast(`${P.name}: ${'completada'}`, 'ok'); } }, 'Marcar todo');
 
       host.append(h('div', { class: 'stack' },
         h('div', { class: 'row between' }, h('div', { style: { minWidth: '240px', flex: '0 1 340px' } }, sel), h('div', { class: 'muted' }, flight ? `${flight.callsign || ''} ${flight.dep.icao || ''}→${flight.arr.icao || ''}` : 'Sin vuelo: el progreso se guarda igualmente')),
         h('div', { class: 'cl-layout' },
-          panel('Fases', phases, { flush: true }),
-          panel(P.optional ? `${P.name} (opcional)` : P.name, h('div', {}, items), { flush: true, actions: [h('span', { class: 'muted' }, prog), resetPhase, nextBtn] })),
-        h('div', { class: 'muted', style: { fontSize: '13.5px' } }, 'Checklists genéricas de ejemplo: adáptalas al manual de tu avión y de tu aerolínea editando data/checklists.json.')));
+          panel('Checklists', phases, { flush: true }),
+          panel(P.optional ? `${P.name} (opcional)` : P.name, h('div', {}, items), { flush: true, actions: [h('span', { class: 'muted' }, prog), resetPhase, markAll, nextBtn] })),
+        h('div', { class: 'muted', style: { fontSize: '13.5px' } }, 'Checklists editables en data/checklists.json.')));
     }
     draw();
     view.append(host);

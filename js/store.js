@@ -5,6 +5,7 @@ const KEY = 'efb.v1';
 
 const DEFAULTS = {
   settings: {
+    lang: 'es',             // es | en
     theme: 'auto',          // auto | night | day
     weight: 'kg',           // kg | lb
     pressure: 'hpa',        // hpa | inhg

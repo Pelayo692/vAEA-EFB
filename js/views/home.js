@@ -1,4 +1,5 @@
 // Pantalla de inicio: fondo personalizable con la marca de la VA, hora y fecha, y las aplicaciones como iconos.
+import { locale } from '../i18n.js';
 import { h, icon, clear, fmtClock } from '../util.js';
 import { APPS } from '../apps.js';
 import { appArt } from '../appicons.js';
@@ -11,7 +12,7 @@ export function mount(root, ctx) {
   root.append(home);
 
   const clockL = h('b', {}), clockZ = h('small', {}), dateEl = h('small', { class: 'date' });
-  const date = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   const tick = () => {
     const n = Date.now();
     clockL.textContent = fmtClock(n);

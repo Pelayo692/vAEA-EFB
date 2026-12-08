@@ -147,7 +147,11 @@ const watch = (page, errors) => {
     const first = page.locator('.cl-item').first();
     await first.click();
     check('checklist: elemento marcado', (await first.getAttribute('aria-checked')) === 'true');
-    for (const it of await page.locator('.cl-item').all()) { if ((await it.getAttribute('aria-checked')) !== 'true') await it.click(); }
+    await page.getByRole('button', { name: 'Marcar todo' }).click();
+    check('checklist: «Marcar todo» marca todos los elementos', (await page.locator('.cl-item[aria-checked="false"]').count()) === 0);
+    await page.getByRole('button', { name: 'Reiniciar checklist' }).click();
+    check('checklist: «Reiniciar checklist» los desmarca', (await page.locator('.cl-item[aria-checked="true"]').count()) === 0);
+    await page.getByRole('button', { name: 'Marcar todo' }).click();
     check('checklist: fase completa en la lista', (await page.locator('.phase-btn.done').count()) === 1);
     await page.screenshot({ path: `${OUT}/07-checklists.png`, fullPage: true });
     await clean(page, '07-checklists');
