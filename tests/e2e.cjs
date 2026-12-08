@@ -71,7 +71,7 @@ const watch = (page, errors) => {
 
     await page.getByText('Probar en modo demostración').click();
     await page.waitForSelector('.app-grid');
-    check('inicio: 7 aplicaciones como iconos', (await page.locator('.app-icon').count()) === 7);
+    check('inicio: 8 aplicaciones como iconos', (await page.locator('.app-icon').count()) === 8);
     check('inicio: chip con el vuelo actual', /MAV1234/.test(await page.locator('.home-chip').innerText()));
     check('inicio: sin dock ni widgets', (await page.locator('.home-widget, .dock').count()) === 0);
     check('inicio: sin botón de inicio estando en inicio', !(await page.locator('.home-btn').isVisible()));
@@ -80,7 +80,7 @@ const watch = (page, errors) => {
     await page.waitForSelector('.strip');
     check('apps: botón de inicio visible', await page.locator('.home-btn').isVisible());
     await page.locator('.home-btn').click(); await page.waitForSelector('.app-grid');
-    check('apps: el botón de inicio vuelve a la pantalla de inicio', (await page.locator('.app-icon').count()) === 7);
+    check('apps: el botón de inicio vuelve a la pantalla de inicio', (await page.locator('.app-icon').count()) === 8);
     await page.locator('a.app-icon[href="#/vuelo"]').click(); await page.waitForSelector('.strip');
     check('tira de vuelo con indicativo', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
     check('origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');

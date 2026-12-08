@@ -7,6 +7,7 @@ export const APPS = [
   { id: 'calculos', label: 'Performance', icon: 'calc', tint: ['#ffb84d', '#f0801c'], load: () => import('./views/perf.js') },
   { id: 'cartas', label: 'Charts', icon: 'chart', tint: ['#9b8cf7', '#6552d9'], load: () => import('./views/charts.js') },
   { id: 'checklists', label: 'Checklists', icon: 'check', tint: ['#2fd0bd', '#139588'], load: () => import('./views/checklists.js') },
+  { id: 'perfil', label: 'Profile', icon: 'user', tint: ['#f57ab0', '#c93a7e'], load: () => import('./views/profile.js') },
   { id: 'ajustes', label: 'Settings', icon: 'gear', tint: ['#98a4b5', '#5b6879'], load: () => import('./views/settings.js') },
 ];
 export const HOME = { id: 'inicio', load: () => import('./views/home.js') };

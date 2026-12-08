@@ -125,6 +125,8 @@ export const EN = {
   'Valores iniciales tomados del plan de SimBrief; ajústalos para comparar escenarios.': 'Initial values taken from the SimBrief plan; adjust them to compare scenarios.',
   'Consumo medio': 'Average fuel flow', 'Peso': 'Weight', 'Combustible: litros y masa': 'Fuel: litres and mass', 'Litros': 'Litres', 'Kilos': 'Kilos',
   'Presión': 'Pressure', 'Velocidad verdadera': 'True airspeed', 'Temperatura exterior': 'Outside temperature',
+  // Perfil
+  'Horas de vuelo': 'Flight hours', 'Reservas activas': 'Active bookings', 'Conexiones': 'Connections', 'Conectado': 'Connected', 'Guardado': 'Saved', 'Sin configurar': 'Not set up', 'Perfil': 'Profile',
   // Ajustes
   'Cuenta': 'Account', 'Usuario': 'User', 'Rango': 'Rank', 'Aerolínea': 'Airline', 'Origen de la sesión': 'Session source',
   'Verificación de aerolínea': 'Airline verification', 'Verificada': 'Verified',

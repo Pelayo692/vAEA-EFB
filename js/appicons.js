@@ -56,6 +56,13 @@ const ART = {
       el('rect', { x: 35, y: 26 + i * 10, width: 12, height: 4.4, rx: 2.2, fill: t[1], 'fill-opacity': i === 2 ? '.2' : '.45' }),
     ]),
   ],
+  // Piloto: busto con galones de capitán
+  perfil: (t) => [
+    el('circle', { cx: 32, cy: 22, r: 11, fill: W }),
+    el('path', { d: 'M10 56 C10 41 20 35 32 35 C44 35 54 41 54 56 Z', fill: W }),
+    el('path', { d: 'M24 44 L32 50 L40 44', fill: 'none', stroke: t[1], 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+    el('path', { d: 'M24 51 L32 57 L40 51', fill: 'none', stroke: t[1], 'stroke-opacity': '.55', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+  ],
   // Engranaje
   ajustes: (t) => [
     ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => el('rect', { x: 27.5, y: 6, width: 9, height: 12, rx: 3, fill: W, transform: rot(a) })),
