@@ -230,8 +230,8 @@ textarea.input { padding: 10px 12px; min-height: 88px; font-family: var(--mono);
 .map-tools { position: absolute; z-index: 500; right: 12px; bottom: 28px; display: grid; gap: 8px; }
 .wp-label { background: transparent; border: 0; box-shadow: none; color: var(--text); font-weight: 600; font-size: 12px; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); padding: 0; }
 .wp-label::before { display: none; }
-.plane-icon { color: var(--accent-fg); filter: drop-shadow(0 0 3px rgba(0,0,0,.7)); }
-.plane-icon svg { fill: currentColor; stroke: var(--bg); stroke-width: .6; width: 34px; height: 34px; }
+.plane-icon { color: #ffd23f; filter: drop-shadow(0 0 3px rgba(0,0,0,.7)); }
+.plane-icon svg { fill: currentColor; stroke: var(--bg); stroke-width: .6; width: 40px; height: 40px; }
 .apt-pin { display: grid; place-items: center; width: 40px; height: 22px; border-radius: 6px; font-size: 12px; font-weight: 700; border: 2px solid var(--bg); color: #06121b; }
 .apt-pin.VFR { background: var(--ok); } .apt-pin.MVFR { background: #6db6ff; } .apt-pin.IFR { background: var(--bad); } .apt-pin.LIFR { background: #d98cff; } .apt-pin.UNK { background: var(--muted); }
 

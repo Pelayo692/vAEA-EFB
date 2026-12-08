@@ -117,7 +117,7 @@ export function mount(root, ctx) {
     if (!d || telemetry.status === 'off') { hudEl.hidden = true; return; }
     hudEl.hidden = false;
     if (!plane) {
-      plane = L.marker([d.lat, d.lon], { icon: L.divIcon({ className: '', html: planeEl, iconSize: [34, 34], iconAnchor: [17, 17] }), zIndexOffset: 1000, keyboard: false }).addTo(map);
+      plane = L.marker([d.lat, d.lon], { icon: L.divIcon({ className: '', html: planeEl, iconSize: [40, 40], iconAnchor: [20, 20] }), zIndexOffset: 1000, keyboard: false }).addTo(map);
     } else plane.setLatLng([d.lat, d.lon]);
     planeEl.style.transform = `rotate(${d.hdg ?? 0}deg)`;
     planeEl.style.opacity = telemetry.status === 'lost' ? '0.45' : '1';
