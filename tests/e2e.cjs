@@ -84,11 +84,14 @@ const watch = (page, errors) => {
     await page.locator('a.app-icon[href="#/vuelo"]').click(); await page.waitForSelector('.strip');
     check('tira de vuelo con indicativo', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
     check('origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
+    await page.locator('.fl-tabs button', { hasText: 'En ruta' }).click(); await page.waitForSelector('.tbl');
     check('12 waypoints en la tabla', (await page.locator('.tbl tbody tr').count()) === 12);
     check('TOC y TOD marcados', (await page.locator('.tbl tr.mark').count()) === 2);
+    await page.locator('.fl-tabs button', { hasText: 'Resumen' }).click();
     await page.waitForTimeout(2600);
     check('telemetría de demo en directo (estadísticas)', (await page.locator('.stats .stat small').first().innerText()) === 'Distancia restante');
-    check('avión avanza en la regla de progreso', parseFloat(await page.locator('.rule .done').evaluate((e) => e.style.width)) > 0);
+    check('avión avanza en la regla de progreso', (await page.locator('.fl-bar .seg i').evaluateAll((a) => a.reduce((t, e) => t + (parseFloat(e.style.width) || 0), 0))) > 0);
+    await page.locator('.fl-tabs button', { hasText: 'En ruta' }).click();
     check('fila siguiente resaltada', (await page.locator('.tbl tr.next').count()) === 1);
     await page.screenshot({ path: `${OUT}/02-vuelo.png`, fullPage: true });
     await clean(page, '02-vuelo');
@@ -188,6 +191,7 @@ const watch = (page, errors) => {
     await clean(page, '09-ajustes');
     check('ajustes: cambio de unidades a lb', await (async () => { await page.locator('.seg button', { hasText: /^lb$/ }).click(); return true; })());
     await openApp(page, 'vuelo'); await page.waitForSelector('.strip');
+    await page.locator('.fl-tabs button', { hasText: 'Briefing' }).click();
     check('vuelo: combustible en libras', /lb/.test(await page.locator('.kv-row', { hasText: 'Planificado en rampa' }).innerText()));
     await page.locator('button[aria-label^="Cambiar entre modo"]').click();
     check('tema: cambia a día', (await page.locator('html').getAttribute('data-theme')) === 'day');
@@ -254,6 +258,7 @@ const watch = (page, errors) => {
       check('oauth: API llamada con Bearer', bearer === 'Bearer tok-1');
       check('oauth: la URL se limpia de ?code=', !page.url().includes('code='));
       check('oauth: primera reserva seleccionada', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
+      await page.locator('.fl-tabs button', { hasText: 'Plan' }).click();
       check('oauth: lista de 2 reservas', (await page.locator('.booking').count()) === 2);
       await page.locator('.booking').nth(1).click(); await page.waitForTimeout(300);
       check('oauth: cambia de reserva', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEBL,LEPA');
@@ -346,13 +351,14 @@ const watch = (page, errors) => {
     check(`simbrief[${scenario}]: pide el usuario solo si falta`, (await page.locator('input[name="simbrief-user"]').count()) === 1 && sbCalls === 0);
     await page.locator('input[name="simbrief-user"]').fill('ana_mav'); await page.getByRole('button', { name: 'Guardar' }).click();
     if (scenario === 'coincide') {
+      await page.waitForSelector('.fl-tabs button', { timeout: 8000 }); await page.locator('.fl-tabs button', { hasText: 'Briefing' }).click();
       await page.waitForFunction(() => [...document.querySelectorAll('.panel h2')].some((e) => /Combustible/.test(e.textContent)), null, { timeout: 8000 });
       check('simbrief: URL con json=v2, usuario y client', /json=v2/.test(sbUrl) && /username=ana_mav/.test(sbUrl) && /client=va-efb/.test(sbUrl));
       check('simbrief: origen y destino salen del plan', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
       check('simbrief: panel de combustible y pesos', (await page.locator('.panel h2', { hasText: 'Combustible' }).count()) === 1 && (await page.locator('.panel h2', { hasText: 'Pesos' }).count()) === 1);
       await page.reload(); await page.waitForSelector('.strip'); await page.waitForTimeout(800);
       check('simbrief: el usuario se recuerda tras recargar', (await page.evaluate(() => JSON.parse(localStorage.getItem('efb.v1')).settings.simbriefUser)) === 'ana_mav' && (await page.locator('input[name="simbrief-user"]').count()) === 0);
-      await page.locator('button[aria-label="Actualizar reservas"]').click(); await page.waitForTimeout(800);
+      await page.locator('.fl-tabs button', { hasText: 'Plan' }).click(); await page.locator('button[aria-label="Actualizar reservas"]').click(); await page.waitForTimeout(800);
       check('simbrief: al refrescar reservas se conservan origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
       await page.locator('.top .profile-btn').click(); await page.waitForSelector('.profile .pf-stats');
       await page.waitForFunction(() => /7[,.]6/.test(document.querySelector('.pf-stats')?.innerText || ''), null, { timeout: 8000 });

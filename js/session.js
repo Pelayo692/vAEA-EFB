@@ -112,7 +112,15 @@ export async function syncSimbrief({ force = false } = {}) {
       setSb({ state: 'ok' });
       return true;
     }
-    if (cur.ofp) { setSb({ state: 'ok' }); return false; }
+    if (cur.ofp) {
+      // Un plan más nuevo y de otro vuelo: no se carga solo, se ofrece "Adoptar" (o descartarlo).
+      const gen = ofp.times?.generatedMs || 0;
+      if (gen > (cur.ofp.times?.generatedMs || 0) && gen !== store.get().settings.dismissedNewer) {
+        pendingOfp = ofp;
+        setSb({ state: 'newer', other: { ...otherSummary(ofp), generatedMs: gen } });
+      } else setSb({ state: 'ok' });
+      return false;
+    }
     pendingOfp = ofp;
     setSb({ state: 'other', other: otherSummary(ofp) });
     return false;
@@ -146,9 +154,22 @@ export async function restoreHidden() {
 }
 
 /** Usa el último plan de SimBrief aunque no coincida con la reserva (el piloto lo decide). */
+/** Descarta el aviso de "plan más nuevo": no vuelve a salir hasta que haya otro todavía más nuevo. */
+export function dismissNewer() {
+  const gen = store.get().sb?.other?.generatedMs || pendingOfp?.times?.generatedMs || 0;
+  pendingOfp = null;
+  store.setSettings({ dismissedNewer: gen });
+  setSb({ state: 'ok' });
+}
+
 export function usePendingOfp() {
   const cur = store.get().flight;
   if (!pendingOfp || !cur) return false;
+  if (store.get().sb?.state === 'newer') {
+    // Adoptar un plan nuevo de otro vuelo: sustituye al vuelo actual.
+    const o = pendingOfp; pendingOfp = null; setSb({ state: 'ok' });
+    return applyOfp(o, { silent: true, force: true });
+  }
   store.set({ flight: { ...mergeOfp(cur, pendingOfp, { override: true }), posDep: null, posArr: null } });
   pendingOfp = null;
   setSb({ state: 'ok' });

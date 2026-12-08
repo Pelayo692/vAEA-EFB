@@ -67,6 +67,17 @@ export function firFor(call, fir) {
   return null;
 }
 
+let _feed = null;
+/** Feed de VATSIM sin procesar, con 30 s de caché (lo usan el mapa y la pantalla de vuelo). */
+export async function fetchFeed() {
+  if (_feed && Date.now() - _feed.t < 30_000) return _feed.v;
+  const r = await fetch(FEED);
+  if (!r.ok) throw new Error(String(r.status));
+  const v = await r.json();
+  _feed = { t: Date.now(), v };
+  return v;
+}
+
 export async function fetchVatsim() {
   const [f, t] = await Promise.all([fetch(FEED).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }), fetch(TRX).then((r) => (r.ok ? r.json() : [])).catch(() => [])]);
   return parseVatsim(f, t);

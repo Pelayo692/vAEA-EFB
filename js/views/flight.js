@@ -1,16 +1,22 @@
 import { h, icon, clear, svg, toast, append } from '../util.js';
 import { panel, empty, note, kvRows, limitRow, field, textInput } from '../ui.js';
 import { buildRoute, progress, findTod, windProfile } from '../nav.js';
-import { fmtWeight, fmtDur, fmtZ, fmtAlt, fmtNum, weightOut, wUnit } from '../fmt.js';
+import { fmtWeight, fmtDur, fmtZ, fmtAlt, fmtNum, weightOut, wUnit, fmtPressure } from '../fmt.js';
+import { parseMetar, decodeWx, coverText, splitTaf, CATEGORY_LABEL } from '../metar.js';
+import { windComponents, runwayHeading } from '../calc.js';
+import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
+import { sameRwy } from '../atis.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
+
+let tabSel = 'resumen'; // la pestaña elegida se recuerda mientras la EFB está abierta
 
 export function mount(root, ctx) {
   const { store, telemetry, session } = ctx;
   const view = h('div', { class: 'view stack' });
   root.append(view);
 
-  let route = null, tod = null, refs = {}, lastNext = -1;
+  let route = null, tod = null, refs = {}, lastNext = -1, live = null, alive = true;
 
   const planeSvg = () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: PLANE }));
 
@@ -48,35 +54,161 @@ export function mount(root, ctx) {
     return panel('Mis reservas', body, { actions: refresh, flush: true });
   }
 
+  // ── Datos de apoyo ─────────────────────────────────────────────────────────
+  const airportsOf = (flight) => {
+    const o = flight.ofp;
+    const list = [
+      { role: 'dep', label: 'Salida', icao: flight.dep.icao, name: flight.dep.name || o?.origin?.name || '', a: o?.origin },
+      { role: 'arr', label: 'Destino', icao: flight.arr.icao, name: flight.arr.name || o?.destination?.name || '', a: o?.destination },
+    ];
+    if (o?.alternate?.icao) list.push({ role: 'alt', label: 'Alternativo', icao: o.alternate.icao, name: o.alternate.name || '', a: o.alternate });
+    return list.filter((x) => x.icao);
+  };
+  const wxOf = (ap) => { const raw = live?.metars?.[ap.icao] || ap.a?.metar; return raw ? parseMetar(raw) : null; };
+  const rwyInfo = (ap) => atisRunwayInfo(live?.net?.[ap.icao], ap.role === 'dep' ? 'dep' : 'arr');
+  const windTxt = (m) => (m?.wind ? `${m.wind.vrb ? 'VRB' : String(m.wind.dir).padStart(3, '0')}/${String(m.wind.spd).padStart(2, '0')}${m.wind.gust ? `G${m.wind.gust}` : ''} kt` : '–');
+  const visTxt = (m) => (m.vis_m === null ? '–' : m.vis_m >= 9999 ? '≥ 10 km' : m.vis_m >= 5000 ? `${fmtNum(m.vis_m / 1000, 1)} km` : `${fmtNum(m.vis_m)} m`);
+  const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'ahora' : m < 90 ? `hace ${m} min` : `hace ${Math.floor(m / 60)} h`; };
+  const relMin = (ms) => {
+    const m = Math.round((ms - Date.now()) / 60000), a = Math.abs(m), t = a >= 60 ? `${Math.floor(a / 60)} h ${a % 60} min` : `${a} min`;
+    return m >= 0 ? `en ${t}` : `hace ${t}`;
+  };
+
+  /** Componentes de viento (cara / cruzado) de un METAR sobre una pista. null si no se pueden calcular. */
+  const comps = (m, rwy) => {
+    const hdg = runwayHeading(rwy), w = m?.wind;
+    if (hdg === null || !w || w.vrb || w.dir === null) return null;
+    const c = windComponents(w.dir, w.gust || w.spd, hdg), s = windComponents(w.dir, w.spd, hdg);
+    return { head: s.head, cross: Math.abs(s.cross), side: s.side, gustCross: Math.abs(c.cross), gustHead: c.head };
+  };
+  const compsEl = (c) => (c ? h('span', { class: 'fl-comp' },
+    h('span', { class: c.head < -2 ? 'bad-t' : '' }, c.head >= 0 ? `Cara ${fmtNum(c.head)} kt` : `Cola ${fmtNum(-c.head)} kt`),
+    h('span', { class: c.gustCross > 25 ? 'bad-t' : c.gustCross > 15 ? 'warn-t' : '' }, `Cruzado ${fmtNum(c.cross)} kt ${c.side === 'R' ? 'der.' : 'izq.'}`)) : null);
+
+  /** Pistas de un aeropuerto: las activas según el ATIS (si hay) y la planificada. */
+  function rwyBlock(ap, { big = false } = {}) {
+    const info = rwyInfo(ap), plan = ap.a?.rwy || '', m = wxOf(ap);
+    const kindTxt = info?.kind === 'dep' ? 'Pistas de salida' : info?.kind === 'arr' ? 'Pistas de llegada' : 'Pistas en uso';
+    const chip = (r, on) => h('span', { class: `fl-rwy${on ? ' on' : ''}${plan && sameRwy(plan, r) ? ' plan' : ''}` }, r);
+    if (info?.has) {
+      const differs = plan && !info.list.some((r) => sameRwy(r, plan));
+      return h('div', { class: 'fl-rwys' },
+        h('div', { class: 'fl-rwys-h' }, h('small', {}, kindTxt), h('span', { class: 'fl-atis' }, `ATIS ${info.code || ''}`.trim(), info.freq ? h('em', {}, info.freq) : null)),
+        h('div', { class: 'fl-rwy-row' }, ...info.list.map((r) => chip(r, true))),
+        differs ? h('small', { class: 'warn-t' }, `Tu plan usa la ${plan}: no coincide con el ATIS.`) : (plan ? h('small', { class: 'ok-t' }, `Coincide con tu plan (${plan}).`) : null),
+        big ? null : compsEl(comps(m, info.list[0])));
+    }
+    if (plan) {
+      return h('div', { class: 'fl-rwys' },
+        h('div', { class: 'fl-rwys-h' }, h('small', {}, 'Pista planificada'), h('span', { class: 'fl-atis off' }, live?.netOk === false ? 'VATSIM sin datos' : 'Sin ATIS conectado')),
+        h('div', { class: 'fl-rwy-row' }, chip(plan, false)), big ? null : compsEl(comps(m, plan)));
+    }
+    return h('div', { class: 'fl-rwys' }, h('div', { class: 'fl-rwys-h' }, h('small', {}, 'Pistas'), h('span', { class: 'fl-atis off' }, live?.netOk === false ? 'VATSIM sin datos' : 'Sin ATIS conectado')), h('small', { class: 'muted' }, 'El plan no indica pista.'));
+  }
+
+  // ── Fase del vuelo ─────────────────────────────────────────────────────────
+  function phaseInfo() {
+    const d = telemetry.data, on = d && telemetry.status === 'live';
+    if (!on) return { key: 'before', label: 'Antes de la salida' };
+    const p = route?.pts?.length > 1 ? progress(route, d.lat, d.lon) : null;
+    if (telemetry._onAt) return { key: 'arrived', label: 'En destino' };
+    if (d.onGround) return telemetry._offAt === null ? { key: 'ground', label: 'En tierra' } : { key: 'arrived', label: 'En destino' };
+    const toc = route?.pts?.find((x) => /^TOC$/i.test(x.ident))?.cum;
+    if (p && p.dtg < 25) return { key: 'approach', label: 'Aproximación' };
+    if (p && tod && p.along >= tod.along) return { key: 'descent', label: 'Descenso' };
+    if (p && toc !== undefined && p.along < toc) return { key: 'climb', label: 'Ascenso' };
+    if (!tod && d.vsFpm < -400) return { key: 'descent', label: 'Descenso' };
+    if (!toc && d.vsFpm > 400) return { key: 'climb', label: 'Ascenso' };
+    return { key: 'cruise', label: 'Crucero' };
+  }
+
+  /** Cabecera: indicativo, trayecto y barra de progreso por fases (ascenso, crucero, descenso). */
   function strip(flight) {
     const ofp = flight.ofp;
+    const toc = route?.pts?.find((x) => /^TOC$/i.test(x.ident))?.cum;
+    const total = route?.total || 0;
+    const cuts = total > 0 && toc !== undefined && tod ? [toc / total, (tod.along - toc) / total, 1 - tod.along / total] : null;
     refs.rule = {
-      done: h('div', { class: 'done', style: { width: '0%' } }),
+      segs: (cuts || [1]).map((w, i) => h('div', { class: 'seg', style: { flexGrow: String(Math.max(0.06, w)) }, dataset: { i: String(i) } }, h('i', {}))),
       plane: h('div', { class: 'plane', style: { left: '0%' } }, planeSvg()),
-      tod: h('div', { class: 'tod', hidden: true }),
     };
+    const names = cuts ? ['Ascenso', 'Crucero', 'Descenso'] : ['Ruta'];
     const dep = flight.depTimeMs ?? ofp?.times?.schedOut, arrT = ofp?.times?.schedIn;
-    return h('section', { class: 'strip', 'aria-label': 'Resumen del vuelo' },
-      h('div', { class: 'cs' }, h('b', {}, flight.callsign || 'Sin indicativo'), h('small', {}, [flight.flightNumber && `Vuelo ${flight.flightNumber}`, flight.aircraft.type, flight.aircraft.reg].filter(Boolean).join(' · ') || 'Aeronave sin asignar')),
+    refs.phasePill = h('span', { class: 'fl-phase' }, '');
+    return h('section', { class: 'strip fl-hero', 'aria-label': 'Resumen del vuelo' },
+      h('div', { class: 'cs' }, h('b', {}, flight.callsign || 'Sin indicativo'), h('small', {}, [flight.flightNumber && `Vuelo ${flight.flightNumber}`, flight.aircraft.type, flight.aircraft.reg].filter(Boolean).join(' · ') || 'Aeronave sin indicar'), refs.phasePill),
       h('div', { class: 'pair' },
-        h('div', { class: 'ends' }, h('div', {}, h('b', {}, flight.dep.icao || '—'), h('small', {}, flight.dep.name || ofp?.origin?.name || '')), h('div', {}, h('b', {}, flight.arr.icao || '—'), h('small', {}, flight.arr.name || ofp?.destination?.name || ''))),
-        h('div', { class: 'rule', role: 'img', 'aria-label': 'Progreso del vuelo' }, h('div', { class: 'line' }), refs.rule.done, h('div', { class: 'end a' }), h('div', { class: 'end b' }), refs.rule.tod, refs.rule.plane)),
+        h('div', { class: 'ends' }, h('div', {}, h('b', {}, flight.dep.icao || '—'), h('small', {}, flight.dep.name || ofp?.origin?.name || '')), h('div', { class: 'mid' }, planeSvg()), h('div', {}, h('b', {}, flight.arr.icao || '—'), h('small', {}, flight.arr.name || ofp?.destination?.name || ''))),
+        h('div', { class: 'fl-bar', role: 'img', 'aria-label': 'Progreso del vuelo' }, h('div', { class: 'segs' }, ...refs.rule.segs), refs.rule.plane),
+        h('div', { class: 'fl-bar-l' }, ...names.map((n) => h('span', {}, n)))),
       h('div', { class: 'meta' },
         h('span', {}, 'Salida ', h('b', {}, dep ? fmtZ(dep) : '–')),
         h('span', {}, 'Llegada ', h('b', {}, arrT ? fmtZ(arrT) : '–')),
-        h('span', {}, 'Duración ', h('b', {}, ofp?.times?.eteS ? fmtDur(ofp.times.eteS) : '–'))));
+        h('span', {}, 'Duración ', h('b', {}, ofp?.times?.eteS ? fmtDur(ofp.times.eteS) : '–')),
+        ofp?.distNm ? h('span', {}, 'Distancia ', h('b', {}, `${fmtNum(ofp.distNm)} NM`)) : null));
+  }
+
+  // ── Resumen ────────────────────────────────────────────────────────────────
+  function airportCard(ap, flight) {
+    const m = wxOf(ap), o = flight.ofp;
+    const t = ap.role === 'dep' ? (flight.depTimeMs ?? o?.times?.schedOut) : ap.role === 'arr' ? o?.times?.schedIn : null;
+    const tl = ap.role === 'dep' ? 'STD' : ap.role === 'arr' ? 'STA' : null;
+    const alt = ap.role === 'alt' && o?.fuel?.alternate ? `${fmtWeight(o.fuel.alternate, o.units)} de combustible hasta aquí` : null;
+    return h('article', { class: `fl-apt ${ap.role}` },
+      h('div', { class: 'fl-apt-h' }, h('small', {}, ap.label), m ? h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]) : h('span', { class: 'badge UNK' }, 'Sin METAR')),
+      h('b', { class: 'fl-icao' }, ap.icao),
+      h('div', { class: 'fl-apt-n' }, ap.name),
+      rwyBlock(ap),
+      h('div', { class: 'fl-wx' },
+        m ? [h('span', {}, h('small', {}, 'Viento'), h('b', {}, windTxt(m))), h('span', {}, h('small', {}, 'QNH'), h('b', {}, m.qnh_hpa === null ? '–' : fmtPressure(m.qnh_hpa))),
+          h('span', {}, h('small', {}, 'Visibilidad'), h('b', {}, visTxt(m)))] : h('small', { class: 'muted' }, 'La meteorología no está disponible ahora mismo.')),
+      t ? h('div', { class: 'fl-apt-t' }, h('small', {}, tl), h('b', {}, fmtZ(t))) : (alt ? h('div', { class: 'fl-apt-t' }, h('small', {}, alt)) : null));
+  }
+
+  function factsPanel(flight) {
+    const o = flight.ofp, w = o?.weights, u = o?.units;
+    const f = (l, v) => (v === null || v === undefined || v === '' ? null : h('div', {}, h('small', {}, l), h('b', {}, v)));
+    const pair = (a, b) => (a ? `${fmtWeight(a, u).replace(/ (kg|lb)$/, '')} / ${b ? fmtWeight(b, u) : '–'}` : null);
+    return h('section', { class: 'fl-facts', 'aria-label': 'Aeronave y pesos' },
+      f('Tipo', flight.aircraft.type || o?.aircraft?.type), f('Matrícula', flight.aircraft.reg || o?.aircraft?.reg),
+      f('Pasajeros', w?.pax ? fmtNum(w.pax) : (flight.pax ? fmtNum(flight.pax) : null)),
+      f('ZFW / MZFW', pair(w?.zfw, w?.maxZfw)), f('TOW / MTOW', pair(w?.tow, w?.maxTow)), f('LDW / MLW', pair(w?.ldw, w?.maxLdw)),
+      f('Índice de coste', o?.costIndex), f('Crucero', o?.cruiseAlt || flight.cruiseAlt ? `${fmtAlt(o?.cruiseAlt ?? flight.cruiseAlt)}${o?.cruiseMach ? ` · M.${String(Math.round(o.cruiseMach * 1000)).padStart(3, '0')}` : ''}` : null),
+      f('Combustible en rampa', o?.fuel?.ramp ? fmtWeight(o.fuel.ramp, u) : null));
+  }
+
+  /** Estado respecto al horario: con el avión en vuelo compara la llegada estimada; antes de salir, la hora de salida. */
+  function ontimeEl(flight) {
+    const o = flight.ofp, std = flight.depTimeMs ?? o?.times?.schedOut, sta = o?.times?.schedIn;
+    const d = telemetry.data, on = d && telemetry.status === 'live';
+    let kind = 'ok', title = 'Sin horario', sub = 'El plan no trae hora prevista.';
+    if (on && sta && route?.pts?.length > 1) {
+      const p = progress(route, d.lat, d.lon), gs = d.gsKt || 0;
+      if (p && gs > 40 && !telemetry._onAt) {
+        const eta = Date.now() + (p.dtg / gs) * 3600_000, diff = Math.round((eta - sta) / 60000);
+        kind = Math.abs(diff) <= 10 ? 'ok' : diff > 0 ? (diff > 30 ? 'bad' : 'warn') : 'ok';
+        title = Math.abs(diff) <= 10 ? 'A tiempo' : diff > 0 ? `Retraso de ${diff} min` : `Adelantado ${-diff} min`;
+        sub = `Llegada estimada ${fmtZ(eta)} · prevista ${fmtZ(sta)}`;
+      } else if (telemetry._onAt) { title = 'Vuelo terminado'; sub = `Aterrizaje ${fmtZ(telemetry._onAt)}`; }
+      else { title = 'En tierra'; sub = std ? `Salida prevista ${fmtZ(std)}` : ''; }
+    } else if (std) {
+      const mins = Math.round((std - Date.now()) / 60000);
+      if (mins >= 0) { kind = mins < 15 ? 'warn' : 'ok'; title = `Salida ${relMin(std)}`; sub = `Hora prevista ${fmtZ(std)}`; }
+      else { kind = mins < -30 ? 'bad' : 'warn'; title = `Hora de salida pasada ${relMin(std)}`; sub = `Prevista ${fmtZ(std)}. Todavía no hay datos del simulador.`; }
+    }
+    return h('div', { class: `fl-ontime ${kind}` }, h('b', {}, title), h('small', {}, sub));
   }
 
   function statsPlanned(flight) {
-    const ofp = flight.ofp;
+    const ofp = flight.ofp, u = ofp?.units;
     const s = (label, value, unit) => h('div', { class: 'stat' }, h('small', {}, label), h('b', {}, value, unit ? h('em', {}, unit) : null));
-    const wc = ofp?.avgWindComp;
+    const std = flight.depTimeMs ?? ofp?.times?.schedOut;
     return h('div', { class: 'stats' },
+      s('Salida', std ? relMin(std) : '–'),
       s('Distancia', ofp?.distNm ? fmtNum(ofp.distNm) : route?.total ? fmtNum(route.total) : '–', 'NM'),
-      s('Nivel de crucero', fmtAlt(ofp?.cruiseAlt ?? flight.cruiseAlt)),
-      s('Combustible en rampa', ofp?.fuel?.ramp ? fmtWeight(ofp.fuel.ramp, ofp.units).split(' ')[0] : '–', ofp?.fuel?.ramp ? store.get().settings.weight : ''),
-      s('Índice de coste', ofp?.costIndex ?? '–'),
-      s('Viento medio', wc === null || wc === undefined ? '–' : `${wc > 0 ? '+' : ''}${fmtNum(wc)}`, 'kt'));
+      s('Combustible en rampa', ofp?.fuel?.ramp ? fmtWeight(ofp.fuel.ramp, u).split(' ')[0] : '–', ofp?.fuel?.ramp ? store.get().settings.weight : ''),
+      s('Aterrizaje previsto', ofp?.fuel?.landing ? fmtWeight(ofp.fuel.landing, u).split(' ')[0] : '–', ofp?.fuel?.landing ? store.get().settings.weight : ''),
+      s('Llegada prevista', ofp?.times?.schedIn ? fmtZ(ofp.times.schedIn) : '–'));
   }
 
   function statsLive(d, p) {
@@ -93,22 +225,173 @@ export function mount(root, ctx) {
       s('A punto de descenso', toTod === null ? '–' : toTod > 1 ? fmtNum(toTod) : 'En descenso', toTod > 1 ? 'NM' : ''));
   }
 
-  function updateLive() {
-    const d = telemetry.data;
-    if (!refs.stats) return;
-    const live = d && telemetry.status === 'live' && route?.pts?.length > 1;
-    const p = d && route?.pts?.length > 1 ? progress(route, d.lat, d.lon) : null;
-    if (d && telemetry.status !== 'off') { clear(refs.stats); refs.stats.append(statsLive(d, p)); }
-    else if (refs.statsPlannedFn) { clear(refs.stats); refs.stats.append(refs.statsPlannedFn()); }
-    if (p && live) {
-      refs.rule.done.style.width = `${p.pct * 100}%`;
-      refs.rule.plane.style.left = `${p.pct * 100}%`;
-      if (p.nextIdx !== lastNext) {
-        lastNext = p.nextIdx;
-        (refs.rows || []).forEach((tr, i) => { tr.classList.toggle('passed', i < p.nextIdx); tr.classList.toggle('next', i === p.nextIdx); });
-        refs.rows?.[p.nextIdx]?.scrollIntoView?.({ block: 'nearest' });
-      }
-    }
+  /** Controladores y ATIS de VATSIM conectados en los aeropuertos del vuelo. */
+  function atcPanel(flight) {
+    const aps = airportsOf(flight);
+    const body = aps.map((ap) => {
+      const n = live?.net?.[ap.icao];
+      const items = [...(n?.atis || []).map((a) => ({ k: 'ATIS', label: `ATIS ${a.code || ''}`.trim(), freq: a.freq })), ...(n?.atc || []).map((c) => ({ k: c.kind, label: atcName(c.kind), freq: c.freq }))];
+      return h('div', { class: 'fl-atc-row' }, h('b', {}, ap.icao), h('small', {}, ap.label),
+        h('div', { class: 'fl-atc-list' }, items.length ? items.map((i) => h('span', { class: `fl-st ${i.k}` }, i.label, h('em', {}, i.freq))) : h('span', { class: 'muted' }, live?.netOk === false ? 'No se pudo leer VATSIM' : 'Sin ATC conectado')));
+    });
+    return h('section', { class: 'fl-atc' }, h('div', { class: 'fl-sec-h' }, h('b', {}, 'VATSIM en vivo'), h('small', {}, live?.at ? `Actualizado ${ago(live.at)}` : 'Cargando…')), ...body);
+  }
+
+  function tabResumen(flight) {
+    refs.stats = h('div', {});
+    refs.statsPlannedFn = () => statsPlanned(flight);
+    refs.stats.append(statsPlanned(flight));
+    refs.ontime = h('div', {});
+    refs.ontime.append(ontimeEl(flight));
+    refs.nowPill = h('span', { class: 'fl-phase' }, '');
+    const aps = airportsOf(flight);
+    return h('div', { class: 'stack' },
+      refs.ontime,
+      h('div', { class: `fl-airports n${aps.length}` }, ...aps.map((ap) => airportCard(ap, flight))),
+      factsPanel(flight),
+      h('section', { class: 'fl-now' }, h('div', { class: 'fl-sec-h' }, h('b', {}, 'Ahora'), refs.nowPill), refs.stats),
+      atcPanel(flight));
+  }
+
+  // ── Horarios ───────────────────────────────────────────────────────────────
+  function tabHorarios(flight) {
+    const o = flight.ofp, t = o?.times || {};
+    if (!o) return panel('', empty('Sin horarios todavía', 'Aparecerán cuando llegue el plan de SimBrief.'));
+    const realOff = telemetry._offAt, realOn = telemetry._onAt;
+    const row = (title, plan, real, hint) => h('li', { class: real ? 'done' : '' },
+      h('i', {}), h('div', { class: 'tl-b' }, h('b', {}, title), hint ? h('small', {}, hint) : null),
+      h('div', { class: 'tl-t' }, h('b', {}, plan ? fmtZ(plan) : '–'), real ? h('small', { class: 'ok-t' }, `Real ${fmtZ(real)}`) : h('small', {}, plan ? relMin(plan) : '')));
+    const std = flight.depTimeMs ?? t.schedOut;
+    return h('div', { class: 'stack' },
+      h('ul', { class: 'fl-timeline' },
+        row('Calzos fuera', std, null, t.schedOut && t.estOut && Math.abs(t.estOut - t.schedOut) > 60000 ? `Estimado SimBrief ${fmtZ(t.estOut)}` : 'Hora programada'),
+        row('Despegue', t.estOff, realOff, t.taxiOutS ? `Rodaje de salida ${fmtDur(t.taxiOutS)}` : null),
+        row('Aterrizaje', t.estOn, realOn, t.eteS ? `Tiempo en el aire ${fmtDur(t.eteS)}` : null),
+        row('Calzos puestos', t.schedIn, null, t.taxiInS ? `Rodaje de llegada ${fmtDur(t.taxiInS)}` : 'Hora programada')),
+      h('div', { class: 'fl-facts' },
+        h('div', {}, h('small', {}, 'Tiempo en el aire'), h('b', {}, t.eteS ? fmtDur(t.eteS) : '–')),
+        h('div', {}, h('small', {}, 'Tiempo de bloque'), h('b', {}, t.schedOut && t.schedIn ? fmtDur((t.schedIn - t.schedOut) / 1000) : '–')),
+        h('div', {}, h('small', {}, 'Rodaje de salida'), h('b', {}, t.taxiOutS ? fmtDur(t.taxiOutS) : '–')),
+        h('div', {}, h('small', {}, 'Rodaje de llegada'), h('b', {}, t.taxiInS ? fmtDur(t.taxiInS) : '–')),
+        h('div', {}, h('small', {}, 'Plan generado'), h('b', {}, t.generatedMs ? `${fmtZ(t.generatedMs)} · ${ago(t.generatedMs)}` : '–'))));
+  }
+
+  // ── En ruta ────────────────────────────────────────────────────────────────
+  function profilePanel() {
+    const pts = (route?.pts || []).filter((p) => p.altFt !== null && p.altFt !== undefined);
+    if (pts.length < 3 || !route.total) return null;
+    const W = 640, H = 170, padL = 40, padR = 12, padT = 14, padB = 22;
+    const maxA = Math.max(10000, ...pts.map((p) => p.altFt)), top = Math.ceil(maxA / 10000) * 10000;
+    const X = (nm) => padL + (nm / route.total) * (W - padL - padR), Y = (ft) => padT + (1 - ft / top) * (H - padT - padB);
+    const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.cum).toFixed(1)} ${Y(p.altFt).toFixed(1)}`).join(' ');
+    const area = `${line} L${X(pts[pts.length - 1].cum).toFixed(1)} ${Y(0)} L${X(pts[0].cum).toFixed(1)} ${Y(0)} Z`;
+    const grid = []; for (let ft = 0; ft <= top; ft += top > 30000 ? 10000 : 5000) grid.push(svg('g', {}, svg('line', { x1: padL, x2: W - padR, y1: Y(ft), y2: Y(ft), stroke: 'var(--line)', 'stroke-width': 1 }), svg('text', { x: padL - 6, y: Y(ft) + 4, 'text-anchor': 'end' }, ft ? `FL${ft / 100}` : '0')));
+    refs.profPlane = svg('g', { class: 'prof-plane', style: 'display:none' }, svg('circle', { r: 6, fill: 'var(--route)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+    refs.profX = X; refs.profY = Y;
+    const marks = pts.filter((p) => /^(TOC|TOD)$/i.test(p.ident)).map((p) => svg('g', {}, svg('line', { x1: X(p.cum), x2: X(p.cum), y1: padT, y2: H - padB, stroke: 'var(--warn)', 'stroke-dasharray': '3 3' }), svg('text', { x: X(p.cum), y: H - 6, 'text-anchor': 'middle', fill: 'var(--warn)' }, p.ident.toUpperCase())));
+    return panel('Perfil vertical', h('div', { class: 'stack' }, svg('svg', { class: 'chart-svg fl-prof', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Perfil de altitud del plan' },
+      svg('defs', {}, svg('linearGradient', { id: 'flprof', x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0', 'stop-color': 'var(--route)', 'stop-opacity': '.35' }), svg('stop', { offset: '1', 'stop-color': 'var(--route)', 'stop-opacity': '0' }))),
+      ...grid, svg('path', { d: area, fill: 'url(#flprof)' }), svg('path', { d: line, fill: 'none', stroke: 'var(--route)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }), ...marks, refs.profPlane),
+      h('div', { class: 'muted' }, `${fmtNum(route.total)} NM de ruta · crucero ${fmtAlt(Math.max(...pts.map((p) => p.altFt)))}`)));
+  }
+
+  function nextPanel() {
+    refs.next = h('div', {});
+    paintNext();
+    return refs.next;
+  }
+  function paintNext() {
+    if (!refs.next) return;
+    clear(refs.next);
+    const d = telemetry.data, on = d && telemetry.status === 'live' && route?.pts?.length > 1;
+    const p = on ? progress(route, d.lat, d.lon) : null;
+    if (!p) { refs.next.append(note('Cuando el simulador esté conectado verás aquí el siguiente punto de la ruta, la distancia y la hora a la que lo pasarás.')); return; }
+    const nx = route.pts[p.nextIdx], gs = d.gsKt || 0, dist = Math.max(0, nx.cum - p.along);
+    const eta = gs > 40 ? Date.now() + (dist / gs) * 3600_000 : null;
+    refs.next.append(h('section', { class: 'fl-next' },
+      h('div', {}, h('small', {}, 'Siguiente punto'), h('b', { class: 'fl-next-id' }, nx.ident || '—'), nx.via && nx.via !== 'DCT' ? h('small', {}, `por ${nx.via}`) : null),
+      h('div', {}, h('small', {}, 'Distancia'), h('b', {}, fmtNum(dist), h('em', {}, ' NM'))),
+      h('div', {}, h('small', {}, 'Hora'), h('b', {}, eta ? fmtZ(eta) : '–')),
+      h('div', {}, h('small', {}, 'Altitud en el punto'), h('b', {}, nx.altFt === null || nx.altFt === undefined ? '–' : fmtAlt(nx.altFt)))));
+  }
+
+  function tabEnRuta(flight) {
+    refs.rows = null;
+    return h('div', { class: 'stack' }, nextPanel(), profilePanel(), route?.pts?.length ? windPanel() : null,
+      flight.ofp ? waypointsPanel(flight) : null,
+      !flight.ofp ? panel('', empty('Sin ruta todavía', 'El perfil y los puntos aparecerán cuando llegue el plan de SimBrief.')) : null);
+  }
+
+  // ── Plan ───────────────────────────────────────────────────────────────────
+  function tabPlan(flight) {
+    return h('div', { class: 'grid side' }, h('div', { class: 'stack' }, planPanel(flight)), h('div', { class: 'stack' }, bookingsPanel(), !flight.ofp ? sbStatus() : null));
+  }
+
+  // ── Pistas ─────────────────────────────────────────────────────────────────
+  function tabPistas(flight) {
+    const aps = airportsOf(flight), tlr = flight.ofp?.tlr;
+    const cards = aps.map((ap) => {
+      const m = wxOf(ap), info = rwyInfo(ap), plan = ap.a?.rwy || '';
+      const t = ap.role === 'dep' ? tlr?.takeoff : ap.role === 'arr' ? tlr?.landing : null;
+      const shown = [...new Set([...(info?.list || []), ...(plan ? [plan] : [])])];
+      const others = info ? (ap.role === 'dep' ? info.rw.arr : info.rw.dep) : [];
+      const rows = shown.map((r) => {
+        const c = comps(m, r), tr = t?.runways?.find((x) => sameRwy(x.ident, r));
+        return h('tr', {}, h('td', { class: 'l' }, h('span', { class: `fl-rwy${info?.list?.some((x) => sameRwy(x, r)) ? ' on' : ''}${plan && sameRwy(plan, r) ? ' plan' : ''}` }, r)),
+          h('td', {}, c ? (c.head >= 0 ? `+${fmtNum(c.head)}` : `−${fmtNum(-c.head)}`) : '–'), h('td', { class: c && c.gustCross > 25 ? 'bad-t' : c && c.gustCross > 15 ? 'warn-t' : '' }, c ? `${fmtNum(c.cross)} ${c.side === 'R' ? 'D' : 'I'}` : '–'),
+          h('td', {}, tr?.lengthFt ? `${fmtNum(tr.lengthFt)} ft` : '–'),
+          ap.role === 'dep' ? h('td', {}, tr?.v1 ? `${tr.v1}/${tr.vr}/${tr.v2}` : '–') : null);
+      });
+      return panel('', h('div', { class: 'stack' },
+        h('div', { class: 'row between' }, h('div', { class: 'row' }, h('b', { class: 'fl-icao sm' }, ap.icao), h('small', { class: 'muted' }, ap.label)), m ? h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]) : null),
+        rwyBlock(ap, { big: true }),
+        others.length ? h('div', { class: 'muted' }, `${ap.role === 'dep' ? 'Llegadas' : 'Salidas'} en este aeropuerto: ${others.join(', ')}`) : null,
+        m ? h('div', { class: 'muted' }, `Viento ${windTxt(m)}${m.qnh_hpa !== null ? ` · QNH ${fmtPressure(m.qnh_hpa)}` : ''}`) : null,
+        rows.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ['Pista', 'Cara/cola kt', 'Cruzado kt', 'Longitud', ap.role === 'dep' ? 'V1/VR/V2' : null].filter(Boolean).map((x) => h('th', {}, x)))), h('tbody', {}, rows))) : null,
+        t?.plannedWeight ? h('div', { class: 'muted' }, `Cálculo de SimBrief con ${fmtWeight(t.plannedWeight, flight.ofp.units)}${t.runways?.[0]?.flaps ? ` · flaps ${t.runways[0].flaps}` : ''}`) : null));
+    });
+    return h('div', { class: 'stack' },
+      note('Las pistas activas salen del ATIS de VATSIM cuando hay uno conectado: de salida en el origen y de llegada en el destino y el alternativo. Si no hay ATIS verás la pista de tu plan.'),
+      h('div', { class: 'grid two' }, ...cards));
+  }
+
+  // ── Tiempo ─────────────────────────────────────────────────────────────────
+  function tabTiempo(flight) {
+    const aps = airportsOf(flight);
+    const cards = aps.map((ap) => {
+      const raw = live?.metars?.[ap.icao] || ap.a?.metar, m = raw ? parseMetar(raw) : null, taf = live?.tafs?.[ap.icao] || ap.a?.taf;
+      if (!m) return panel('', empty(`Sin METAR de ${ap.icao}`, 'Este aeropuerto no publica METAR o la fuente no responde ahora mismo.'));
+      const cell = (l, v) => h('div', { class: 'wx-cell' }, h('small', {}, l), h('b', {}, v));
+      const cloud = m.cavok ? 'CAVOK' : m.clouds.length ? m.clouds.map((c) => `${coverText(c.cover)}${c.base_ft === null ? '' : ` ${fmtNum(c.base_ft)} ft`}`).join(' · ') : 'Sin nubes significativas';
+      return panel('', h('div', { class: 'stack' },
+        h('div', { class: 'row between' }, h('div', { class: 'row' }, h('b', { class: 'fl-icao sm' }, ap.icao), h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]), h('small', { class: 'muted' }, ap.label)), h('small', { class: 'muted' }, m.time ? `Observación ${m.time}` : '')),
+        h('div', { class: 'wx-grid' }, cell('Viento', windTxt(m)), cell('Visibilidad', visTxt(m)), cell('Techo', m.ceiling_ft === null ? 'Sin techo' : `${fmtNum(m.ceiling_ft)} ft`), cell('Temp. / rocío', m.temp === null ? '–' : `${m.temp}° / ${m.dew ?? '–'}°`), cell('QNH', m.qnh_hpa === null ? '–' : fmtPressure(m.qnh_hpa))),
+        h('div', { class: 'muted' }, [`Nubes: ${cloud}`, m.wx.length && `Fenómenos: ${m.wx.map(decodeWx).join(', ')}`].filter(Boolean).join(' · ')),
+        h('div', { class: 'raw' }, raw),
+        taf ? h('div', { class: 'stack' }, h('small', { class: 'muted' }, 'TAF'), ...splitTaf(taf).map((l) => h('div', { class: 'taf-line' }, l))) : null));
+    });
+    return h('div', { class: 'stack' }, h('div', { class: 'grid two' }, ...cards),
+      h('div', { class: 'row' }, h('a', { class: 'btn ghost small', href: '#/tiempo' }, icon('cloud', 16), 'Abrir la app del tiempo')));
+  }
+
+  // ── Briefing ───────────────────────────────────────────────────────────────
+  function tabBriefing(flight) {
+    const o = flight.ofp;
+    if (!o) return h('div', { class: 'stack' }, sbStatus() || panel('', empty('Sin briefing todavía', 'Aparecerá cuando llegue el plan de SimBrief.')));
+    return h('div', { class: 'stack' },
+      h('div', { class: 'grid two' }, fuelPanel(o), weightsPanel(o)),
+      o.pdfUrl ? h('div', { class: 'row' }, h('a', { class: 'btn', href: o.pdfUrl, target: '_blank', rel: 'noopener' }, icon('copy', 16), 'Abrir el OFP completo (PDF)')) : null);
+  }
+
+  /** Banner de SimBrief: hay un plan más nuevo de otro vuelo. */
+  function newerBanner() {
+    const { sb } = store.get();
+    if (sb?.state !== 'newer') return null;
+    const o = sb.other || {};
+    return h('div', { class: 'fl-banner' }, icon('info', 20),
+      h('span', {}, h('b', {}, 'SimBrief tiene un plan más nuevo: '), `${o.callsign || 'sin indicativo'} ${String(o.route || '').replace('→', '–')}${o.generatedMs ? `, generado ${fmtZ(o.generatedMs)}` : ''}.`),
+      h('button', { class: 'btn primary small', type: 'button', onClick: () => { session.usePendingOfp(); toast('Plan nuevo cargado', 'ok'); } }, 'Adoptar'),
+      h('button', { class: 'btn icon small ghost', type: 'button', 'aria-label': 'Descartar aviso', onClick: () => session.dismissNewer() }, icon('close', 18)));
   }
 
   function planPanel(flight) {
@@ -162,7 +445,7 @@ export function mount(root, ctx) {
   function windPanel() {
     const wp = windProfile(route);
     if (wp.length < 3) return null;
-    const W = 400, H = 130, pad = 24, max = Math.max(20, ...wp.map((x) => Math.abs(x.tail)));
+    const W = 800, H = 150, pad = 24, max = Math.max(20, ...wp.map((x) => Math.abs(x.tail)));
     const bw = Math.max(6, (W - pad * 2) / wp.length - 6), mid = H / 2;
     const bars = wp.map((x, i) => {
       const cx = pad + ((i + 0.5) * (W - pad * 2)) / wp.length, hgt = (Math.abs(x.tail) / max) * (mid - 18);
@@ -171,10 +454,76 @@ export function mount(root, ctx) {
     });
     const avg = wp.reduce((a, b) => a + b.tail, 0) / wp.length;
     return panel('Viento en ruta', h('div', { class: 'stack' },
-      svg('svg', { class: 'chart-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Componente de viento a lo largo de la ruta' },
+      svg('svg', { class: 'fl-prof fl-wind', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Componente de viento a lo largo de la ruta' },
         svg('line', { x1: pad, x2: W - pad, y1: mid, y2: mid, stroke: 'var(--line)' }), ...bars,
         svg('text', { x: pad, y: 12 }, 'Cola'), svg('text', { x: pad, y: H - 4 }, 'De cara')),
       h('div', { class: 'muted' }, `Media por waypoint: ${avg >= 0 ? 'cola' : 'viento de cara'} de ${fmtNum(Math.abs(avg))} kt`)));
+  }
+
+  const PHASE_ORDER = ['climb', 'cruise', 'descent'];
+
+  function updateLive() {
+    const d = telemetry.data;
+    const on = d && telemetry.status === 'live' && route?.pts?.length > 1;
+    const p = d && route?.pts?.length > 1 ? progress(route, d.lat, d.lon) : null;
+    const ph = phaseInfo();
+    if (refs.phasePill) { refs.phasePill.textContent = ph.label; refs.phasePill.dataset.k = ph.key; }
+    if (refs.nowPill) { refs.nowPill.textContent = ph.label; refs.nowPill.dataset.k = ph.key; }
+    if (refs.stats) {
+      if (d && telemetry.status !== 'off') { clear(refs.stats); refs.stats.append(statsLive(d, p)); }
+      else if (refs.statsPlannedFn) { clear(refs.stats); refs.stats.append(refs.statsPlannedFn()); }
+    }
+    if (refs.ontime && store.get().flight) { clear(refs.ontime); refs.ontime.append(ontimeEl(store.get().flight)); }
+    if (refs.rule) {
+      const pct = p && on ? p.pct * 100 : 0;
+      refs.rule.plane.style.left = `${pct}%`;
+      refs.rule.plane.classList.toggle('idle', !(p && on));
+      // Cada tramo (ascenso/crucero/descenso) se rellena según lo recorrido.
+      const total = refs.rule.segs.reduce((a, s) => a + parseFloat(s.style.flexGrow || 1), 0);
+      let acc = 0;
+      refs.rule.segs.forEach((s) => {
+        const w = parseFloat(s.style.flexGrow || 1) / total * 100;
+        const fill = p && on ? Math.max(0, Math.min(1, (pct - acc) / w)) : 0;
+        s.firstChild.style.width = `${fill * 100}%`;
+        s.classList.toggle('cur', fill > 0 && fill < 1);
+        acc += w;
+      });
+    }
+    if (p && on && p.nextIdx !== lastNext) {
+      lastNext = p.nextIdx;
+      (refs.rows || []).forEach((tr, i) => { tr.classList.toggle('passed', i < p.nextIdx); tr.classList.toggle('next', i === p.nextIdx); });
+      refs.rows?.[p.nextIdx]?.scrollIntoView?.({ block: 'nearest' });
+    }
+    paintNext();
+    if (refs.profPlane && refs.profX) {
+      if (p && on && d.altFt !== null && d.altFt !== undefined) { refs.profPlane.style.display = ''; refs.profPlane.setAttribute('transform', `translate(${refs.profX(p.along).toFixed(1)} ${refs.profY(Math.max(0, d.altFt)).toFixed(1)})`); }
+      else refs.profPlane.style.display = 'none';
+    }
+  }
+
+  const TABS = [['resumen', 'Resumen'], ['horarios', 'Horarios'], ['plan', 'Plan'], ['enruta', 'En ruta'], ['pistas', 'Pistas'], ['tiempo', 'Tiempo'], ['briefing', 'Briefing']];
+
+  function paintTab() {
+    const flight = store.get().flight;
+    if (!flight || !refs.body) return;
+    clear(refs.body);
+    refs.stats = refs.statsPlannedFn = refs.ontime = refs.nowPill = refs.next = refs.profPlane = refs.profX = refs.rows = null;
+    lastNext = -1;
+    const builders = { resumen: tabResumen, horarios: tabHorarios, plan: tabPlan, enruta: tabEnRuta, pistas: tabPistas, tiempo: tabTiempo, briefing: tabBriefing };
+    refs.body.append((builders[tabSel] || tabResumen)(flight));
+    updateLive();
+  }
+
+  async function loadLive(force = false) {
+    const flight = store.get().flight;
+    if (!flight) return;
+    const ids = airportsOf(flight).map((a) => a.icao);
+    const key = ids.join(',');
+    const res = await loadFlightLive(ids, force);
+    if (!alive || key !== airportsOf(store.get().flight || flight).map((a) => a.icao).join(',')) return;
+    live = res;
+    // Solo se repinta lo que depende de estos datos; no hace falta si el piloto está en una pestaña que no los usa.
+    if (['resumen', 'pistas', 'tiempo'].includes(tabSel)) paintTab();
   }
 
   function render() {
@@ -196,25 +545,28 @@ export function mount(root, ctx) {
       return;
     }
 
+    const nb = newerBanner();
+    if (nb) view.append(nb);
+    if (!demo && flight.ofp?.times?.generatedMs && Date.now() - flight.ofp.times.generatedMs > 6 * 3600_000) view.append(note('Este plan se generó hace más de 6 horas. Revisa que sigue siendo válido (viento, combustible, NOTAM).', 'warn'));
     view.append(strip(flight));
-    refs.stats = h('div', {});
-    refs.statsPlannedFn = () => statsPlanned(flight);
-    refs.stats.append(statsPlanned(flight));
-    view.append(refs.stats, h('div', { class: 'row between' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : ''),
-      h('button', { class: 'btn ghost small', type: 'button', title: 'Quita este vuelo de la EFB. La reserva sigue en vAMSYS.', onClick: () => { session.dismissFlight(); toast('Vuelo quitado de la EFB. La reserva sigue en vAMSYS.', 'ok'); } }, 'Quitar vuelo')));
-    if (flight.ofp?.times?.generatedMs && Date.now() - flight.ofp.times.generatedMs > 6 * 3600_000) view.append(note('Este plan se generó hace más de 6 horas. Revisa que sigue siendo válido (viento, combustible, NOTAM).', 'warn'));
     if (!flight.ofp) view.append(sbStatus());
 
-    const left = h('div', { class: 'stack' }, planPanel(flight), flight.ofp ? waypointsPanel(flight) : null);
-    const right = h('div', { class: 'stack' }, bookingsPanel(), flight.ofp ? fuelPanel(flight.ofp) : null, flight.ofp ? weightsPanel(flight.ofp) : null, route?.pts?.length ? windPanel() : null);
-    view.append(h('div', { class: 'grid side' }, left, right));
-
-    if (tod && route.total && refs.rule?.tod) { refs.rule.tod.hidden = false; refs.rule.tod.style.left = `${(tod.along / route.total) * 100}%`; }
-    updateLive();
+    const nav = h('nav', { class: 'fl-tabs', role: 'tablist', 'aria-label': 'Secciones del vuelo' },
+      ...TABS.map(([id, label]) => h('button', { type: 'button', role: 'tab', dataset: { id }, 'aria-selected': String(id === tabSel), onClick: () => {
+        tabSel = id; [...nav.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id))); paintTab();
+      } }, label)));
+    refs.body = h('div', { class: 'fl-body' });
+    view.append(nav, refs.body,
+      h('div', { class: 'row between fl-foot' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : ''),
+        h('button', { class: 'btn ghost small', type: 'button', title: 'Quita este vuelo de la EFB. La reserva sigue en vAMSYS.', onClick: () => { session.dismissFlight(); toast('Vuelo quitado de la EFB. La reserva sigue en vAMSYS.'); } }, 'Quitar vuelo')));
+    paintTab();
+    loadLive();
   }
 
   render();
   const offStore = store.subscribe((_s, keys) => { if (keys.includes('flight') || keys.includes('bookings') || keys.includes('settings') || keys.includes('sb')) render(); });
   const offTel = telemetry.subscribe(() => updateLive());
-  return () => { offStore(); offTel(); };
+  const tick = setInterval(() => { if (store.get().flight) updateLive(); }, 30_000);
+  const liveTimer = setInterval(() => loadLive(true), 90_000);
+  return () => { alive = false; offStore(); offTel(); clearInterval(tick); clearInterval(liveTimer); };
 }

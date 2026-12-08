@@ -1,0 +1,56 @@
+// Datos en vivo de la pantalla de Vuelo: ATC y ATIS de VATSIM en los aeropuertos del vuelo, y su meteorología.
+import { fetchFeed, FACILITY } from './network.js';
+import { fetchMetars, fetchTafs } from './wx.js';
+import { atisRunways, textOfAtis } from './atis.js';
+
+const ORDER = ['DEL', 'GND', 'TWR', 'APP', 'ATIS'];
+const NAME = { DEL: 'Delivery', GND: 'Ground', TWR: 'Torre', APP: 'Aproximación', ATIS: 'ATIS' };
+export const atcName = (k) => NAME[k] || k;
+
+/** Del feed de VATSIM: por aeropuerto, el ATIS (con sus pistas) y los controladores conectados. */
+export function netForAirports(feed, icaos) {
+  const out = {};
+  for (const icao of icaos) {
+    const atis = (feed?.atis || []).filter((a) => String(a.callsign || '').toUpperCase().startsWith(`${icao}_`) || String(a.callsign || '').toUpperCase() === icao)
+      .map((a) => {
+        const text = textOfAtis(a.text_atis);
+        // Un aeropuerto puede tener ATIS separados de salida (D) y llegada (A): el indicativo lo dice (EGLL_D_ATIS).
+        const part = /_([DA])_ATIS$/i.exec(a.callsign || '');
+        return { callsign: a.callsign, code: a.atis_code || '', freq: String(a.frequency || ''), text, role: part ? (part[1].toUpperCase() === 'D' ? 'dep' : 'arr') : null, runways: atisRunways(text) };
+      });
+    const atc = (feed?.controllers || []).filter((c) => {
+      const kind = FACILITY[c.facility];
+      return ['DEL', 'GND', 'TWR', 'APP'].includes(kind) && String(c.callsign || '').toUpperCase().startsWith(`${icao}_`) && !/_OBS$/i.test(c.callsign);
+    }).map((c) => ({ kind: FACILITY[c.facility], call: c.callsign, freq: String(c.frequency || '') }));
+    atc.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+    out[icao] = { atis, atc };
+  }
+  return out;
+}
+
+/** Pistas del ATIS que sirven para este papel (salida o llegada); si hay ATIS separados, el de su papel manda. */
+export function atisRunwayInfo(net, role) {
+  const list = net?.atis || [];
+  if (!list.length) return null;
+  const mine = list.filter((a) => !a.role || a.role === (role === 'dep' ? 'dep' : 'arr'));
+  const use = mine.length ? mine : list;
+  const merged = { dep: [], arr: [], both: [] };
+  for (const a of use) for (const k of ['dep', 'arr', 'both']) merged[k].push(...a.runways[k]);
+  const uniq = (l) => [...new Set(l)];
+  const rw = { dep: uniq(merged.dep), arr: uniq(merged.arr), both: uniq(merged.both) };
+  const own = role === 'dep' ? rw.dep : rw.arr;
+  const rwList = own.length ? own : rw.both;
+  return { code: use[0].code, freq: use[0].freq, callsign: use[0].callsign, list: rwList, kind: own.length ? role : 'both', rw, has: rwList.length > 0 };
+}
+
+/** Carga todo lo "en vivo" del vuelo. Si algo falla, devuelve lo que sí llegó. */
+export async function loadFlightLive(icaos, force = false) {
+  const ids = [...new Set(icaos.filter(Boolean))];
+  const res = { at: Date.now(), metars: {}, tafs: {}, net: {}, netOk: false, wxOk: false };
+  await Promise.all([
+    fetchFeed().then((f) => { res.net = netForAirports(f, ids); res.netOk = true; }).catch(() => {}),
+    fetchMetars(ids, force).then((m) => { res.metars = m; res.wxOk = true; }).catch(() => {}),
+    fetchTafs(ids, force).then((t) => { res.tafs = t; }).catch(() => {}),
+  ]);
+  return res;
+}
