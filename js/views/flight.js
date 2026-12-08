@@ -392,55 +392,33 @@ export function mount(root, ctx) {
   const mkEt = (nav) => { const t = flightTimes(); return (s) => (t && s !== null && s !== undefined ? fmtZ(t + s * 1000) : '–'); };
   const flightTimes = () => { const t = store.get().flight?.ofp?.times || {}; return t.estOff ?? (t.schedOut && t.taxiOutS ? t.schedOut + t.taxiOutS * 1000 : t.schedOut) ?? null; };
 
-  let navFull = false;
   function navlogPanel(flight) {
     const o = flight.ofp, nav = o.navlog, u = o.units;
     const total = nav.reduce((a, f) => a + (f.distLeg || 0), 0);
+    let cum = 0;
     const eto = mkEt(nav);
-    const kt = (v) => (v === null || v === undefined ? '–' : `${fmtNum(v / 1000, 1)} ${u === 'lb' ? 'k' : 't'}`);
-    // Fases: antes del TOC ascenso, entre TOC y TOD crucero, después del TOD descenso (el plan puede marcar la etapa; si no, se deduce).
-    const iToc = nav.findIndex((f) => /^TOC$/i.test(f.ident)), iTod = nav.findIndex((f) => /^TOD$/i.test(f.ident));
-    const stageOf = (f, i) => {
-      const st = String(f.stage || '').toUpperCase();
-      if (/^CLB/.test(st)) return 'clb'; if (/^CRZ/.test(st)) return 'crz'; if (/^DSC/.test(st)) return 'dsc';
-      if (iToc >= 0 && i <= iToc) return 'clb'; if (iTod >= 0 && i >= iTod) return 'dsc'; return iToc >= 0 || iTod >= 0 ? 'crz' : 'clb';
-    };
-    const PH = { clb: 'Ascenso', crz: 'Crucero', dsc: 'Descenso' };
-    const groups = []; let cum = 0;
-    nav.forEach((f, i) => {
+    const kt = (v) => (v === null || v === undefined ? '–' : u === 'lb' ? fmtNum(v / 1000, 1) + ' k' : fmtNum(v / 1000, 1) + ' t');
+    const rows = nav.map((f) => {
       cum += f.distLeg || 0;
-      const st = stageOf(f, i);
-      let g = groups[groups.length - 1];
-      if (!g || g.st !== st) { g = { st, rows: [], nm: 0, s: 0, burn: 0, first: f, last: f }; groups.push(g); }
-      g.rows.push({ f, toGo: Math.max(0, total - cum) }); g.nm += f.distLeg || 0; g.s += f.eteLegS || 0; g.burn += f.fuelLeg || 0; g.last = f;
-    });
-    const row = ({ f, toGo }) => {
       const mark = /^(TOC|TOD)$/i.test(f.ident);
       const wv = f.windSpd !== null && f.windSpd !== undefined ? `${String(Math.round(f.windDir ?? 0)).padStart(3, '0')}/${String(Math.round(f.windSpd)).padStart(2, '0')}` : '–';
-      const oat = f.oat === null || f.oat === undefined ? '' : ` ${f.oat >= 0 ? '+' : '−'}${Math.abs(Math.round(f.oat))}°`;
+      const oat = f.oat === null || f.oat === undefined ? '' : ` ${f.oat >= 0 ? 'P' : 'M'}${String(Math.abs(Math.round(f.oat))).padStart(2, '0')}`;
       const isa = f.isaDev === null || f.isaDev === undefined ? '' : `ISA${f.isaDev === 0 ? '±0' : f.isaDev > 0 ? `+${f.isaDev}` : `−${Math.abs(f.isaDev)}`}`;
       return h('tr', { class: mark ? 'mark' : '' },
         h('td', { class: 'l fx' }, h('b', {}, f.ident || '–'), f.name && f.name !== f.ident ? h('small', {}, f.name) : null),
-        h('td', { class: 'dim' }, f.via || ''),
-        h('td', {}, h('b', {}, f.altFt !== null ? fmtAlt(f.altFt) : '–')),
-        h('td', {}, h('b', {}, fmtNum(Math.round(toGo))), h('small', {}, 'NM')),
-        h('td', {}, h('b', {}, eto(f.eteTotS)), h('small', {}, f.eteTotS !== null ? `+${fmtDur(f.eteTotS)}` : '')),
+        h('td', { class: 'dim' }, f.via || ''), h('td', { class: 'dim' }, f.fir || ''),
+        h('td', { class: 'dim' }, f.distLeg ? fmtNum(f.distLeg) : '–'), h('td', {}, h('b', {}, fmtNum(Math.max(0, total - cum)))),
+        h('td', { class: 'dim' }, f.eteLegS !== null ? fmtDur(f.eteLegS) : '–'), h('td', {}, h('b', {}, f.eteTotS !== null ? fmtDur(f.eteTotS) : '–')),
+        h('td', { class: 'dim' }, eto(f.eteTotS)), h('td', {}, h('b', {}, f.altFt !== null ? fmtAlt(f.altFt) : '–')),
+        h('td', { class: 'warn-t' }, f.mora !== null && f.mora !== undefined ? fmtNum(f.mora) : ''),
         h('td', { class: 'dim' }, `${wv}${oat}`, isa ? h('small', {}, isa) : null),
-        h('td', {}, h('b', {}, f.fuelRem !== null && f.fuelRem !== undefined ? kt(f.fuelRem) : '–'), f.fuelMin ? h('small', {}, `mín ${kt(f.fuelMin)}`) : null),
-        h('td', { class: 'dim x' }, f.fir || ''), h('td', { class: 'warn-t x' }, f.mora !== null && f.mora !== undefined ? fmtNum(f.mora) : ''),
-        h('td', { class: 'dim x' }, f.distLeg ? `${fmtNum(f.distLeg)} NM` : '–', f.eteLegS ? h('small', {}, fmtDur(f.eteLegS)) : null),
-        h('td', { class: 'dim x' }, f.fuelLeg !== null && f.fuelLeg !== undefined ? kt(f.fuelLeg) : '–'));
-    };
-    const heads = [['Fijo', 'l'], ['Aerovía'], ['Nivel'], ['Falta'], ['Hora (ETO)'], ['Viento · OAT'], ['Combustible previsto'], ['FIR', 'x'], ['MORA', 'x'], ['Tramo', 'x'], ['Consumo', 'x']];
-    const box = h('section', { class: `fl-navlog${navFull ? ' full' : ''}` });
-    const toggle = h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(navFull), onClick: () => { navFull = !navFull; box.classList.toggle('full', navFull); toggle.setAttribute('aria-pressed', String(navFull)); toggle.textContent = navFull ? 'Ver menos' : 'Ver todas las columnas'; } }, navFull ? 'Ver menos' : 'Ver todas las columnas');
-    box.append(h('div', { class: 'fl-nl-top' }, h('small', {}, `${fmtNum(Math.round(total))} NM · ${nav.length} puntos`), toggle),
-      ...groups.map((g) => h('details', { class: `fl-ph ${g.st}`, open: true },
-        h('summary', {}, h('b', {}, PH[g.st]), h('span', {}, `${g.first.ident || ''} → ${g.last.ident || ''}`),
-          h('em', {}, `${fmtNum(Math.round(g.nm))} NM`), h('em', {}, g.s ? fmtDur(g.s) : ''), h('em', {}, g.burn ? `quema ${kt(g.burn)}` : '')),
-        h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-navlog-t' }, h('thead', {}, h('tr', {}, heads.map(([x, c]) => h('th', { class: c || '' }, x)))), h('tbody', {}, g.rows.map(row)))))),
-      note('Cada fase se puede plegar. ETO se calcula desde el despegue previsto del plan. MORA es la altitud mínima de la zona, en cientos de pies. Combustible previsto es lo que debería haber a bordo en cada punto y, debajo, el mínimo.'));
-    return box;
+        h('td', { class: 'dim' }, f.fuelLeg !== null && f.fuelLeg !== undefined ? kt(f.fuelLeg) : '–'),
+        h('td', {}, h('b', {}, f.fuelRem !== null && f.fuelRem !== undefined ? kt(f.fuelRem) : '–'), f.fuelMin ? h('small', {}, `MIN ${kt(f.fuelMin)}`) : null));
+    });
+    const heads = ['Fijo', 'Aerovía', 'FIR', 'Tramo NM', 'Falta NM', 'Tramo', 'ETE', 'ETO', 'Nivel', 'MORA', 'Viento · OAT', 'Consumo', 'Plan'];
+    return h('section', { class: 'fl-navlog' }, h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-navlog-t' },
+      h('thead', {}, h('tr', {}, heads.map((x, i) => h('th', { class: i === 0 ? 'l' : '' }, x)))), h('tbody', {}, rows))),
+      note('ETO se calcula desde el despegue previsto del plan. MORA es la altitud mínima de la zona, en cientos de pies. En Plan se ve el combustible a bordo previsto en cada punto y, debajo, el mínimo.'));
   }
 
   function fuelTab(flight) {
