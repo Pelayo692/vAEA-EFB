@@ -126,22 +126,21 @@ export function mount(root, ctx) {
   const layers = () => store.get().settings.netLayers || {};
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const BADGE = { DEL: ['D', 'del'], GND: ['G', 'gnd'], TWR: ['T', 'twr'], ATIS: ['A', 'atis'] };
-  // Etiqueta con indicativo y frecuencia: en el borde norte de cada aproximación y en la parte visible de cada centro.
+  // Etiqueta fija con el indicativo de cada área (sin frecuencia). Al pasar el ratón se resalta su área; al tocarla sale la frecuencia.
   const labelGroup = L.layerGroup().addTo(map);
   let areaLabels = [];
   const placeLabels = () => {
     labelGroup.clearLayers();
-    const v = map.getBounds();
-    areaLabels.forEach(({ poly, text, kind }) => {
+    areaLabels.forEach(({ poly, name, freq, kind, base, hot }) => {
       const bb = poly.getBounds();
-      const w = Math.max(bb.getWest(), v.getWest()), e = Math.min(bb.getEast(), v.getEast()), so = Math.max(bb.getSouth(), v.getSouth()), n = Math.min(bb.getNorth(), v.getNorth());
-      if (w >= e || so >= n) return;
-      const at = kind === 'app' ? [Math.min(bb.getNorth(), v.getNorth() - (v.getNorth() - v.getSouth()) * 0.03), Math.min(Math.max(bb.getCenter().lng, v.getWest()), v.getEast())] : [so + (n - so) * 0.1, (w + e) / 2];
-      L.marker(at, { icon: L.divIcon({ className: '', html: `<div class="net-freq ${kind}">${esc(text)}</div>`, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: 250 }).addTo(labelGroup);
+      const at = kind === 'app' ? [bb.getNorth(), bb.getCenter().lng] : bb.getCenter();
+      const mk = L.marker(at, { icon: L.divIcon({ className: '', html: `<div class="net-freq ${kind}">${esc(name)}</div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 250 }).addTo(labelGroup);
+      mk.bindPopup(`<b>${esc(name)}</b><br>${esc(freq || '—')}`, { closeButton: false, offset: [0, -4], className: 'net-pop' });
+      mk.on('mouseover', () => { poly.setStyle(hot); poly.bringToFront(); mk.getElement()?.firstChild?.classList.add('hot'); });
+      mk.on('mouseout', () => { poly.setStyle(base); mk.getElement()?.firstChild?.classList.remove('hot'); });
     });
   };
-  map.on('moveend', placeLabels);
-  const areaLabel = (poly, text, kind) => { areaLabels.push({ poly, text, kind }); return poly; };
+  const areaLabel = (poly, name, freq, kind, base, hot) => { areaLabels.push({ poly, name, freq, kind, base, hot }); return poly; };
   const paintAreas = async () => {
     areaGroup.clearLayers(); areaLabels = []; placeLabels();
     const on = layers();
@@ -150,11 +149,13 @@ export function mount(root, ctx) {
     if (!areas) return;
     if (on.ctr) netData.centers.forEach((c) => {
       const polys = firFor(c.call, areas.fir);
-      if (polys) areaLabel(L.polygon(polys, { color: '#3ddc84', weight: 1, opacity: 0.7, fillColor: '#3ddc84', fillOpacity: 0.16, interactive: false }).addTo(areaGroup), `${c.call.replace(/_CTR$|_FSS$/, '')} ${c.freq}`, 'ctr');
+      const base = { color: '#3ddc84', weight: 1, opacity: 0.7, fillColor: '#3ddc84', fillOpacity: 0.16 }, hot = { color: '#7dffb0', weight: 3, opacity: 1, fillOpacity: 0.34 };
+      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), c.call.replace(/_CTR$|_FSS$/, ''), c.freq, 'ctr', base, hot);
     });
     if (on.app) netData.approach.forEach((a) => {
       const polys = traconFor(a.call, areas.tr);
-      if (polys) areaLabel(L.polygon(polys, { color: '#ff9a2e', weight: 2, opacity: 0.95, fill: false, interactive: false }).addTo(areaGroup), `${a.call.replace(/_(APP|DEP)$/, '')} ${a.call.endsWith('_DEP') ? 'DEP' : 'APP'} ${a.freq}`, 'app');
+      const base = { color: '#ff9a2e', weight: 2, opacity: 0.95, fill: false }, hot = { color: '#ffd08a', weight: 5, opacity: 1 };
+      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), a.call.replace(/_(APP|DEP)$/, '') + (a.call.endsWith('_DEP') ? ' DEP' : ' APP'), a.freq, 'app', base, hot);
     });
     placeLabels();
   };
@@ -177,7 +178,7 @@ export function mount(root, ctx) {
   };
   const refreshNet = async () => {
     const on = layers();
-    if (!(on.atc || on.app || on.ctr || on.pilots)) { netData = null; netGroup.clearLayers(); areaGroup.clearLayers(); return; }
+    if (!(on.atc || on.app || on.ctr || on.pilots)) { netData = null; netGroup.clearLayers(); areaGroup.clearLayers(); areaLabels = []; placeLabels(); return; }
     try { netData = await fetchVatsim(); } catch { if (!netData) toast('No se pudieron cargar los datos de VATSIM.', 'info'); }
     paintNet(); paintAreas();
   };

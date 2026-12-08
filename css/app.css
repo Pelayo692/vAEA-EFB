@@ -483,11 +483,14 @@ main.opening { animation: app-open .22s var(--ease); }
 .net-opt { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; padding: 7px 8px; border-radius: 8px; }
 .net-opt:hover { background: rgba(255,255,255,.08); }
 .net-opt input { width: 18px; height: 18px; accent-color: var(--accent); }
-.net-atc { position: absolute; transform: translate(-50%, calc(-100% - 20px)); white-space: nowrap; display: grid; justify-items: center; gap: 2px; pointer-events: auto; }
+.net-atc { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; display: grid; justify-items: center; gap: 2px; pointer-events: auto; }
 .net-atc strong { font-size: 12px; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); }
 .net-atc span { display: flex; gap: 2px; }
 .nb { font-style: normal; font-weight: 800; font-size: 11px; line-height: 16px; min-width: 16px; text-align: center; border-radius: 3px; color: #fff; padding: 0 2px; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .nb.del { background: #2f7bf5; } .nb.gnd { background: #2fae5a; } .nb.twr { background: #e5342d; } .nb.atis { background: #f2a516; color: #261a00; }
 .net-pilot svg { width: 18px; height: 18px; fill: #4f8dff; stroke: #0a121a; stroke-width: .8; }
-.net-freq { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: rgba(8,16,24,.85); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+.net-freq { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: rgba(8,16,24,.88); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer; pointer-events: auto; border: 1px solid transparent; }
 .net-freq.app { color: #ffb15c; } .net-freq.ctr { color: #6cf0a4; }
+.net-freq.app.hot { background: #ff9a2e; color: #1d1200; } .net-freq.ctr.hot { background: #3ddc84; color: #04170c; }
+.net-pop .leaflet-popup-content-wrapper { background: #0c1824; color: #eef6fd; border: 1px solid var(--accent); border-radius: 8px; }
+.net-pop .leaflet-popup-tip { background: #0c1824; } .net-pop .leaflet-popup-content { margin: 8px 12px; font-size: 13px; line-height: 1.4; }
