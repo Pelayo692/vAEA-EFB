@@ -312,7 +312,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .chip-flight .ico { transform: rotate(90deg); }
 
 /* Iconos juntos, desde arriba: el hueco de abajo queda libre para futuras aplicaciones */
-.app-grid { --tile: clamp(80px, 9vw, 108px); flex: 1; display: grid; grid-template-columns: repeat(auto-fill, var(--tile)); grid-auto-rows: max-content; align-content: start; justify-content: start; gap: 34px 46px; padding: 38px clamp(0px, 5vw, 80px) 4px; }
+.app-grid { --tile: clamp(80px, 9vw, 108px); flex: 1; display: grid; grid-template-columns: repeat(auto-fill, var(--tile)); grid-auto-rows: max-content; align-content: start; justify-content: start; gap: clamp(44px, 6vw, 72px) clamp(56px, 8vw, 110px); padding: 44px clamp(0px, 5vw, 80px) 4px; }
 .app-icon { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #fff; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .app-icon .tile { position: relative; overflow: hidden; width: var(--tile); height: var(--tile); border-radius: 23%; display: grid; place-items: center; color: #fff; box-shadow: 0 12px 26px rgba(0,0,0,.36), 0 2px 0 rgba(255,255,255,.18) inset, 0 0 0 1px rgba(255,255,255,.12) inset; transition: transform .15s var(--ease), filter .15s; }
 .app-icon .tile::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 85% at 22% 0%, rgba(255,255,255,.42), rgba(255,255,255,0) 56%), linear-gradient(to top, rgba(0,0,0,.16), rgba(0,0,0,0) 45%); pointer-events: none; }
@@ -323,7 +323,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .app-icon:focus-visible .tile { outline: 3px solid #fff; outline-offset: 4px; }
 .app-icon .lbl { font-size: clamp(14px, 1.35vw, 16px); font-weight: 600; letter-spacing: .01em; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
 @media (max-width: 560px) {
-  .app-grid { --tile: clamp(64px, 18vw, 80px); grid-template-columns: repeat(3, var(--tile)); justify-content: center; gap: 26px 28px; padding: 26px 0 4px; }
+  .app-grid { --tile: clamp(64px, 18vw, 80px); grid-template-columns: repeat(3, var(--tile)); justify-content: center; gap: 36px 34px; padding: 30px 0 4px; }
   .home-clock b { font-size: 26px; }
   .home-chip { padding: 6px 10px; font-size: 13px; }
 }
