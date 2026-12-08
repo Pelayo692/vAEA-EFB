@@ -17,6 +17,12 @@ t('vAMSYS: horas de vuelo en horas, minutos o anidadas', () => {
   assert.equal(normalizePilot({ data: { id: 1 } }, { data: { first_name: 'A', last_name: 'B', total_hours: 7 } }).hours, 7);
 });
 
+t('vAMSYS: el staff tiene rango honorífico y el de piloto se resuelve aparte', () => {
+  const p = normalizePilot({ data: { pilot: { id: 1, rank_id: 30896 } } }, { data: { username: 'AEA0001', rank: { id: 30894, name: 'Staff', abbreviation: 'Staff', honorary_rank: true } } });
+  assert.equal(p.rank, ''); assert.equal(p.honoraryRank, 'Staff'); assert.equal(p.rankId, 30896);
+  assert.equal(normalizePilot(null, { data: { rank: { name: 'Captain', honorary_rank: false } } }).rank, 'Captain');
+});
+
 t('OFP: campos básicos y números desde texto', () => {
   const o = normalizeOfp(raw);
   assert.equal(o.callsign, 'MAV1234'); assert.equal(o.origin.icao, 'LEMD'); assert.equal(o.destination.rwy, '25R');

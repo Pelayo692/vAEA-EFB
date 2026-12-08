@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { store } from './store.js';
 import { isLoggedIn, logout } from './auth.js';
-import { loadPilot, loadBookings, checkVa } from './vamsys.js';
+import { loadPilot, loadBookings, checkVa, loadPilotStats, loadRankName, rankFor } from './vamsys.js';
 import { fetchOfp, normalizeOfp, flightFromOfp, mergeOfp, ofpMatches } from './simbrief.js';
 import { fetchAirportPos } from './wx.js';
 import { telemetry } from './telemetry.js';
@@ -20,6 +20,17 @@ export async function bootSession() {
   if (!store.get().settings.simbriefUser && pilot.simbriefUser) store.setSettings({ simbriefUser: pilot.simbriefUser });
   await refreshBookings({ silent: true });
   startAutoSimbrief();
+  loadStats(pilot); // en segundo plano: no retrasa la entrada
+}
+
+/** Horas, vuelos y rango de piloto real (también para el staff, que en vAMSYS tiene un rango honorífico). */
+async function loadStats(pilot) {
+  try {
+    const [stats, apiRank] = await Promise.all([loadPilotStats(), pilot.rank ? '' : loadRankName(pilot.rankId)]);
+    const cur = store.get().pilot;
+    if (!cur) return;
+    store.set({ pilot: { ...cur, hours: stats.hours, flights: stats.flights, rank: cur.rank || apiRank || rankFor(stats.hours) } });
+  } catch { /* sin estadísticas: el perfil muestra «—» */ }
 }
 
 export async function refreshBookings({ silent = false } = {}) {

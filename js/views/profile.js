@@ -31,6 +31,7 @@ export function mount(root, ctx) {
         h('h1', {}, pilot?.name || 'Piloto'),
         h('div', { class: 'pf-tags' },
           pilot?.rank ? h('span', { class: 'pf-tag rank' }, icon('bolt', 15), pilot.rank) : null,
+          pilot?.honoraryRank ? h('span', { class: 'pf-tag' }, pilot.honoraryRank) : null,
           pilot?.username ? h('span', { class: 'pf-tag' }, pilot.username) : null,
           h('span', { class: 'pf-tag' }, CONFIG.va.name),
           demo ? h('span', { class: 'pf-tag warn' }, 'Modo demostración') : null)));
@@ -38,8 +39,8 @@ export function mount(root, ctx) {
     const stat = (label, value, sub = '') => h('div', { class: 'pf-stat' }, h('small', {}, label), h('b', {}, value), sub ? h('span', {}, sub) : null);
     const stats = h('div', { class: 'pf-stats' },
       stat('Horas de vuelo', pilot?.hours ? `${Math.round(pilot.hours * 10) / 10}` : '—', pilot?.hours ? 'h' : ''),
+      stat('Vuelos', pilot?.flights !== undefined ? String(pilot.flights) : '—'),
       stat('Reservas activas', String(bookings?.length ?? 0)),
-      stat('Usuario de SimBrief', settings.simbriefUser || '—'),
       stat('Simulador', { off: 'Desconectado', connecting: 'Conectando', live: 'En directo', lost: 'Sin señal' }[st]));
 
     const conn = (label, ok, text) => h('div', { class: 'pf-conn' }, h('span', { class: `dot ${ok ? 'live' : ''}` }), h('span', {}, label), h('b', { class: ok ? 'ok-t' : 'muted' }, text));

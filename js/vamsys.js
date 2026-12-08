@@ -20,7 +20,8 @@ const unwrap = (j) => (j && typeof j === 'object' && 'data' in j ? j.data : j);
 export function rankFor(hours) {
   const ladder = CONFIG.va.ranks || [];
   if (!ladder.length) return '';
-  const h = Number.isFinite(hours) ? hours : 0;
+  if (!Number.isFinite(hours)) return '';
+  const h = hours;
   let cur = ladder[0];
   for (const r of ladder) if (h >= r.hours) cur = r;
   return cur.name;
@@ -53,7 +54,11 @@ export function normalizePilot(userJson, profileJson) {
     id: pick(p, ['id', 'pilot_id'], pick(u, ['id'], null)),
     username: pick(p, ['username', 'callsign', 'pilot.username'], pick(u, ['username'], '')),
     name: name || 'Piloto',
-    rank: pick(p, ['rank.name', 'rank', 'rank_name'], '') || rankFor(findHours(p) ?? findHours(u)),
+    // Staff: vAMSYS devuelve un rango honorífico (p. ej. "Staff"). El rango de piloto real se resuelve después.
+    rank: p.rank && typeof p.rank === 'object' && p.rank.honorary_rank ? '' : pick(p, ['rank.name', 'rank', 'rank_name'], ''),
+    honoraryRank: p.rank && typeof p.rank === 'object' && p.rank.honorary_rank ? (p.rank.name || p.rank.abbreviation || '') : '',
+    rankId: pick(u, ['pilot.rank_id'], pick(p, ['rank_id'], null)),
+    joinDate: pick(p, ['join_date'], pick(u, ['pilot.join_date'], '')),
     hours: findHours(p) ?? findHours(u),
     // Identificador de la aerolínea, si la API lo expone (para bloquear la EFB a una sola VA).
     vaId: pick(p, ['airline.identifier', 'airline.code', 'virtual_airline.identifier', 'va.identifier', 'airline_identifier', 'airline.id', 'airline_id'],
@@ -116,6 +121,30 @@ export async function loadPilot() {
   const [user, profile] = await Promise.all([tryApi(CONFIG.vamsys.endpoints.user), tryApi(CONFIG.vamsys.endpoints.profile)]);
   if (!user && !profile) throw new Error(`No se pudo leer el perfil de vAMSYS (${errs.join('; ')}). Abre diagnostico.html para ver la respuesta.`);
   return normalizePilot(user, profile);
+}
+
+/** Horas y vuelos: suma los PIREPs aceptados del piloto (flight_time está en minutos). */
+export async function loadPilotStats(maxPages = 40) {
+  let minutes = 0, flights = 0, path = '/pireps';
+  for (let i = 0; i < maxPages && path; i++) {
+    const j = await api(path);
+    for (const r of arr(pick(j, ['data'], []))) {
+      if (r && r.status === 'accepted' && !r.deleted_at) { minutes += Number(r.flight_time) || 0; flights++; }
+    }
+    const next = j?.meta?.next_cursor;
+    path = next ? `/pireps?page%5Bcursor%5D=${encodeURIComponent(next)}` : '';
+  }
+  return { hours: Math.round(minutes / 6) / 10, flights };
+}
+
+/** Nombre del rango por su id, si la API lo permite (si no, se usa la escala de CONFIG.va.ranks). */
+export async function loadRankName(rankId) {
+  if (rankId === null || rankId === undefined) return '';
+  try {
+    const j = await api('/ranks');
+    const hit = arr(pick(j, ['data'], j)).find((r) => String(r.id) === String(rankId));
+    return hit?.name || '';
+  } catch { return ''; }
 }
 
 export async function loadBookings() {
