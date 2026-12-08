@@ -24,7 +24,6 @@ export function mount(root, ctx) {
     return null;
   }
 
-  const tod = findTod(route);
   const mapEl = h('div', { id: 'map', role: 'application', 'aria-label': 'Mapa de la ruta' });
   wrap.append(mapEl);
   const map = L.map(mapEl, { zoomControl: false, attributionControl: true, preferCanvas: true, worldCopyJump: true });
@@ -42,18 +41,14 @@ export function mount(root, ctx) {
 
   // Waypoints: círculos pequeños, con nombre al acercar el zoom.
   const wps = route.pts.map((p, i) => {
+    if (/^(TOC|TOD)$/i.test(p.ident || '')) return null; // de momento no se muestran
     const edge = i === 0 || i === route.pts.length - 1;
     const m = L.circleMarker([p.lat, p.lon], { radius: edge ? 0 : 3.5, color: routeColor, weight: 2, fillColor: '#0a121a', fillOpacity: 1 }).addTo(map);
     m.bindTooltip(h('span', {}, p.ident || ''), { permanent: true, direction: 'top', offset: [0, -4], className: 'wp-label', opacity: 1 });
     return m;
-  });
+  }).filter(Boolean);
   const paintLabels = () => { const show = map.getZoom() >= 7; wps.forEach((m) => { const t = m.getTooltip(); if (t?.getElement?.()) t.getElement().style.display = show ? '' : 'none'; }); };
   map.on('zoomend', paintLabels); map.whenReady(() => setTimeout(paintLabels, 0));
-
-  if (tod) {
-    const tp = pointAt(route, tod.along);
-    if (tp) L.circleMarker([tp.lat, tp.lon], { radius: 6, color: '#ffb21f', weight: 3, fillColor: '#0a121a', fillOpacity: 1 }).bindTooltip(h('span', {}, 'TOD'), { permanent: true, direction: 'right', className: 'wp-label', opacity: 1 }).addTo(map);
-  }
 
   // Aeropuertos con categoría de vuelo (se rellena al llegar el METAR).
   const pins = {};
