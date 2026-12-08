@@ -10,6 +10,7 @@ const DEFAULTS = {
     weight: 'kg',           // kg | lb
     pressure: 'hpa',        // hpa | inhg
     simbriefUser: '',
+    landingN: '10',         // media de aterrizajes en el perfil: 5 | 10 | 20 | all
     telemetryMode: 'off',   // off | demo | bridge
     bridgeUrl: '',
     demoSpeed: 20,

@@ -138,22 +138,39 @@ export async function loadPilot() {
   return normalizePilot(user, profile);
 }
 
-/** Horas y vuelos: suma los PIREPs aceptados del piloto (flight_time está en minutos). */
+/** Horas, puntos y aterrizajes: suma los PIREPs aceptados del piloto (flight_time está en minutos). */
 export async function loadPilotStats(maxPages = 40) {
   let minutes = 0, flights = 0, points = 0, bonus = 0, distance = 0, path = '/pireps';
-  const landings = [];
+  const landings = [];   // más reciente primero
+  const recent = [];     // últimos vuelos para el perfil
+  const byMonth = {};    // 'AAAA-MM' → minutos
   for (let i = 0; i < maxPages && path; i++) {
     const j = await api(path);
     for (const r of arr(pick(j, ['data'], []))) {
-      if (r && r.status === 'accepted' && !r.deleted_at) { minutes += Number(r.flight_time) || 0; flights++; points += Number(r.points) || 0; bonus += Math.max(0, (Number(r.score) || 0) - (Number(r.points) || 0)); distance += Number(r.distance) || 0; if (Number.isFinite(Number(r.landing_rate)) && r.landing_rate !== null) landings.push(Number(r.landing_rate)); }
+      if (!r || r.deleted_at) continue;
+      const accepted = r.status === 'accepted';
+      const when = r.departure_time || r.created_at || '';
+      const ft = Number(r.flight_time) || 0;
+      if (accepted) {
+        minutes += ft; flights++; points += Number(r.points) || 0; distance += Number(r.distance) || 0;
+        bonus += Math.max(0, (Number(r.score) || 0) - (Number(r.points) || 0));
+        const lr = r.landing_rate;
+        if (lr !== null && lr !== undefined && lr !== '' && Number.isFinite(Number(lr))) landings.push({ fpm: Number(lr), when });
+        if (/^\d{4}-\d{2}/.test(when)) byMonth[when.slice(0, 7)] = (byMonth[when.slice(0, 7)] || 0) + ft;
+      }
+      if (recent.length < 12) recent.push({ id: r.id, callsign: r.callsign || '', flight: r.flight_number || '', when, minutes: ft, points: Number(r.points) || 0, score: Number(r.score) || 0, landing: r.landing_rate === null || r.landing_rate === undefined ? null : Number(r.landing_rate), status: r.status || '' });
     }
     const next = j?.meta?.next_cursor;
     path = next ? `/pireps?page%5Bcursor%5D=${encodeURIComponent(next)}` : '';
   }
-  // Media de los últimos 10 aterrizajes con dato (la lista viene de más reciente a más antiguo).
-  const last = landings.slice(0, 10);
-  const avgLanding = last.length ? Math.round(last.reduce((x, y) => x + y, 0) / last.length) : null;
-  return { hours: Math.round(minutes / 6) / 10, flights, points: Math.round(points), bonus: Math.round(bonus), distance: Math.round(distance), avgLanding, landingsCounted: last.length };
+  return { hours: Math.round(minutes / 6) / 10, flights, points: Math.round(points), bonus: Math.round(bonus), distance: Math.round(distance), landings, recent, byMonth };
+}
+
+/** Media de los últimos n aterrizajes con dato (n = 'all' para todos). */
+export function avgLanding(landings, n) {
+  const list = (landings || []).slice(0, n === 'all' ? undefined : Number(n) || 10);
+  if (!list.length) return { avg: null, count: 0 };
+  return { avg: Math.round(list.reduce((x, l) => x + l.fpm, 0) / list.length), count: list.length };
 }
 
 /** Nombre del rango por su id, si la API lo permite (si no, se usa la escala de CONFIG.va.ranks). */

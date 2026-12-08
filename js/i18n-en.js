@@ -128,6 +128,15 @@ export const EN = {
   // Perfil
   'Horas de vuelo': 'Flight hours', 'Vuelos': 'Flights', 'PIREPs completados': 'PIREPs completed', 'Puntos': 'Points', 'Media de aterrizajes': 'Average landing', 'últimos': 'last', 'Rango actual': 'Current rank', 'Siguiente rango': 'Next rank', 'Máximo rango': 'Top rank', 'Progreso hacia el siguiente rango': 'Progress to the next rank', 'Para': 'To reach', 'te faltan': 'you still need', 'horas': 'hours', 'puntos': 'points', 'bonus': 'bonus', 'nada, ya los cumples todos': 'nothing, you already meet them all', 'Puntos de bonus': 'Bonus points', 'Has alcanzado el rango más alto de la escala.': 'You have reached the highest rank.', 'Reservas activas': 'Active bookings', 'Conexiones': 'Connections', 'Conectado': 'Connected', 'Guardado': 'Saved', 'Sin configurar': 'Not set up', 'Perfil': 'Profile',
   'Cambiar foto de perfil': 'Change profile photo', 'Quitar foto': 'Remove photo', 'Foto de perfil cambiada': 'Profile photo changed',
+  // Perfil dinámico
+  'Con nosotros desde': 'With us since', 'Horas por mes': 'Hours per month', 'Todavía no hay horas en los últimos meses.': 'There are no hours in the last months yet.', 'Aterrizajes': 'Landings', 'Media de los últimos': 'Average of the last', 'Todos': 'All',
+  'Número de aterrizajes para la media': 'Number of landings for the average', 'fpm de media': 'fpm on average', 'aterrizaje': 'landing', 'aterrizajes': 'landings',
+  'Suave': 'Smooth', 'Normal': 'Normal', 'Dura': 'Hard', 'Todavía no hay aterrizajes registrados.': 'There are no landings recorded yet.',
+  'Régimen de los últimos aterrizajes': 'Rate of the latest landings', 'Horas de vuelo por mes': 'Flight hours per month', 'Últimos vuelos': 'Latest flights', 'Todavía no hay vuelos.': 'There are no flights yet.',
+  'Logros': 'Achievements', 'Primer vuelo': 'First flight', 'Completa tu primer PIREP': 'Complete your first PIREP', '10 PIREPs': '10 PIREPs', 'Diez vuelos aceptados': 'Ten accepted flights', '100 PIREPs': '100 PIREPs', 'Cien vuelos aceptados': 'One hundred accepted flights',
+  '10 horas': '10 hours', 'Diez horas de vuelo': 'Ten flight hours', '100 horas': '100 hours', 'Cien horas de vuelo': 'One hundred flight hours', 'Mantequilla': 'Butter', 'Un aterrizaje de 100 fpm o menos': 'A landing of 100 fpm or less',
+  'Mano suave': 'Smooth hands', 'Media de 200 fpm o menos en tus últimos 10': 'Average of 200 fpm or less over your last 10', '10 000 puntos': '10,000 points', 'Suma diez mil puntos': 'Earn ten thousand points',
+  'accepted': 'accepted', 'rejected': 'rejected', 'pending': 'pending',
   // Ajustes
   'Cuenta': 'Account', 'Usuario': 'User', 'Rango': 'Rank', 'Aerolínea': 'Airline', 'Origen de la sesión': 'Session source',
   'Verificación de aerolínea': 'Airline verification', 'Verificada': 'Verified',

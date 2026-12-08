@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeOfp, flightFromOfp, mergeOfp, ofpMatches } from '../js/simbrief.js';
-import { normalizeBooking, normalizePilot, findHours, rankFor, rankProgress } from '../js/vamsys.js';
+import { normalizeBooking, normalizePilot, findHours, rankFor, rankProgress, avgLanding } from '../js/vamsys.js';
 import { parseMetarBlock, parseTafBlock } from '../js/wx.js';
 import { buildRoute, progress, pointAt, findTod, windProfile } from '../js/nav.js';
 
@@ -37,6 +37,14 @@ t('Rangos: requisitos a la vez, de uno en uno, y lo que falta', () => {
   assert.deepEqual(p.reqs.map((r) => [r.key, r.left]), [['hours', 0], ['points', 2000], ['pireps', 10]]);
   assert.equal(Math.round(p.pct), 50);
   assert.equal(rankProgress(st(9000, 900000, 99999, 9999)).next, null);
+});
+
+t('Media de aterrizajes: últimos 5, 10, 20 o todos', () => {
+  const l = Array.from({ length: 25 }, (_, i) => ({ fpm: -(100 + i * 10), when: '' })); // el primero es el más reciente
+  assert.deepEqual(avgLanding(l, '5'), { avg: -120, count: 5 });
+  assert.equal(avgLanding(l, '10').count, 10); assert.equal(avgLanding(l, '20').count, 20);
+  assert.deepEqual(avgLanding(l, 'all'), { avg: -220, count: 25 });
+  assert.deepEqual(avgLanding([], '10'), { avg: null, count: 0 });
 });
 
 t('OFP: campos básicos y números desde texto', () => {
