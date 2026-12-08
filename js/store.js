@@ -15,6 +15,8 @@ const DEFAULTS = {
     bridgeUrl: '',
     demoSpeed: 20,
     mapFollow: true,
+    hiddenBookings: [],     // reservas de vAMSYS que el piloto ha quitado de la EFB (la reserva sigue en vAMSYS)
+    dismissedOfp: 0,        // plan de SimBrief (fecha de generación) que el piloto ha quitado: no se vuelve a cargar solo
     mapNight: true,
     netLayers: { atc: false, app: false, ctr: false, pilots: false }, // red online (VATSIM) que se ve en el mapa
   },

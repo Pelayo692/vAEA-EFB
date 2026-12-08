@@ -191,7 +191,8 @@ export function mount(root, ctx) {
         h('h1', { style: { fontSize: '24px' } }, pilot?.name ? `Hola, ${pilot.name.split(' ')[0]}` : 'Tu vuelo'),
         sbStatus(),
         bookingsPanel(),
-        panel('', empty('Todavía no hay vuelo', 'Reserva un vuelo en vAMSYS y despáchalo con SimBrief: aparecerá aquí.'))]);
+        panel('', empty('Todavía no hay vuelo', 'Reserva un vuelo en vAMSYS y despáchalo con SimBrief: aparecerá aquí.')),
+        (store.get().settings.hiddenBookings?.length || store.get().settings.dismissedOfp) ? h('div', { class: 'row' }, h('button', { class: 'btn ghost small', type: 'button', onClick: () => session.restoreHidden() }, 'Mostrar de nuevo los vuelos quitados')) : null]);
       return;
     }
 
@@ -199,7 +200,8 @@ export function mount(root, ctx) {
     refs.stats = h('div', {});
     refs.statsPlannedFn = () => statsPlanned(flight);
     refs.stats.append(statsPlanned(flight));
-    view.append(refs.stats, h('div', { class: 'row' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : '')));
+    view.append(refs.stats, h('div', { class: 'row between' }, h('span', { class: 'muted' }, pilot ? `${pilot.name}${pilot.rank ? ` · ${pilot.rank}` : ''}` : ''),
+      h('button', { class: 'btn ghost small', type: 'button', title: 'Quita este vuelo de la EFB. La reserva sigue en vAMSYS.', onClick: () => { session.dismissFlight(); toast('Vuelo quitado de la EFB. La reserva sigue en vAMSYS.', 'ok'); } }, 'Quitar vuelo')));
     if (flight.ofp?.times?.generatedMs && Date.now() - flight.ofp.times.generatedMs > 6 * 3600_000) view.append(note('Este plan se generó hace más de 6 horas. Revisa que sigue siendo válido (viento, combustible, NOTAM).', 'warn'));
     if (!flight.ofp) view.append(sbStatus());
 

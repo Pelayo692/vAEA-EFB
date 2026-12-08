@@ -189,4 +189,10 @@ export const EN = {
   'Red online': 'Online network', 'En desarrollo': 'In development',
   'Aeropuertos (Delivery, Ground, Torre, ATIS)': 'Airports (Delivery, Ground, Tower, ATIS)', 'Aproximación (área)': 'Approach (area)', 'Control / centros (área)': 'Control / centres (area)', 'Otros pilotos': 'Other pilots',
   'No se pudieron cargar los datos de VATSIM.': 'Could not load VATSIM data.',
+  'Quitar vuelo': 'Remove flight', 'Quita este vuelo de la EFB. La reserva sigue en vAMSYS.': 'Removes this flight from the EFB. The booking stays in vAMSYS.',
+  'Vuelo quitado de la EFB. La reserva sigue en vAMSYS.': 'Flight removed from the EFB. The booking stays in vAMSYS.', 'Mostrar de nuevo los vuelos quitados': 'Show removed flights again',
+  'Simulador (AEA Connect)': 'Simulator (AEA Connect)', 'Opciones avanzadas': 'Advanced options', 'Dirección de AEA Connect': 'AEA Connect address',
+  'AEA Connect está enviando datos del simulador. No tienes que tocar nada más.': 'AEA Connect is sending simulator data. Nothing else to do.',
+  'No llega nada todavía. Comprueba que AEA Connect está abierto y el simulador en marcha: se conecta solo en cuanto hay datos.': 'Nothing is arriving yet. Check that AEA Connect is open and the simulator is running: it connects by itself as soon as there is data.',
+  'No hace falta escribir nada: viene puesta (localhost) y vale si el simulador y este navegador están en el mismo ordenador. Solo cámbiala si abres la EFB en otro aparato (tablet o móvil): pon entonces la dirección IP del ordenador del simulador, por ejemplo ws://192.168.1.20:8765.': 'Nothing to type: it is already filled in (localhost) and works if the simulator and this browser are on the same computer. Only change it if you open the EFB on another device (tablet or phone): then enter the IP address of the simulator computer, e.g. ws://192.168.1.20:8765.',
 };

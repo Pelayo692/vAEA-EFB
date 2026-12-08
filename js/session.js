@@ -39,7 +39,8 @@ async function loadStats(pilot) {
 
 export async function refreshBookings({ silent = false } = {}) {
   try {
-    const bookings = await loadBookings();
+    const hidden = (store.get().settings.hiddenBookings || []).map(String);
+    const bookings = (await loadBookings()).filter((b) => !hidden.includes(String(b.id)));
     store.set({ bookings });
     const cur = store.get().flight;
     if (!cur && bookings.length) await selectBooking(bookings[0], { silent: true });
@@ -93,7 +94,10 @@ export async function syncSimbrief({ force = false } = {}) {
     const cur = store.get().flight;
     if (!cur) {
       // Sin reserva ni vuelo manual: se usa el último plan tal cual.
-      if (!store.get().bookings.length) { applyOfp(ofp, { silent: true, force: true }); setSb({ state: 'ok' }); return true; }
+      if (!store.get().bookings.length) {
+        if (ofp.times?.generatedMs && ofp.times.generatedMs === store.get().settings.dismissedOfp) { setSb({ state: 'waiting' }); return false; } // el piloto lo quitó
+        applyOfp(ofp, { silent: true, force: true }); setSb({ state: 'ok' }); return true;
+      }
       setSb({ state: 'waiting' });
       return false;
     }
@@ -118,6 +122,27 @@ export async function syncSimbrief({ force = false } = {}) {
   } finally {
     sbBusy = false;
   }
+}
+
+/** Quita el vuelo actual de la EFB: no lo vuelve a cargar solo ni la reserva ni el plan de SimBrief (la reserva sigue en vAMSYS). */
+export function dismissFlight() {
+  const cur = store.get().flight;
+  if (!cur) return;
+  const st = store.get().settings, patch = {};
+  if (cur.source === 'vamsys' && cur.id) patch.hiddenBookings = [...new Set([...(st.hiddenBookings || []).map(String), String(cur.id)])];
+  const gen = cur.ofp?.times?.generatedMs ?? pendingOfp?.times?.generatedMs;
+  if (gen) patch.dismissedOfp = gen;
+  store.setSettings(patch);
+  pendingOfp = null;
+  store.set({ flight: null, bookings: store.get().bookings.filter((b) => !(cur.id && String(b.id) === String(cur.id))) });
+  setSb({ state: 'waiting' });
+  applyTelemetry();
+}
+
+/** Vuelve a mostrar las reservas que se quitaron de la EFB. */
+export async function restoreHidden() {
+  store.setSettings({ hiddenBookings: [], dismissedOfp: 0 });
+  await refreshBookings({ silent: true });
 }
 
 /** Usa el último plan de SimBrief aunque no coincida con la reserva (el piloto lo decide). */

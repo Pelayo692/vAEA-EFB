@@ -58,14 +58,21 @@ export function mount(root, ctx) {
     const bridge = textInput(s.bridgeUrl, { placeholder: CONFIG.telemetry.bridgeUrl, onInput: (e) => store.setSettings({ bridgeUrl: e.target.value.trim() }) });
     const statusTxt = { off: 'Desconectado', connecting: 'Conectando…', live: 'Recibiendo datos', lost: 'Sin señal' };
     const status = h('span', { class: 'pill' }, h('span', { class: `dot ${telemetry.status === 'off' ? '' : telemetry.status}` }), statusTxt[telemetry.status]);
-    const offTel = telemetry.subscribe((_d, st) => { if (!status.isConnected) { offTel(); return; } clear(status); status.append(h('span', { class: `dot ${st === 'off' ? '' : st}` }), statusTxt[st]); });
+    const hintBox = h('div', {});
+    const paintHint = (st) => { clear(hintBox); hintBox.append(st === 'live' ? note('AEA Connect está enviando datos del simulador. No tienes que tocar nada más.', 'ok') : note('No llega nada todavía. Comprueba que AEA Connect está abierto y el simulador en marcha: se conecta solo en cuanto hay datos.', 'warn')); };
+    paintHint(telemetry.status);
+    const offTel = telemetry.subscribe((_d, st) => { if (!status.isConnected) { offTel(); return; } clear(status); status.append(h('span', { class: `dot ${st === 'off' ? '' : st}` }), statusTxt[st]); paintHint(st); });
     view.append(panel('Simulador', h('div', { class: 'stack' },
-      h('div', { class: 'row between' }, seg([['off', 'Desconectado'], ['demo', 'Demostración'], ['bridge', 'Puente al simulador']], s.telemetryMode, (v) => { store.setSettings({ telemetryMode: v }); render(); }, { label: 'Origen de los datos' }), status),
+      h('div', { class: 'row between' }, seg([['off', 'Desconectado'], ['demo', 'Demostración'], ['bridge', 'Simulador (AEA Connect)']], s.telemetryMode, (v) => { store.setSettings({ telemetryMode: v }); render(); }, { label: 'Origen de los datos' }), status),
       s.telemetryMode === 'demo' ? field('Velocidad de la simulación', seg([[1, '1×'], [10, '10×'], [20, '20×'], [60, '60×']], s.demoSpeed, (v) => store.setSettings({ demoSpeed: Number(v) }), { label: 'Velocidad' })) : null,
       s.telemetryMode === 'bridge' ? h('div', { class: 'stack' },
         note('Un navegador no puede leer el simulador. Para eso hay un programa de Windows, AEA Connect: descárgalo, ábrelo una vez y elige X-Plane 12 o MSFS. Se instala y se conecta solo cada vez que abres el simulador.'),
         h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'downloads/AEA-Connect-windows.zip', download: '' }, icon('flight', 18), 'Descargar AEA Connect para Windows')),
-        field('Dirección del puente (WebSocket)', bridge, { hint: 'Ya viene puesta: no hace falta cambiarla.' })) : null,
+        hintBox,
+        h('details', { class: 'adv' },
+          h('summary', {}, 'Opciones avanzadas'),
+          h('div', { class: 'stack', style: { marginTop: '10px' } },
+            field('Dirección de AEA Connect', bridge, { hint: 'No hace falta escribir nada: viene puesta (localhost) y vale si el simulador y este navegador están en el mismo ordenador. Solo cámbiala si abres la EFB en otro aparato (tablet o móvil): pon entonces la dirección IP del ordenador del simulador, por ejemplo ws://192.168.1.20:8765.' })))) : null,
       s.telemetryMode === 'off' ? note('Sin simulador conectado verás el plan y las herramientas, pero no la posición del avión en el mapa.') : null)));
 
     // Unidades y apariencia
