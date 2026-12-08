@@ -494,3 +494,5 @@ main.opening { animation: app-open .22s var(--ease); }
 .net-freq.app.hot { background: #ff9a2e; color: #1d1200; } .net-freq.ctr.hot { background: #3ddc84; color: #04170c; }
 .net-pop .leaflet-popup-content-wrapper { background: #0c1824; color: #eef6fd; border: 1px solid var(--accent); border-radius: 8px; }
 .net-pop .leaflet-popup-tip { background: #0c1824; } .net-pop .leaflet-popup-content { margin: 8px 12px; font-size: 13px; line-height: 1.4; }
+.net-pilot.sel svg { fill: #ffd23f; }
+.net-pop .net-row { margin-top: 5px; } .net-pop small { color: #9fb4c7; }

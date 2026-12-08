@@ -13,27 +13,27 @@ export function parseVatsim(feed, trx) {
     if (t?.callsign && pts.length) where.set(t.callsign, { lat: pts.reduce((a, x) => a + x.latDeg, 0) / pts.length, lon: pts.reduce((a, x) => a + x.lonDeg, 0) / pts.length });
   }
   const airports = new Map(), centers = [], approach = [];
-  const add = (call, kind, freq) => {
+  const add = (call, kind, freq, name) => {
     const at = where.get(call);
     const icao = call.split('_')[0];
     const a = airports.get(icao) || (at ? { icao, lat: at.lat, lon: at.lon, pos: [] } : null);
     if (!a) return;
-    a.pos.push({ call, kind, freq: String(freq || '') });
+    a.pos.push({ call, kind, freq: String(freq || ''), name: name || '' });
     airports.set(icao, a);
   };
   for (const c of feed?.controllers || []) {
     const kind = FACILITY[c.facility];
     if (!kind || /_OBS$/.test(c.callsign)) continue;
     const freq = String(c.frequency || '');
-    if (kind === 'CTR' || kind === 'FSS') { centers.push({ call: c.callsign, kind, freq, ...(where.get(c.callsign) || {}) }); continue; }
-    if (kind === 'APP') approach.push({ call: c.callsign, freq });
-    else add(c.callsign, kind, freq);
+    if (kind === 'CTR' || kind === 'FSS') { centers.push({ call: c.callsign, kind, freq, name: c.name || '', ...(where.get(c.callsign) || {}) }); continue; }
+    if (kind === 'APP') approach.push({ call: c.callsign, freq, name: c.name || '' });
+    else add(c.callsign, kind, freq, c.name);
   }
   for (const a of feed?.atis || []) if (a?.callsign) add(a.callsign, 'ATIS', a.frequency);
   const order = ['DEL', 'GND', 'TWR', 'ATIS'];
   airports.forEach((a) => a.pos.sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind)));
   const pilots = (feed?.pilots || []).filter((p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
-    .map((p) => ({ call: p.callsign, lat: p.latitude, lon: p.longitude, hdg: p.heading, alt: p.altitude, gs: p.groundspeed }));
+    .map((p) => ({ call: p.callsign, lat: p.latitude, lon: p.longitude, hdg: p.heading, alt: p.altitude, gs: p.groundspeed, dep: p.flight_plan?.departure || '', arr: p.flight_plan?.arrival || '' }));
   return { airports: [...airports.values()], approach, centers, pilots };
 }
 

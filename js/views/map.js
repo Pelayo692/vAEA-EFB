@@ -5,6 +5,7 @@ import { buildRoute, progress, findTod, pointAt } from '../nav.js';
 import { fetchMetars } from '../wx.js';
 import { parseMetar } from '../metar.js';
 import { fmtNum, fmtDur, fmtAlt } from '../fmt.js';
+import { fetchAirportPos } from '../wx.js';
 import { fetchVatsim, loadAreas, traconFor, firFor } from '../network.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
@@ -131,16 +132,16 @@ export function mount(root, ctx) {
   let areaLabels = [];
   const placeLabels = () => {
     labelGroup.clearLayers();
-    areaLabels.forEach(({ poly, name, freq, kind, base, hot }) => {
+    areaLabels.forEach(({ poly, name, freq, kind, base, hot, who }) => {
       const bb = poly.getBounds();
       const at = kind === 'app' ? [bb.getNorth(), bb.getCenter().lng] : bb.getCenter();
       const mk = L.marker(at, { icon: L.divIcon({ className: '', html: `<div class="net-freq ${kind}">${esc(name)}</div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 250 }).addTo(labelGroup);
-      mk.bindPopup(`<b>${esc(name)}</b><br>${esc(freq || '—')}`, { closeButton: false, offset: [0, -4], className: 'net-pop' });
+      mk.bindPopup(`<b>${esc(name)}</b>${who ? `<br>${esc(who)}` : ''}<br>${esc(freq || '—')}`, { closeButton: false, offset: [0, -4], className: 'net-pop' });
       mk.on('mouseover', () => { poly.setStyle(hot); poly.bringToFront(); mk.getElement()?.firstChild?.classList.add('hot'); });
       mk.on('mouseout', () => { poly.setStyle(base); mk.getElement()?.firstChild?.classList.remove('hot'); });
     });
   };
-  const areaLabel = (poly, name, freq, kind, base, hot) => { areaLabels.push({ poly, name, freq, kind, base, hot }); return poly; };
+  const areaLabel = (poly, name, freq, kind, base, hot, who) => { areaLabels.push({ poly, name, freq, kind, base, hot, who }); return poly; };
   const paintAreas = async () => {
     areaGroup.clearLayers(); areaLabels = []; placeLabels();
     const on = layers();
@@ -150,40 +151,69 @@ export function mount(root, ctx) {
     if (on.ctr) netData.centers.forEach((c) => {
       const polys = firFor(c.call, areas.fir);
       const base = { color: '#3ddc84', weight: 1, opacity: 0.7, fillColor: '#3ddc84', fillOpacity: 0.16 }, hot = { color: '#7dffb0', weight: 3, opacity: 1, fillOpacity: 0.34 };
-      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), c.call.replace(/_CTR$|_FSS$/, ''), c.freq, 'ctr', base, hot);
+      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), c.call.replace(/_CTR$|_FSS$/, ''), c.freq, 'ctr', base, hot, c.name);
     });
     if (on.app) netData.approach.forEach((a) => {
       const polys = traconFor(a.call, areas.tr);
       const base = { color: '#ff9a2e', weight: 2, opacity: 0.95, fill: false }, hot = { color: '#ffd08a', weight: 5, opacity: 1 };
-      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), a.call.replace(/_(APP|DEP)$/, '') + (a.call.endsWith('_DEP') ? ' DEP' : ' APP'), a.freq, 'app', base, hot);
+      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), a.call.replace(/_(APP|DEP)$/, '') + (a.call.endsWith('_DEP') ? ' DEP' : ' APP'), a.freq, 'app', base, hot, a.name);
     });
     placeLabels();
   };
+  let popOpen = false; // con un menú abierto no se repinta (cerraría el menú)
+  map.on('popupopen', () => { popOpen = true; }); map.on('popupclose', () => { popOpen = false; });
   const paintNet = () => {
     netGroup.clearLayers();
     if (!netData) return;
     const on = layers(), b = map.getBounds().pad(0.2), z = map.getZoom();
+    // Aeropuertos: una sola letra por tipo aunque haya varias posiciones; al tocar sale el menú con cada una y su frecuencia.
+    const posName = (p) => { const mid = p.call.split('_').slice(1, -1).join(' '); return `${mid ? `${mid} ` : ''}${p.kind}`; };
     if (on.atc) netData.airports.filter((a) => b.contains([a.lat, a.lon])).forEach((a) => {
-      const chips = a.pos.filter((p) => BADGE[p.kind]).map((p) => `<i class="nb ${BADGE[p.kind][1]}">${BADGE[p.kind][0]}</i>`).join('');
+      const chips = [...new Set(a.pos.filter((p) => BADGE[p.kind]).map((p) => p.kind))].map((k) => `<i class="nb ${BADGE[k][1]}">${BADGE[k][0]}</i>`).join('');
       if (!chips) return;
-      const tip = a.pos.map((p) => `${esc(p.kind)} ${esc(p.freq)}`).join(' · ');
+      const rows = a.pos.map((p) => `<div class="net-row"><b>${esc(posName(p))}</b> ${esc(p.freq)}${p.name && p.kind !== 'ATIS' ? `<br><small>${esc(p.name)}</small>` : ''}</div>`).join('');
       L.marker([a.lat, a.lon], { icon: L.divIcon({ className: '', html: `<div class="net-atc"><strong>${esc(a.icao)}</strong><span>${chips}</span></div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 300 })
-        .bindTooltip(`${esc(a.icao)} · ${tip}`, { direction: 'top', className: 'wp-label', opacity: 1 }).addTo(netGroup);
+        .bindPopup(`<b>${esc(a.icao)}</b>${rows}`, { closeButton: false, offset: [0, -10], className: 'net-pop', autoPan: false }).addTo(netGroup);
     });
-    if (on.pilots && z >= 6) netData.pilots.filter((p) => b.contains([p.lat, p.lon])).slice(0, 500).forEach((p) => {
+    // Pilotos: sin el propio avión. Al tocar uno se dibuja su recorrido (el que se ha visto mientras el mapa está abierto).
+    if (on.pilots && z >= 6) netData.pilots.filter((p) => p.call.toUpperCase() !== ownCall && b.contains([p.lat, p.lon])).slice(0, 500).forEach((p) => {
       const el = `<svg viewBox="0 0 24 24" style="transform:rotate(${Math.round(p.hdg || 0)}deg)"><path d="${PLANE}"/></svg>`;
-      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'net-pilot', html: el, iconSize: [18, 18], iconAnchor: [9, 9] }), keyboard: false, zIndexOffset: 100 })
-        .bindTooltip(`${esc(p.call)} · ${fmtAlt(p.alt)} · ${fmtNum(p.gs)} kt`, { direction: 'top', className: 'wp-label', opacity: 1 }).addTo(netGroup);
+      const mk = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: `net-pilot${p.call === picked ? ' sel' : ''}`, html: el, iconSize: [18, 18], iconAnchor: [9, 9] }), keyboard: false, zIndexOffset: 100 })
+        .bindTooltip(`${esc(p.call)} · ${fmtAlt(p.alt)} · ${fmtNum(p.gs)} kt${p.dep || p.arr ? ` · ${esc(p.dep)}→${esc(p.arr)}` : ''}`, { direction: 'top', className: 'wp-label', opacity: 1 }).addTo(netGroup);
+      mk.on('click', (e) => { L.DomEvent.stopPropagation(e); picked = p.call === picked ? null : p.call; paintNet(); });
     });
+    paintPicked();
   };
+  // Recorrido del piloto elegido, coloreado por altura como el tuyo. Parte del aeropuerto de salida (línea discontinua).
+  const ownCall = String(flight.callsign || '').toUpperCase();
+  const trackGroup = L.layerGroup().addTo(map);
+  let picked = null; const hist = new Map();
+  const recordPilots = () => {
+    if (!netData || !layers().pilots) return;
+    for (const p of netData.pilots) {
+      const h2 = hist.get(p.call) || []; const last = h2[h2.length - 1];
+      if (!last || Math.hypot(p.lat - last.lat, (p.lon - last.lon) * Math.cos(p.lat * Math.PI / 180)) > 0.005) { h2.push({ lat: p.lat, lon: p.lon, alt: p.alt }); if (h2.length > 400) h2.shift(); }
+      hist.set(p.call, h2);
+    }
+  };
+  const paintPicked = async () => {
+    trackGroup.clearLayers();
+    const p = picked && netData?.pilots.find((x) => x.call === picked);
+    if (!p) return;
+    const pts = [...(hist.get(p.call) || [])]; if (!pts.length || pts[pts.length - 1].lat !== p.lat) pts.push({ lat: p.lat, lon: p.lon, alt: p.alt });
+    for (let i = 1; i < pts.length; i++) L.polyline([[pts[i - 1].lat, pts[i - 1].lon], [pts[i].lat, pts[i].lon]], { color: altColor((pts[i - 1].alt + pts[i].alt) / 2), weight: 4, opacity: 0.95, lineCap: 'round', interactive: false }).addTo(trackGroup);
+    const from = p.dep ? await fetchAirportPos(p.dep) : null;
+    if (from && picked === p.call) L.polyline([[from.lat, from.lon], [pts[0].lat, pts[0].lon]], { color: '#9fb4c7', weight: 2, opacity: 0.8, dashArray: '4 6', interactive: false }).addTo(trackGroup);
+  };
+  map.on('click', () => { if (picked) { picked = null; paintNet(); } });
   const refreshNet = async () => {
     const on = layers();
     if (!(on.atc || on.app || on.ctr || on.pilots)) { netData = null; netGroup.clearLayers(); areaGroup.clearLayers(); areaLabels = []; placeLabels(); return; }
     try { netData = await fetchVatsim(); } catch { if (!netData) toast('No se pudieron cargar los datos de VATSIM.', 'info'); }
-    paintNet(); paintAreas();
+    recordPilots(); if (!popOpen) paintNet(); paintAreas();
   };
   const startNet = () => { clearInterval(netTimer); refreshNet(); netTimer = setInterval(refreshNet, 30000); };
-  map.on('moveend', paintNet);
+  map.on('moveend', () => { if (!popOpen) paintNet(); });
   const netBox = (key, label) => {
     const input = h('input', { type: 'checkbox', checked: !!layers()[key], onChange: () => { store.setSettings({ netLayers: { ...layers(), [key]: input.checked } }); startNet(); } });
     return h('label', { class: 'net-opt' }, input, h('span', {}, label));
