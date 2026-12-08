@@ -6,7 +6,7 @@ import { pick, num, arr, toMs } from './util.js';
 import { normalizeNotams } from './notams.js';
 
 /** Sube cuando cambia cómo se interpreta el plan: así los planes guardados con una versión antigua se vuelven a leer. */
-export const OFP_VERSION = 10;
+export const OFP_VERSION = 11;
 
 export async function fetchOfp(username) {
   const user = String(username || '').trim();
@@ -133,7 +133,8 @@ export function normalizeOfp(j) {
       ldw: num(pick(o, ['weights.est_ldw'])), maxLdw: num(pick(o, ['weights.max_ldw'])),
     },
     navlog,
-    notams: normalizeNotams(pick(o, ['notams.notamdrec', 'notams'], [])),
+    // SimBrief los cuelga de cada aeropuerto (origin / destination / alternate → notam[]).
+    notams: normalizeNotams([...arr(o.origin?.notam), ...arr(o.destination?.notam), ...arr(arr(o.alternate)[0]?.notam), ...arr(pick(o, ['notams.notamdrec'], []))]),
     tlr: normalizeTlr(o.tlr),
     pdfUrl: (() => {
       const dir = pick(o, ['files.directory'], ''); const link = pick(o, ['files.pdf.link'], '');

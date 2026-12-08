@@ -40,8 +40,14 @@ const ofp = {
       route: 'DCT DM001 DM002 DM003 DM004 DM005 DM006 DM007 DM008 DCT', route_distance: String(Math.round(total)),
       gc_distance: String(Math.round(gcDistanceNm(...A, ...B))), avg_wind_comp: '-12', stepclimb_string: 'LEMD/F340', passengers: '152',
     },
-    origin: { icao_code: 'LEMD', name: 'Adolfo Suarez Madrid-Barajas', elevation: '1998', pos_lat: '40.471926', pos_long: '-3.562640', plan_rwy: '32L', trans_alt: '13000', trans_level: '140', atis_letter: 'K' },
-    destination: { icao_code: 'LEBL', name: 'Barcelona El Prat', elevation: '14', pos_lat: '41.297078', pos_long: '2.078464', plan_rwy: '25R', trans_alt: '6000', trans_level: '70', atis_letter: 'B' },
+    origin: { icao_code: 'LEMD', name: 'Adolfo Suarez Madrid-Barajas', elevation: '1998', pos_lat: '40.471926', pos_long: '-3.562640', notam: [
+{ location_icao: 'LEMD', notam_id: 'A1234/26', notam_text: 'Q) LECM/QMRLC/IV/NBO/A/000/999 A) LEMD E) RWY 14L/32R CLSD DUE WIP F) SFC G) UNL', date_effective: String(Math.floor(Date.now() / 1000) - 3600), date_expire: String(Math.floor(Date.now() / 1000) + 86400), notam_is_obstacle: '0' },
+{ location_icao: 'LEMD', notam_id: 'A1300/26', notam_text: 'E) CRANE ERECTED 300FT AGL 2NM W OF THR 32L', date_effective: String(Math.floor(Date.now() / 1000) - 7200), date_expire: String(Math.floor(Date.now() / 1000) + 172800), notam_is_obstacle: '1' },
+    ], plan_rwy: '32L', trans_alt: '13000', trans_level: '140', atis_letter: 'K' },
+    destination: { icao_code: 'LEBL', name: 'Barcelona El Prat', elevation: '14', pos_lat: '41.297078', pos_long: '2.078464', notam: [
+{ location_icao: 'LEBL', notam_id: 'A0456/26', notam_text: 'E) ILS RWY 25R U/S', date_effective: String(Math.floor(Date.now() / 1000) - 7200), date_expire: String(Math.floor(Date.now() / 1000) + 172800), notam_is_obstacle: '0' },
+{ location_icao: 'LEBL', notam_id: 'A0460/26', notam_text: 'E) TWY K CLSD BTN TWY K1 AND TWY K2', date_effective: String(Math.floor(Date.now() / 1000) - 7200), date_expire: String(Math.floor(Date.now() / 1000) + 172800), notam_is_obstacle: '0' },
+    ], plan_rwy: '25R', trans_alt: '6000', trans_level: '70', atis_letter: 'B' },
     alternate: { icao_code: 'LEZG', name: 'Zaragoza', elevation: '863', pos_lat: '41.666', pos_long: '-1.041', plan_rwy: '30R' },
     aircraft: { icaocode: 'A20N', name: 'Airbus A320-251N', reg: 'EC-MAV' },
     atc: { callsign: 'MAV1234' },
@@ -49,12 +55,6 @@ const ofp = {
     fuel: { taxi: '150', enroute_burn: '1620', contingency: '85', alternate_burn: '1340', reserve: '1050', extra: '0', min_takeoff: '4095', plan_takeoff: '4300', plan_ramp: '4450', plan_landing: '2680', avg_fuel_flow: '1850', max_tanks: '18720' },
     weights: { oew: '44300', payload: '14780', pax_count: '152', bag_count: '120', cargo: '0', est_zfw: '59080', max_zfw: '64300', est_tow: '63380', max_tow: '79000', est_ldw: '61760', max_ldw: '67400' },
     navlog: { fix },
-    notams: { notamdrec: [
-      { location_icao: 'LEMD', notam_id: 'A1234/26', notam_text: 'Q) LECM/QMRLC/IV/NBO/A/000/999 A) LEMD E) RWY 14L/32R CLSD DUE WIP F) SFC G) UNL', date_effective: String(Math.floor(Date.now() / 1000) - 3600), date_expire: String(Math.floor(Date.now() / 1000) + 86400), notam_is_obstacle: '0' },
-      { location_icao: 'LEBL', notam_id: 'A0456/26', notam_text: 'E) ILS RWY 25R U/S', date_effective: String(Math.floor(Date.now() / 1000) - 7200), date_expire: String(Math.floor(Date.now() / 1000) + 172800), notam_is_obstacle: '0' },
-      { location_icao: 'LEBL', notam_id: 'A0460/26', notam_text: 'E) TWY K CLSD BTN TWY K1 AND TWY K2', date_effective: String(Math.floor(Date.now() / 1000) - 7200), date_expire: String(Math.floor(Date.now() / 1000) + 172800), notam_is_obstacle: '0' },
-      { location_icao: 'LEMD', notam_id: 'A1300/26', notam_text: 'E) CRANE ERECTED 300FT AGL 2NM W OF THR 32L', date_effective: String(Math.floor(Date.now() / 1000) - 7200), date_expire: String(Math.floor(Date.now() / 1000) + 172800), notam_is_obstacle: '1' },
-    ] },
     tlr: {
       takeoff: { conditions: { airport_icao: 'LEMD', planned_runway: '32L', planned_weight: '63380' }, runway: [{ identifier: '32L', length: '11483', flap_setting: 'CONF 1+F', thrust_setting: 'TOGA', speeds_v1: '139', speeds_vr: '141', speeds_v2: '145', max_weight: '74200', headwind_component: '4', crosswind_component: '3' }] },
       landing: { conditions: { airport_icao: 'LEBL', planned_runway: '25R', planned_weight: '61760' }, runway: [{ identifier: '25R', length: '10990', flap_setting: 'FULL', max_weight_dry: '67400', max_weight_wet: '66100', headwind_component: '6', crosswind_component: '4' }] },

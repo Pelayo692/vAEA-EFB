@@ -22,3 +22,9 @@ test('ventana de vigencia y resumen', () => {
   assert.equal(activeNotams([N('X')], null, null).length, 1);
   assert.ok(brief(N('A'.repeat(300))).length <= 120);
 });
+
+test('fechas ISO de SimBrief y NOTAMs colgados de cada aeropuerto', async () => {
+  const { normalizeOfp } = await import('../js/simbrief.js');
+  const o = normalizeOfp({ origin: { icao_code: 'LEMD', notam: [{ location_icao: 'LEMD', notam_id: '1', notam_text: 'RWY 32L CLSD', date_effective: '2026-12-09T04:40:00Z', date_expire: '' }] }, destination: { icao_code: 'LIRF', notam: { location_icao: 'LIRF', notam_id: '2', notam_text: 'ILS RWY 16L U/S', date_effective: '2026-12-09T04:40:00Z', date_expire: '2026-12-10T04:40:00Z' } } });
+  assert.equal(o.notams.length, 2); assert.equal(o.notams[0].from, Date.parse('2026-12-09T04:40:00Z')); assert.equal(o.notams[0].to, null);
+});
