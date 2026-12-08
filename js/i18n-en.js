@@ -186,5 +186,4 @@ export const EN = {
   'Ya viene puesta: no hace falta cambiarla.': 'It is already filled in: no need to change it.',
   // Mapa
   'Rumbo': 'Heading', 'Tiempo de vuelo': 'Flight time', 'Altura (×1000 ft)': 'Altitude (×1000 ft)', 'Altura': 'Altitude',
-  'Arrastra para mover; doble clic para volver a la posición original': 'Drag to move; double-click to restore the original position',
 };

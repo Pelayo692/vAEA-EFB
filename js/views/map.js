@@ -52,16 +52,10 @@ export function mount(root, ctx) {
 
   // Aeropuertos con categoría de vuelo (se rellena al llegar el METAR).
   const pins = {};
-  // El pin se puede arrastrar (p. ej. sobre la calle de rodaje que quieras); se recuerda por aeropuerto. Doble clic = posición original.
   const addPin = (icao, p) => {
     if (!icao) return;
-    const saved = store.get().settings.aptPins?.[icao];
-    const at = saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lon) ? saved : p;
-    const el = h('div', { class: 'apt-pin UNK', title: 'Arrastra para mover; doble clic para volver a la posición original' }, icao);
-    const mk = L.marker([at.lat, at.lon], { icon: L.divIcon({ className: '', html: el, iconSize: [40, 22], iconAnchor: [20, -10] }), zIndexOffset: 500, keyboard: false, draggable: true }).addTo(map);
-    const keep = (pos) => { const cur = { ...(store.get().settings.aptPins || {}) }; if (pos) cur[icao] = pos; else delete cur[icao]; store.setSettings({ aptPins: cur }); };
-    mk.on('dragend', () => { const ll = mk.getLatLng(); keep({ lat: +ll.lat.toFixed(6), lon: +ll.lng.toFixed(6) }); });
-    el.addEventListener('dblclick', (e) => { e.stopPropagation(); mk.setLatLng([p.lat, p.lon]); keep(null); });
+    const el = h('div', { class: 'apt-pin UNK' }, icao);
+    const mk = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: el, iconSize: [40, 22], iconAnchor: [20, -10] }), zIndexOffset: 500, keyboard: false }).addTo(map);
     pins[icao] = el;
     return mk;
   };

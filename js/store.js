@@ -15,7 +15,6 @@ const DEFAULTS = {
     bridgeUrl: '',
     demoSpeed: 20,
     mapFollow: true,
-    aptPins: {},
     mapNight: true,
   },
   flight: null,             // vuelo actual normalizado (ver vamsys.js / simbrief.js)
