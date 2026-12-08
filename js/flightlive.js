@@ -1,7 +1,7 @@
 // Datos en vivo de la pantalla de Vuelo: ATC y ATIS de VATSIM en los aeropuertos del vuelo, y su meteorología.
 import { fetchFeed, FACILITY } from './network.js';
 import { fetchMetars, fetchTafs } from './wx.js';
-import { atisRunways, textOfAtis } from './atis.js';
+import { atisRunways, textOfAtis, atisWeather } from './atis.js';
 import { loadFirTable, ctrPrefixes } from './fir.js';
 
 const ORDER = ['DEL', 'GND', 'TWR', 'APP', 'CTR', 'ATIS'];
@@ -58,7 +58,7 @@ export function atisRunwayInfo(net, role) {
   const uniq = (l) => [...new Set(l)];
   const own = uniq(rwOf(src)), both = uniq(src.runways.both);
   const rwList = own.length ? own : both;
-  return { code: src.code, freq: src.freq, callsign: src.callsign, atisKind: src.kind, list: rwList, kind: own.length ? want : 'both',
+  return { wx: atisWeather(src.text), code: src.code, freq: src.freq, callsign: src.callsign, atisKind: src.kind, list: rwList, kind: own.length ? want : 'both',
     rw: { dep: uniq(src.runways.dep), arr: uniq(src.runways.arr), both }, has: rwList.length > 0 };
 }
 

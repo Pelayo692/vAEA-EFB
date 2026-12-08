@@ -66,6 +66,14 @@ export function mount(root, ctx) {
     return list.filter((x) => x.icao);
   };
   const wxOf = (ap) => { const raw = live?.metars?.[ap.icao] || ap.a?.metar; return raw ? parseMetar(raw) : null; };
+  /** Tiempo para las tarjetas: si hay ATIS, sus datos mandan (es lo que dice el controlador); el resto, del METAR. */
+  const wxCard = (ap) => {
+    const m = wxOf(ap), info = rwyInfo(ap), a = info?.wx;
+    if (!a || (!a.wind && a.qnh_hpa === null && a.vis_m === null)) return m ? { ...m, src: `METAR${m.time ? ` ${m.time}` : ''}` } : null;
+    const base = m || parseMetar('');
+    return { ...base, wind: a.wind || base.wind, qnh_hpa: a.qnh_hpa ?? base.qnh_hpa, vis_m: a.vis_m ?? base.vis_m, cavok: a.cavok || base.cavok,
+      temp: a.temp ?? base.temp, dew: a.dew ?? base.dew, src: `ATIS ${info.code || ''}${a.time ? ` ${a.time}` : ''}`.replace(/\s+/g, ' ').trim(), metarSrc: m?.time ? `METAR ${m.time}` : '' };
+  };
   const rwyInfo = (ap) => atisRunwayInfo(live?.net?.[ap.icao], ap.role === 'dep' ? 'dep' : 'arr');
   const windTxt = (m) => (m?.wind ? `${m.wind.vrb ? 'VRB' : String(m.wind.dir).padStart(3, '0')}/${String(m.wind.spd).padStart(2, '0')}${m.wind.gust ? `G${m.wind.gust}` : ''} kt` : '–');
   const visTxt = (m) => (m.vis_m === null ? '–' : m.vis_m >= 9999 ? '≥ 10 km' : m.vis_m >= 5000 ? `${fmtNum(m.vis_m / 1000, 1)} km` : `${fmtNum(m.vis_m)} m`);
@@ -88,7 +96,7 @@ export function mount(root, ctx) {
 
   /** Pistas de un aeropuerto: las activas según el ATIS (si hay) y la planificada. */
   function rwyBlock(ap, { big = false } = {}) {
-    const info = rwyInfo(ap), plan = ap.a?.rwy || '', m = wxOf(ap);
+    const info = rwyInfo(ap), plan = ap.a?.rwy || '', m = wxCard(ap);
     const kindTxt = info?.kind === 'dep' ? 'Pistas de salida' : info?.kind === 'arr' ? 'Pistas de llegada' : 'Pistas en uso';
     const chip = (r, on) => h('span', { class: `fl-rwy${on ? ' on' : ''}${plan && sameRwy(plan, r) ? ' plan' : ''}` }, r);
     if (info?.has) {
@@ -151,7 +159,7 @@ export function mount(root, ctx) {
 
   // ── Resumen ────────────────────────────────────────────────────────────────
   function airportCard(ap, flight) {
-    const m = wxOf(ap), o = flight.ofp;
+    const m = wxCard(ap), o = flight.ofp;
     const t = ap.role === 'dep' ? (flight.depTimeMs ?? o?.times?.schedOut) : ap.role === 'arr' ? o?.times?.schedIn : null;
     const tl = ap.role === 'dep' ? 'STD' : ap.role === 'arr' ? 'STA' : null;
     const alt = ap.role === 'alt' && o?.fuel?.alternate ? `${fmtWeight(o.fuel.alternate, o.units)} de combustible hasta aquí` : null;
@@ -163,6 +171,7 @@ export function mount(root, ctx) {
       h('div', { class: 'fl-wx' },
         m ? [h('span', {}, h('small', {}, 'Viento'), h('b', {}, windTxt(m))), h('span', {}, h('small', {}, 'QNH'), h('b', {}, m.qnh_hpa === null ? '–' : fmtPressure(m.qnh_hpa))),
           h('span', {}, h('small', {}, 'Visibilidad'), h('b', {}, visTxt(m)))] : h('small', { class: 'muted' }, 'La meteorología no está disponible ahora mismo.')),
+      m?.src ? h('small', { class: 'fl-wx-src' }, `Fuente: ${m.src}`) : null,
       t ? h('div', { class: 'fl-apt-t' }, h('small', {}, tl), h('b', {}, fmtZ(t))) : (alt ? h('div', { class: 'fl-apt-t' }, h('small', {}, alt)) : null));
   }
 
@@ -345,7 +354,7 @@ export function mount(root, ctx) {
   function tabPistas(flight) {
     const aps = airportsOf(flight), tlr = flight.ofp?.tlr;
     const cards = aps.map((ap) => {
-      const m = wxOf(ap), info = rwyInfo(ap), plan = ap.a?.rwy || '';
+      const m = wxCard(ap), info = rwyInfo(ap), plan = ap.a?.rwy || '';
       const t = ap.role === 'dep' ? tlr?.takeoff : ap.role === 'arr' ? tlr?.landing : null;
       const shown = [...new Set([...(info?.list || []), ...(plan ? [plan] : [])])];
       const others = info ? (ap.role === 'dep' ? info.rw.arr : info.rw.dep) : [];

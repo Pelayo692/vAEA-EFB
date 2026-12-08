@@ -96,3 +96,12 @@ test('dos ATIS sin _D_/_A_ en el indicativo: la tarjeta usa el mismo que los chi
   assert.equal(d.code, 'M'); assert.equal(d.freq, '130.855'); assert.deepEqual(d.list, ['36L']);
   assert.equal(a.code, 'O'); assert.equal(a.freq, '118.255'); assert.deepEqual(a.list, ['32R']);
 });
+
+import { atisWeather } from '../js/atis.js';
+test('atisWeather: viento, QNH, CAVOK y temperatura del texto del ATIS', () => {
+  const w = atisWeather('LIRF ARR AND DEP ATIS C. 1850Z. WIND 070/03KT CAVOK T05 DP04 QNH 1028HPA.');
+  assert.deepEqual([w.wind.dir, w.wind.spd, w.qnh_hpa, w.cavok, w.temp, w.dew, w.time], [70, 3, 1028, true, 5, 4, '18:50Z']);
+  const v = atisWeather('WIND VRB02KT VIS 6 KM TEMP M2 DEW POINT M4 QNH 1031');
+  assert.equal(v.wind.vrb, true); assert.equal(v.vis_m, 6000); assert.equal(v.qnh_hpa, 1031); assert.deepEqual([v.temp, v.dew], [-2, -4]);
+  assert.equal(atisWeather('SIN DATOS').wind, null);
+});

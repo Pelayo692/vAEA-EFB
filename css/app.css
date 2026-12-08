@@ -666,3 +666,4 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-tip-r { display: flex; gap: 10px; margin-top: 2px; } .fl-tip-r i { font-style: normal; min-width: 88px; color: var(--muted); }
 .fl-tip-i { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); }
 @media (min-width: 701px) { .fl-atc-list .fl-st:nth-child(n+5) .fl-tip { left: auto; right: 0; } }
+.fl-wx-src { display: block; margin-top: -4px; color: var(--muted); font-size: 11.5px; }

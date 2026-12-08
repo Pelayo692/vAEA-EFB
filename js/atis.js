@@ -77,3 +77,21 @@ export function runwaysFor(rw, role) {
 
 /** Identificador de pista sin espacios ni ceros de más, para comparar ("07L" y "7L" son la misma). */
 export const sameRwy = (a, b) => String(a || '').replace(/^0/, '').toUpperCase() === String(b || '').replace(/^0/, '').toUpperCase();
+
+/** Tiempo que da el propio ATIS (viento, QNH, visibilidad, temperatura) para usarlo en lugar del METAR cuando no coinciden. */
+export function atisWeather(text) {
+  const t = String(text || '').toUpperCase();
+  const out = { wind: null, qnh_hpa: null, vis_m: null, cavok: false, temp: null, dew: null, time: null };
+  let m;
+  if ((m = /\bWIND\s*:?\s*(VRB|\d{3})\s*(?:\/|DEG(?:REES)?)?\s*(\d{2,3})(?:\s*G\s*(\d{2,3}))?\s*(?:KT|KTS|KNOTS)\b/.exec(t)) || (m = /\b(VRB|\d{3})\/(\d{2,3})(?:G(\d{2,3}))?\s*KTS?\b/.exec(t)) || (m = /\b(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT\b/.exec(t)))
+    out.wind = { dir: m[1] === 'VRB' ? null : +m[1], vrb: m[1] === 'VRB', spd: +m[2], gust: m[3] ? +m[3] : null, variable: null };
+  if ((m = /\b(?:QNH|Q)\s*:?\s*(\d{3,4})(?:\s*HPA)?\b/.exec(t)) && +m[1] >= 900 && +m[1] <= 1100) out.qnh_hpa = +m[1];
+  if (/\bCAVOK\b/.test(t)) { out.cavok = true; out.vis_m = 9999; }
+  else if ((m = /\bVIS(?:IBILITY)?\s*:?\s*(\d+(?:\.\d+)?)\s*(KM|M)\b/.exec(t))) out.vis_m = Math.round(+m[1] * (m[2] === 'KM' ? 1000 : 1));
+  if ((m = /\bT\s*(M?\d{1,2})\s*DP\s*(M?\d{1,2})\b/.exec(t)) || (m = /\bTEMP(?:ERATURE)?\s*:?\s*(M?\d{1,2})\s*(?:\/|DEW(?:\s*POINT)?|DP)\s*(M?\d{1,2})\b/.exec(t))) {
+    const n = (v) => (v.startsWith('M') ? -v.slice(1) : +v);
+    out.temp = n(m[1]); out.dew = n(m[2]);
+  }
+  if ((m = /\b(\d{2})(\d{2})Z\b/.exec(t))) out.time = `${m[1]}:${m[2]}Z`;
+  return out;
+}

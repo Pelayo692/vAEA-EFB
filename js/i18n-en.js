@@ -1,6 +1,7 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  'Fuente': 'Source',
   'Pistas de llegada': 'Arrival runways',
   'Coincide con tu plan': 'Matches your plan',
   'Cara': 'Headwind',
