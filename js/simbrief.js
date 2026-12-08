@@ -5,7 +5,7 @@ import { getJson } from './net.js';
 import { pick, num, arr, toMs } from './util.js';
 
 /** Sube cuando cambia cómo se interpreta el plan: así los planes guardados con una versión antigua se vuelven a leer. */
-export const OFP_VERSION = 8;
+export const OFP_VERSION = 9;
 
 export async function fetchOfp(username) {
   const user = String(username || '').trim();
@@ -80,7 +80,8 @@ export function normalizeOfp(j) {
     oat: num(pick(f, ['oat'])), tas: num(pick(f, ['true_airspeed', 'tas'])), mach: num(pick(f, ['mach'])),
     fuelRem: num(pick(f, ['fuel_plan_onboard'])), fuelMin: num(pick(f, ['fuel_min_onboard'])), fuelLeg: num(pick(f, ['fuel_leg'])),
     fir: String(pick(f, ['fir'], '')), mora: num(pick(f, ['mora'])), isaDev: num(pick(f, ['oat_isa_dev'])), gs: num(pick(f, ['groundspeed'])),
-    trackTrue: num(pick(f, ['track_true'])),
+    trackTrue: num(pick(f, ['track_true'])), trackMag: num(pick(f, ['track_mag'])),
+    windLevels: arr(pick(f, ['wind_data.level'], [])).filter((l) => l && typeof l === 'object').map((l) => ({ ft: num(pick(l, ['altitude'])), dir: num(pick(l, ['wind_dir'])), spd: num(pick(l, ['wind_spd'])), oat: num(pick(l, ['oat'])) })).filter((l) => l.ft !== null && l.spd !== null),
   }));
   const origin = airport(o.origin || {});
   const destination = airport(o.destination || {});

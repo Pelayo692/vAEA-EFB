@@ -1,7 +1,7 @@
 // Genera data/demo-ofp.json con la estructura de un OFP de SimBrief (json=v2): números como texto, navlog.fix[], etc.
 // Los fijos son sintéticos (DM001…): es solo una demostración, NO sirve para navegar.
 import { writeFileSync } from 'node:fs';
-import { gcDistanceNm, intermediatePoint } from '../js/calc.js';
+import { gcDistanceNm, intermediatePoint, bearingDeg } from '../js/calc.js';
 
 const A = [40.4719, -3.5626], B = [41.2971, 2.0785];
 const total = gcDistanceNm(...A, ...B) * 1.04; // ruta algo más larga que la ortodrómica
@@ -18,6 +18,7 @@ const fix = names.map((id, i) => {
   const leg = prev ? gcDistanceNm(prev[0], prev[1], lat, lon) : 0;
   const tas = alts[i] > 25000 ? 440 : alts[i] > 10000 ? 360 : 250;
   const t = prev ? (leg / tas) * 3600 : 0;
+  const prev0 = prev || [lat, lon];
   cum += leg; tcum += t; prev = [lat, lon];
   return {
     ident: id, name: id === 'LEMD' ? 'ADOLFO SUAREZ MADRID-BARAJAS' : id === 'LEBL' ? 'BARCELONA EL PRAT' : id,
@@ -25,6 +26,8 @@ const fix = names.map((id, i) => {
     is_sid_star: i < 3 || i > 9 ? '1' : '0', altitude_feet: String(alts[i]), pos_lat: lat.toFixed(6), pos_long: lon.toFixed(6),
     stage: stages[i], distance: String(Math.round(leg)), time_leg: String(Math.round(t)), time_total: String(Math.round(tcum)),
     wind_dir: String(250 + i * 3), wind_spd: String(alts[i] > 25000 ? 38 + i : 12 + i), oat: String(Math.round(15 - alts[i] * 0.002)),
+    track_true: String(i ? Math.round(bearingDeg(prev0[0], prev0[1], lat, lon)) : 0), track_mag: String(i ? Math.round(bearingDeg(prev0[0], prev0[1], lat, lon)) + 1 : 0), mora: String(i % 3 === 0 ? 62 : i % 3 === 1 ? 48 : 71), fir: i < 6 ? 'LECM' : 'LECB',
+    wind_data: { level: [18000, 24000, 30000, 34000, 38000, 41000].map((ft, k) => ({ altitude: String(ft), wind_dir: String(250 + i * 3 + k * 4), wind_spd: String(15 + k * 9 + i), oat: String(Math.round(15 - ft * 0.0021)) })) },
     true_airspeed: String(tas), fuel_plan_onboard: String(Math.round(3950 - cum * 6.2)),
   };
 });
@@ -37,8 +40,8 @@ const ofp = {
       route: 'DCT DM001 DM002 DM003 DM004 DM005 DM006 DM007 DM008 DCT', route_distance: String(Math.round(total)),
       gc_distance: String(Math.round(gcDistanceNm(...A, ...B))), avg_wind_comp: '-12', stepclimb_string: 'LEMD/F340', passengers: '152',
     },
-    origin: { icao_code: 'LEMD', name: 'Adolfo Suarez Madrid-Barajas', elevation: '1998', pos_lat: '40.471926', pos_long: '-3.562640', plan_rwy: '32L' },
-    destination: { icao_code: 'LEBL', name: 'Barcelona El Prat', elevation: '14', pos_lat: '41.297078', pos_long: '2.078464', plan_rwy: '25R' },
+    origin: { icao_code: 'LEMD', name: 'Adolfo Suarez Madrid-Barajas', elevation: '1998', pos_lat: '40.471926', pos_long: '-3.562640', plan_rwy: '32L', trans_alt: '13000', trans_level: '140', atis_letter: 'K' },
+    destination: { icao_code: 'LEBL', name: 'Barcelona El Prat', elevation: '14', pos_lat: '41.297078', pos_long: '2.078464', plan_rwy: '25R', trans_alt: '6000', trans_level: '70', atis_letter: 'B' },
     alternate: { icao_code: 'LEZG', name: 'Zaragoza', elevation: '863', pos_lat: '41.666', pos_long: '-1.041', plan_rwy: '30R' },
     aircraft: { icaocode: 'A20N', name: 'Airbus A320-251N', reg: 'EC-MAV' },
     atc: { callsign: 'MAV1234' },

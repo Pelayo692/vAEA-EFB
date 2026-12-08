@@ -7,6 +7,7 @@ import { windComponents, runwayHeading } from '../calc.js';
 import { metarSource } from '../wx.js';
 import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
 import { sameRwy, atisWeather } from '../atis.js';
+import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt } from '../levels.js';
 import { lang } from '../i18n.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
@@ -331,24 +332,6 @@ export function mount(root, ctx) {
   }
 
   // ── En ruta ────────────────────────────────────────────────────────────────
-  function profilePanel() {
-    const pts = (route?.pts || []).filter((p) => p.altFt !== null && p.altFt !== undefined);
-    if (pts.length < 3 || !route.total) return null;
-    const W = 640, H = 170, padL = 40, padR = 12, padT = 14, padB = 22;
-    const maxA = Math.max(10000, ...pts.map((p) => p.altFt)), top = Math.ceil(maxA / 10000) * 10000;
-    const X = (nm) => padL + (nm / route.total) * (W - padL - padR), Y = (ft) => padT + (1 - ft / top) * (H - padT - padB);
-    const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.cum).toFixed(1)} ${Y(p.altFt).toFixed(1)}`).join(' ');
-    const area = `${line} L${X(pts[pts.length - 1].cum).toFixed(1)} ${Y(0)} L${X(pts[0].cum).toFixed(1)} ${Y(0)} Z`;
-    const grid = []; for (let ft = 0; ft <= top; ft += top > 30000 ? 10000 : 5000) grid.push(svg('g', {}, svg('line', { x1: padL, x2: W - padR, y1: Y(ft), y2: Y(ft), stroke: 'var(--line)', 'stroke-width': 1 }), svg('text', { x: padL - 6, y: Y(ft) + 4, 'text-anchor': 'end' }, ft ? `FL${ft / 100}` : '0')));
-    refs.profPlane = svg('g', { class: 'prof-plane', style: 'display:none' }, svg('circle', { r: 6, fill: 'var(--route)', stroke: 'var(--surface)', 'stroke-width': 2 }));
-    refs.profX = X; refs.profY = Y;
-    const marks = pts.filter((p) => /^(TOC|TOD)$/i.test(p.ident)).map((p) => svg('g', {}, svg('line', { x1: X(p.cum), x2: X(p.cum), y1: padT, y2: H - padB, stroke: 'var(--warn)', 'stroke-dasharray': '3 3' }), svg('text', { x: X(p.cum), y: H - 6, 'text-anchor': 'middle', fill: 'var(--warn)' }, p.ident.toUpperCase())));
-    return panel('Perfil vertical', h('div', { class: 'stack' }, svg('svg', { class: 'chart-svg fl-prof', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Perfil de altitud del plan' },
-      svg('defs', {}, svg('linearGradient', { id: 'flprof', x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0', 'stop-color': 'var(--route)', 'stop-opacity': '.35' }), svg('stop', { offset: '1', 'stop-color': 'var(--route)', 'stop-opacity': '0' }))),
-      ...grid, svg('path', { d: area, fill: 'url(#flprof)' }), svg('path', { d: line, fill: 'none', stroke: 'var(--route)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }), ...marks, refs.profPlane),
-      h('div', { class: 'muted' }, `${fmtNum(route.total)} NM de ruta · crucero ${fmtAlt(Math.max(...pts.map((p) => p.altFt)))}`)));
-  }
-
   function nextPanel() {
     refs.next = h('div', {});
     paintNext();
@@ -369,11 +352,155 @@ export function mount(root, ctx) {
       h('div', {}, h('small', {}, 'Altitud en el punto'), h('b', {}, nx.altFt === null || nx.altFt === undefined ? '–' : fmtAlt(nx.altFt)))));
   }
 
+  // ── En ruta: Perfil, Viento, Niveles y Transición ──────────────────────────
+  let erSub = 'perfil', profPhase = 'all';
+  const trFt = (v) => transFt(v);
+  const fl3 = (ft) => `FL${String(Math.round(ft / 100)).padStart(3, '0')}`;
+  const sgn = (n) => (n >= 0 ? `+${fmtNum(Math.round(n))}` : `−${fmtNum(Math.round(Math.abs(n)))}`);
+
   function tabEnRuta(flight) {
     refs.rows = null;
-    return h('div', { class: 'stack' }, nextPanel(), profilePanel(), route?.pts?.length ? windPanel() : null,
-      flight.ofp ? waypointsPanel(flight) : null,
-      !flight.ofp ? panel('', empty('Sin ruta todavía', 'El perfil y los puntos aparecerán cuando llegue el plan de SimBrief.')) : null);
+    const o = flight.ofp, has = (o?.navlog?.length || 0) > 2;
+    if (!has) return h('div', { class: 'stack' }, nextPanel(), panel('', empty('Sin ruta todavía', 'El perfil, el viento y los niveles aparecerán cuando llegue el plan de SimBrief.')));
+    const subs = [['perfil', 'Perfil'], ['viento', 'Viento y temperatura'], ['niveles', 'Niveles'], ['transicion', 'Transición']];
+    if (!subs.some(([k]) => k === erSub)) erSub = 'perfil';
+    const body = h('div', { class: 'stack' }), nav = h('nav', { class: 'fl-sub', 'aria-label': 'Secciones de En ruta' });
+    const draw = () => {
+      clear(body); clear(nav); refs.profPlane = refs.profX = null;
+      subs.forEach(([k, l]) => nav.append(h('button', { type: 'button', class: k === erSub ? 'on' : '', 'aria-pressed': String(k === erSub), onClick: () => { erSub = k; draw(); updateLive(); } }, l)));
+      body.append(erSub === 'perfil' ? h('div', { class: 'stack' }, profileTab(flight), waypointsPanel(flight)) : erSub === 'viento' ? windTab(flight) : erSub === 'niveles' ? levelsTab(flight) : transTab(flight));
+    };
+    draw();
+    return h('div', { class: 'stack' }, nextPanel(), nav, body);
+  }
+
+  /** Perfil vertical: altitud contra distancia, con terreno (MORA), transición, ATC en vivo y lectura al pasar el ratón. */
+  function profileTab(flight) {
+    const o = flight.ofp, pts = (route?.pts || []).filter((p) => p.altFt !== null && p.altFt !== undefined);
+    if (pts.length < 3 || !route.total) return panel('Perfil vertical', empty('Sin perfil', 'El plan no trae altitudes por punto.'));
+    const toc = pts.find((p) => /^TOC$/i.test(p.ident)), tod = [...pts].reverse().find((p) => /^TOD$/i.test(p.ident));
+    const from = profPhase === 'climb' || profPhase === 'all' ? 0 : profPhase === 'cruise' ? (toc?.cum ?? 0) : (tod?.cum ?? 0);
+    const to = profPhase === 'climb' ? (toc?.cum ?? route.total) : profPhase === 'cruise' ? (tod?.cum ?? route.total) : route.total;
+    const span = Math.max(1, to - from), vis = pts.filter((p) => p.cum >= from - 0.01 && p.cum <= to + 0.01);
+    const W = 900, H = 320, L = 46, R = 14, T = 72, B = 26;
+    const maxA = Math.max(...vis.map((p) => p.altFt), 5000), top = Math.ceil((maxA + 500) / 10000) * 10000;
+    const X = (nm) => L + ((nm - from) / span) * (W - L - R), Y = (ft) => T + (1 - ft / top) * (H - T - B);
+    const base = Y(0);
+    // Terreno: MORA por tramo (centenas de pies), como silueta escalonada.
+    let terr = '';
+    pts.forEach((p, i) => {
+      const m = p.ref?.mora; if (i === 0 || m === null || m === undefined) return;
+      const x0 = Math.max(L, X(pts[i - 1].cum)), x1 = Math.min(W - R, X(p.cum)); if (x1 <= x0) return;
+      terr += `${terr ? 'L' : 'M'}${x0.toFixed(1)} ${base.toFixed(1)} L${x0.toFixed(1)} ${Y(m * 100).toFixed(1)} L${x1.toFixed(1)} ${Y(m * 100).toFixed(1)} L${x1.toFixed(1)} ${base.toFixed(1)} `;
+    });
+    const line = vis.map((p, i) => `${i ? 'L' : 'M'}${X(p.cum).toFixed(1)} ${Y(p.altFt).toFixed(1)}`).join(' ');
+    const grid = []; const step = top > 30000 ? 10000 : 5000;
+    for (let ft = 0; ft <= top; ft += step) grid.push(svg('g', {}, svg('line', { x1: L, x2: W - R, y1: Y(ft), y2: Y(ft), class: 'pf-grid' }), svg('text', { x: L - 8, y: Y(ft) + 4, 'text-anchor': 'end', class: 'pf-ax' }, ft ? fl3(ft) : 'GND')));
+    // Transición: TA en la salida, TRL/TA en la llegada.
+    const taD = trFt(o.origin?.transAlt), taA = trFt(o.destination?.transAlt), tlA = trFt(o.destination?.transLevel);
+    const lvl = [];
+    const hline = (ft, x0, x1, cls, txt, right) => { if (ft === null || ft > top || x1 <= x0) return; lvl.push(svg('g', {}, svg('line', { x1: X(x0), x2: X(x1), y1: Y(ft), y2: Y(ft), class: `pf-lv ${cls}` }), svg('text', { x: right ? X(x1) - 4 : X(x0) + 4, y: Y(ft) - 5, 'text-anchor': right ? 'end' : 'start', class: `pf-lt ${cls}` }, txt))); };
+    hline(taD, from, Math.min(to, toc?.cum ?? to), 'ta', `TA ${fmtNum(taD)}`, false);
+    hline(taA, Math.max(from, tod?.cum ?? from), to, 'ta', `TA ${fmtNum(taA)}`, false);
+    hline(tlA, Math.max(from, tod?.cum ?? from), to, 'trl', `TRL ${Math.round((tlA || 0) / 100)} · OFP`, true);
+    // Puntos y etiquetas: se rotulan solo los que caben.
+    let lastX = -99; const tops = [];
+    vis.forEach((p) => {
+      const x = X(p.cum), big = /^(TOC|TOD)$/i.test(p.ident), y = Y(p.altFt);
+      tops.push(svg('line', { x1: x, x2: x, y1: T - 4, y2: y, class: 'pf-drop' }));
+      tops.push(big ? svg('circle', { cx: x, cy: y, r: 5.5, class: 'pf-pt big' }) : svg('path', { d: `M${x} ${y - 4.5} l4 7.5 h-8 Z`, class: 'pf-pt' }));
+      if (x - lastX >= 15 && p.ident) { lastX = x; tops.push(svg('text', { transform: `translate(${x + 3} ${T - 8}) rotate(-62)`, class: `pf-fix${big ? ' big' : ''}` }, p.ident)); }
+    });
+    refs.profPlane = svg('g', { class: 'prof-plane', style: 'display:none' }, svg('circle', { r: 7, class: 'pf-me' }));
+    refs.profX = (nm) => X(nm); refs.profY = Y;
+    // Lectura: sigue al ratón.
+    const readout = h('div', { class: 'pf-read' });
+    const wd = (f) => (f.windSpd === null || f.windSpd === undefined ? '–' : `${String(Math.round(f.windDir ?? 0)).padStart(3, '0')}/${String(Math.round(f.windSpd)).padStart(2, '0')}`);
+    const show = (p) => {
+      const f = p.ref || {}, tail = Number.isFinite(f.trackTrue) && Number.isFinite(f.windSpd) ? -f.windSpd * Math.cos(((f.windDir - f.trackTrue) * Math.PI) / 180) : null;
+      const c = (l, v, k) => h('div', { class: k || '' }, h('small', {}, l), h('b', {}, v));
+      clear(readout);
+      readout.append(c('Punto', `${p.ident}${p.via && p.via !== 'DCT' ? ` · ${p.via}` : ''}`), c('Nivel', fmtAlt(p.altFt)),
+        c('MORA', f.mora ? `${fmtNum(f.mora * 100)} ft` : '–', 'warn-t'), c('Viento', tail === null ? wd(f) : `${wd(f)} · ${tail >= 0 ? 'cola' : 'de cara'} ${fmtNum(Math.abs(Math.round(tail)))} kt`),
+        c('Temp.', f.oat === null || f.oat === undefined ? '–' : `${f.oat > 0 ? 'P' : 'M'}${Math.abs(Math.round(f.oat))}${Number.isFinite(f.isaDev) ? ` (ISA ${f.isaDev >= 0 ? '+' : '−'}${Math.abs(f.isaDev)})` : ''}`),
+        c('Tiempo', f.eteTotS ? fmtDur(f.eteTotS) : '–'));
+    };
+    show(toc || vis[Math.floor(vis.length / 2)]);
+    const cursor = svg('line', { y1: T - 4, y2: base, class: 'pf-cur', style: 'display:none' });
+    const chart = svg('svg', { class: 'fl-pf', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Perfil vertical del plan' },
+      ...grid, svg('path', { d: terr, class: 'pf-terr' }), ...lvl, svg('path', { d: line, class: 'pf-line' }), ...tops, cursor, refs.profPlane);
+    const near = (e) => {
+      const r = chart.getBoundingClientRect(), nm = from + (((e.clientX - r.left) / r.width) * W - L) / (W - L - R) * span;
+      let best = vis[0], d = Infinity; for (const p of vis) { const dd = Math.abs(p.cum - nm); if (dd < d) { d = dd; best = p; } }
+      cursor.setAttribute('x1', X(best.cum)); cursor.setAttribute('x2', X(best.cum)); cursor.style.display = ''; show(best);
+    };
+    chart.addEventListener('pointermove', near); chart.addEventListener('pointerdown', near);
+    const seg = h('div', { class: 'seg fl-ph', role: 'group', 'aria-label': 'Fase' }, ...[['all', 'Todo'], ['climb', 'Subida'], ['cruise', 'Crucero'], ['descent', 'Descenso']].map(([k, l]) =>
+      h('button', { type: 'button', 'aria-pressed': String(profPhase === k), onClick: () => { profPhase = k; paintTab(); } }, l)));
+    return h('section', { class: 'fl-profile' },
+      h('div', { class: 'fl-sec-h' }, h('div', {}, h('b', {}, 'Perfil vertical'), h('small', {}, `${fmtNum(Math.round(route.total))} NM · ${fl3(maxA)}`)), seg),
+      profileAtc(flight), chart,
+      h('div', { class: 'pf-key' }, h('span', { class: 'k line' }, 'Plan'), h('span', { class: 'k terr' }, 'MORA'), h('span', { class: 'k ta' }, 'Altitud de transición'), h('span', { class: 'k trl' }, 'Nivel de transición (OFP)')),
+      readout);
+  }
+
+  /** ATC conectado ahora mismo en los aeropuertos del vuelo, en una línea. */
+  function profileAtc(flight) {
+    const items = [];
+    for (const ap of airportsOf(flight).filter((x) => x.role !== 'alt')) for (const c of live?.net?.[ap.icao]?.atc || []) items.push({ ap: ap.icao, c });
+    return h('div', { class: 'pf-atc' }, h('b', {}, 'ATC · VATSIM en vivo'),
+      items.length ? h('div', { class: 'pf-atc-l' }, ...items.slice(0, 8).map(({ ap, c }) => h('span', {}, h('em', {}, ap), c.call, h('i', {}, c.freq))))
+        : h('small', {}, live?.netOk === false ? 'No se pudo leer VATSIM' : 'Sin controladores en la salida ni en el destino'));
+  }
+
+  function windTab(flight) {
+    const o = flight.ofp, rows = windByLevel(o.navlog, o.cruiseAlt ? Math.round(o.cruiseAlt / 100) : null);
+    const wrows = rows.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-wl' },
+      h('thead', {}, h('tr', {}, ['Nivel', 'Componente medio', 'Temperatura media', ''].map((t, i) => h('th', { class: i === 0 ? 'l' : '' }, t)))),
+      h('tbody', {}, rows.map((r) => h('tr', { class: r.plan ? 'plan' : '' },
+        h('td', { class: 'l' }, h('b', {}, fl3(r.fl * 100))), h('td', { class: r.comp > 0.5 ? 'ok-t' : r.comp < -0.5 ? 'warn-t' : 'dim' }, `${sgn(r.comp)} kt`),
+        h('td', { class: 'dim' }, r.temp === null ? '–' : `${r.temp > 0 ? '' : '−'}${Math.abs(Math.round(r.temp))} °C`),
+        h('td', {}, r.plan ? h('span', { class: 'fl-tag plan' }, 'Plan') : null, r.best ? h('span', { class: 'fl-tag best' }, 'Mejor viento') : null)))))) : null;
+    return h('div', { class: 'stack' },
+      wrows ? panel('Viento y temperatura por nivel · crucero', h('div', { class: 'stack' }, wrows, note('Positivo es cola, ponderado por la longitud de cada tramo. No dice si el nivel es alcanzable: el peso y el óptimo no vienen en el OFP por punto.'))) : panel('Viento por nivel', empty('El plan no trae viento por nivel', 'Genera el plan en SimBrief con los vientos en altura incluidos (es la opción por defecto).')),
+      route?.pts?.length ? windPanel() : null);
+  }
+
+  function levelsTab(flight) {
+    const o = flight.ofp, rows = levelChecks(o.navlog), cruiseFl = o.cruiseAlt ? Math.round(o.cruiseAlt / 100) : null;
+    const bad = rows.filter((r) => !r.ok), trk = rows.length ? rows[Math.floor(rows.length / 2)] : null;
+    const lad = (hemi) => { const out = []; for (let fl = 290; fl <= 510; fl += 10) if (levelHemisphere(fl) === hemi) out.push(fl); return out; };
+    const wanted = new Set(rows.map((r) => r.fl));
+    const col = (hemi, title) => h('div', { class: `lv-col ${hemi}` }, h('b', {}, title), h('small', {}, hemi === 'E' ? 'Rumbo 000°–179°' : 'Rumbo 180°–359°'),
+      h('div', { class: 'lv-l' }, ...lad(hemi).reverse().map((fl) => h('span', { class: wanted.has(fl) ? 'me' : '' }, `FL${fl}`))));
+    const list = rows.length ? h('div', { class: 'lv-rows' }, ...rows.map((r) => {
+      const trkTxt = r.trkMin === r.trkMax ? `${String(Math.round(r.trkMin)).padStart(3, '0')}°` : `${String(Math.round(r.trkMin)).padStart(3, '0')}°–${String(Math.round(r.trkMax)).padStart(3, '0')}°`;
+      const alt = r.ok ? null : nearestLevels(r.trkMin, r.fl);
+      return h('div', { class: `lv-r ${r.ok ? 'ok' : 'bad'}` },
+        h('b', { class: 'lv-fir' }, r.fir || 'FIR ?'), h('span', { class: 'lv-seg' }, `${r.from} → ${r.to}`, h('small', {}, `${fmtNum(Math.round(r.nm))} NM · rumbo ${trkTxt}`)),
+        h('b', { class: 'lv-fl' }, `FL${r.fl}`), h('span', { class: `lv-h ${r.hemi}` }, r.hemi === 'E' ? 'Exige impar' : 'Exige par'),
+        r.ok ? h('span', { class: 'lv-ok' }, icon('check', 16), 'Correcto') : h('span', { class: 'lv-alt' }, `Prueba ${[alt.down, alt.up].filter(Boolean).map((x) => `FL${x}`).join(' o ')}`));
+    })) : null;
+    return h('div', { class: 'stack' },
+      panel('Regla semicircular', h('div', { class: 'stack' },
+        list || empty('Sin tramos de crucero', 'El plan no marca el crucero o no trae el rumbo de cada tramo.'),
+        bad.length ? h('p', { class: 'lv-warn' }, `Hay ${bad.length} ${bad.length === 1 ? 'tramo' : 'tramos'} con un nivel que no corresponde a su rumbo. Se avisa pero no se cambia: la ruta y la autorización del controlador mandan.`) : (rows.length ? h('p', { class: 'lv-good' }, 'Todos los tramos de crucero cumplen la regla estándar.') : null),
+        note('Se usa la regla estándar este/oeste (rumbo magnético sobre el terreno, con RVSM). Algunos países usan otra distribución, por ejemplo norte/sur en ciertos espacios aéreos, y eso no está verificado aquí: consulta la AIP (ENR 1.7) del país.'))),
+      h('div', { class: 'grid two' },
+        panel('Escalera de niveles', h('div', { class: 'lv-ladder' }, col('W', 'Pares'), col('E', 'Impares')), { }),
+        trk ? panel('Tu crucero', h('div', { class: 'stack' }, h('div', { class: 'lv-big' }, cruiseFl ? `FL${cruiseFl}` : '–'),
+          h('small', { class: 'muted' }, 'Por encima del FL410 los niveles se separan 2.000 ft (FL410, 450, 490 hacia el este; FL430, 470, 510 hacia el oeste). Entre FL290 y FL410 la separación vertical es de 1.000 ft (RVSM).'))) : null));
+  }
+
+  function transTab(flight) {
+    const o = flight.ofp, one = (ap, label) => {
+      const ta = trFt(ap?.transAlt), tl = trFt(ap?.transLevel);
+      return h('div', { class: 'tr-card' }, h('small', {}, label), h('b', { class: 'tr-ic' }, ap?.icao || '–'),
+        h('div', { class: 'tr-v' }, h('div', {}, h('small', {}, 'Altitud de transición'), h('b', {}, ta ? `${fmtNum(ta)} ft` : '–')), h('div', {}, h('small', {}, 'Nivel de transición'), h('b', {}, tl ? fl3(tl) : '–'))),
+        h('em', {}, 'Fuente: OFP de SimBrief'));
+    };
+    return panel('Altitud y nivel de transición', h('div', { class: 'stack' }, h('div', { class: 'grid two' }, one(o.origin, 'Salida'), one(o.destination, 'Llegada')),
+      note('Por debajo de la altitud de transición el altímetro va en QNH; por encima, en 1013 hPa (estándar). Comprueba que coincide con el ATIS: el valor del plan puede estar desfasado.')));
   }
 
   // ── Plan ───────────────────────────────────────────────────────────────────
