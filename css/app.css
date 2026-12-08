@@ -675,3 +675,32 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-times-t td small { color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
 .fl-times-t td.dim { color: var(--muted); font-weight: 600; } .fl-times-t td.dl { font-size: 18px; }
 .fl-times-t tr.done td:first-child b { color: var(--ok); }
+/* Plan: Navlog y Combustible */
+.fl-sub { display: flex; gap: 6px; flex-wrap: wrap; }
+.fl-sub button { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-weight: 700; font-size: 14px; cursor: pointer; }
+.fl-sub button.on { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
+.fl-navlog { display: grid; gap: 10px; }
+.fl-navlog .tbl-wrap { max-height: 70vh; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.fl-navlog-t td, .fl-navlog-t th { white-space: nowrap; font-size: 13.5px; }
+.fl-navlog-t td b { font-weight: 700; font-size: 14.5px; } .fl-navlog-t td.dim { color: var(--muted); }
+.fl-navlog-t td small { display: block; color: var(--muted); font-size: 11px; font-weight: 600; }
+.fl-navlog-t td.fx b { display: block; font-size: 15px; } .fl-navlog-t tr.mark td { color: var(--warn); } .fl-navlog-t tr.mark td b { color: var(--warn); }
+.fl-navlog-t td:first-child, .fl-navlog-t th:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.fl-fuel { display: grid; gap: 14px; padding: 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+.fl-fuel-h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px; align-items: center; }
+.fl-fuel-h small { color: var(--muted); font-weight: 600; display: block; } .fl-fuel-h b { font-size: 24px; font-family: var(--mono); }
+.fl-fbar { position: relative; display: flex; height: 22px; border-radius: 8px; margin: 4px 0 26px; }
+.fs { display: block; min-width: 3px; } .fs.res { background: #e5484d; } .fs.alt { background: #9a8cf0; } .fs.cont { background: #2fae7a; } .fs.trip { background: #3b82e6; } .fs.taxi { background: #8cc5ff; } .fs.xtra { background: #f2a516; }
+.fl-fbar .fs:first-child { border-radius: 8px 0 0 8px; } .fl-fbar .fs:last-of-type { border-radius: 0 8px 8px 0; }
+.fl-fbar .mk { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); } .fl-fbar .mk em { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--muted); white-space: nowrap; font-family: var(--mono); }
+.fl-fbar .mk.b em { top: auto; bottom: 100%; margin: 0 0 4px; }
+.fl-fleg { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); font-weight: 600; } .fl-fleg b { color: var(--text); font-family: var(--mono); }
+.fl-fleg .fs { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.fl-fleg .ln { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--accent); margin-right: 6px; vertical-align: 3px; } .fl-fleg .ln.dash { border-top: 2px dashed var(--bad); }
+.fl-fuel-s { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--muted); font-size: 13px; font-weight: 600; } .fl-fuel-s b { color: var(--text); font-family: var(--mono); }
+.fl-wts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 22px; }
+.fl-wts > div { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; } .fl-wts b { color: var(--muted); }
+.fl-wts .lim { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; } .fl-wts .lim i { display: block; height: 100%; background: var(--ok); }
+.fl-wts em { font-style: normal; font-family: var(--mono); font-weight: 700; } .fl-wts em small { color: var(--muted); font-weight: 600; }
+.fl-fchart { width: 100%; height: auto; } .fl-fchart text { font-size: 12px; fill: var(--muted); }
+@media (max-width: 700px) { .fl-fuel-h { grid-template-columns: 1fr auto; } .fl-fuel-h .fl-fbar { grid-column: 1 / -1; order: 3; } }

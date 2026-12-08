@@ -258,7 +258,7 @@ const watch = (page, errors) => {
       check('oauth: API llamada con Bearer', bearer === 'Bearer tok-1');
       check('oauth: la URL se limpia de ?code=', !page.url().includes('code='));
       check('oauth: primera reserva seleccionada', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
-      await page.locator('.fl-tabs button', { hasText: 'Plan' }).click();
+      await page.locator('.fl-tabs button', { hasText: 'Plan' }).click(); if (await page.locator('.fl-sub button', { hasText: 'Ruta y reservas' }).count()) await page.locator('.fl-sub button', { hasText: 'Ruta y reservas' }).click();
       check('oauth: lista de 2 reservas', (await page.locator('.booking').count()) === 2);
       await page.locator('.booking').nth(1).click(); await page.waitForTimeout(300);
       check('oauth: cambia de reserva', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEBL,LEPA');
@@ -358,7 +358,7 @@ const watch = (page, errors) => {
       check('simbrief: panel de combustible y pesos', (await page.locator('.panel h2', { hasText: 'Combustible' }).count()) === 1 && (await page.locator('.panel h2', { hasText: 'Pesos' }).count()) === 1);
       await page.reload(); await page.waitForSelector('.strip'); await page.waitForTimeout(800);
       check('simbrief: el usuario se recuerda tras recargar', (await page.evaluate(() => JSON.parse(localStorage.getItem('efb.v1')).settings.simbriefUser)) === 'ana_mav' && (await page.locator('input[name="simbrief-user"]').count()) === 0);
-      await page.locator('.fl-tabs button', { hasText: 'Plan' }).click(); await page.locator('button[aria-label="Actualizar reservas"]').click(); await page.waitForTimeout(800);
+      await page.locator('.fl-tabs button', { hasText: 'Plan' }).click(); if (await page.locator('.fl-sub button', { hasText: 'Ruta y reservas' }).count()) await page.locator('.fl-sub button', { hasText: 'Ruta y reservas' }).click(); await page.locator('button[aria-label="Actualizar reservas"]').click(); await page.waitForTimeout(800);
       check('simbrief: al refrescar reservas se conservan origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
       await page.locator('.top .profile-btn').click(); await page.waitForSelector('.profile .pf-stats');
       await page.waitForFunction(() => /7[,.]6/.test(document.querySelector('.pf-stats')?.innerText || ''), null, { timeout: 8000 });

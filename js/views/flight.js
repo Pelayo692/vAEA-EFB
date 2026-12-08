@@ -372,8 +372,93 @@ export function mount(root, ctx) {
   }
 
   // ── Plan ───────────────────────────────────────────────────────────────────
+  // ── Plan: Navlog, Combustible y Ruta ───────────────────────────────────────
+  let planSub = 'navlog', fuelUnitK = true;
   function tabPlan(flight) {
-    return h('div', { class: 'grid side' }, h('div', { class: 'stack' }, planPanel(flight)), h('div', { class: 'stack' }, bookingsPanel(), !flight.ofp ? sbStatus() : null));
+    const o = flight.ofp, has = (o?.navlog?.length || 0) > 1;
+    const subs = [['navlog', 'Navlog'], ['fuel', 'Combustible'], ['ruta', 'Ruta y reservas']].filter(([k]) => has || k === 'ruta');
+    if (!subs.some(([k]) => k === planSub)) planSub = subs[0][0];
+    const body = h('div', { class: 'stack' });
+    const nav = h('nav', { class: 'fl-sub', 'aria-label': 'Secciones del plan' });
+    const draw = () => {
+      clear(body); clear(nav);
+      subs.forEach(([k, l]) => nav.append(h('button', { type: 'button', class: k === planSub ? 'on' : '', 'aria-pressed': String(k === planSub), onClick: () => { planSub = k; draw(); } }, l)));
+      body.append(planSub === 'navlog' ? navlogPanel(flight) : planSub === 'fuel' ? fuelTab(flight) : h('div', { class: 'grid side' }, h('div', { class: 'stack' }, planPanel(flight)), h('div', { class: 'stack' }, bookingsPanel(), !flight.ofp ? sbStatus() : null)));
+    };
+    draw();
+    return h('div', { class: 'stack' }, subs.length > 1 ? nav : null, body);
+  }
+
+  const mkEt = (nav) => { const t = flightTimes(); return (s) => (t && s !== null && s !== undefined ? fmtZ(t + s * 1000) : '–'); };
+  const flightTimes = () => { const t = store.get().flight?.ofp?.times || {}; return t.estOff ?? (t.schedOut && t.taxiOutS ? t.schedOut + t.taxiOutS * 1000 : t.schedOut) ?? null; };
+
+  function navlogPanel(flight) {
+    const o = flight.ofp, nav = o.navlog, u = o.units;
+    const total = nav.reduce((a, f) => a + (f.distLeg || 0), 0);
+    let cum = 0;
+    const eto = mkEt(nav);
+    const kt = (v) => (v === null || v === undefined ? '–' : u === 'lb' ? fmtNum(v / 1000, 1) + ' k' : fmtNum(v / 1000, 1) + ' t');
+    const rows = nav.map((f) => {
+      cum += f.distLeg || 0;
+      const mark = /^(TOC|TOD)$/i.test(f.ident);
+      const wv = f.windSpd !== null && f.windSpd !== undefined ? `${String(Math.round(f.windDir ?? 0)).padStart(3, '0')}/${String(Math.round(f.windSpd)).padStart(2, '0')}` : '–';
+      const oat = f.oat === null || f.oat === undefined ? '' : ` ${f.oat >= 0 ? 'P' : 'M'}${String(Math.abs(Math.round(f.oat))).padStart(2, '0')}`;
+      const isa = f.isaDev === null || f.isaDev === undefined ? '' : `ISA${f.isaDev === 0 ? '±0' : f.isaDev > 0 ? `+${f.isaDev}` : `−${Math.abs(f.isaDev)}`}`;
+      return h('tr', { class: mark ? 'mark' : '' },
+        h('td', { class: 'l fx' }, h('b', {}, f.ident || '–'), f.name && f.name !== f.ident ? h('small', {}, f.name) : null),
+        h('td', { class: 'dim' }, f.via || ''), h('td', { class: 'dim' }, f.fir || ''),
+        h('td', { class: 'dim' }, f.distLeg ? fmtNum(f.distLeg) : '–'), h('td', {}, h('b', {}, fmtNum(Math.max(0, total - cum)))),
+        h('td', { class: 'dim' }, f.eteLegS !== null ? fmtDur(f.eteLegS) : '–'), h('td', {}, h('b', {}, f.eteTotS !== null ? fmtDur(f.eteTotS) : '–')),
+        h('td', { class: 'dim' }, eto(f.eteTotS)), h('td', {}, h('b', {}, f.altFt !== null ? fmtAlt(f.altFt) : '–')),
+        h('td', { class: 'warn-t' }, f.mora !== null && f.mora !== undefined ? fmtNum(f.mora) : ''),
+        h('td', { class: 'dim' }, `${wv}${oat}`, isa ? h('small', {}, isa) : null),
+        h('td', { class: 'dim' }, f.fuelLeg !== null && f.fuelLeg !== undefined ? kt(f.fuelLeg) : '–'),
+        h('td', {}, h('b', {}, f.fuelRem !== null && f.fuelRem !== undefined ? kt(f.fuelRem) : '–'), f.fuelMin ? h('small', {}, `MIN ${kt(f.fuelMin)}`) : null));
+    });
+    const heads = ['Fijo', 'Aerovía', 'FIR', 'Tramo NM', 'Falta NM', 'Tramo', 'ETE', 'ETO', 'Nivel', 'MORA', 'Viento · OAT', 'Consumo', 'Plan'];
+    return h('section', { class: 'fl-navlog' }, h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-navlog-t' },
+      h('thead', {}, h('tr', {}, heads.map((x, i) => h('th', { class: i === 0 ? 'l' : '' }, x)))), h('tbody', {}, rows))),
+      note('ETO se calcula desde el despegue previsto del plan. MORA es la altitud mínima de la zona, en cientos de pies. En Plan se ve el combustible a bordo previsto en cada punto y, debajo, el mínimo.'));
+  }
+
+  function fuelTab(flight) {
+    const o = flight.ofp, f = o.fuel, u = o.units, wt = o.weights;
+    const k = fuelUnitK, unit = u === 'lb' ? (k ? 'k lb' : 'lb') : (k ? 't' : 'kg');
+    const v = (x) => (x === null || x === undefined ? '–' : k ? fmtNum(x / 1000, 1) : fmtNum(x));
+    const segs = [['res', 'Reserva final', f.reserve], ['alt', 'Alternativa', f.alternate], ['cont', 'Contingencia', f.contingency], ['trip', 'Trayecto', f.trip], ['taxi', 'Rodaje', f.taxi], ['xtra', 'Extra', f.extra]].filter((x) => x[2]);
+    const sum = segs.reduce((a, x) => a + x[2], 0) || 1;
+    const minLdg = (f.alternate || 0) + (f.reserve || 0), pln = f.landing;
+    const pos = (x) => `${Math.max(0, Math.min(100, (x / sum) * 100))}%`;
+    const bar = h('div', { class: 'fl-fbar', role: 'img', 'aria-label': 'Reparto del combustible' }, ...segs.map(([c, l, x]) => h('i', { class: `fs ${c}`, style: { flexGrow: String(x) }, title: `${l} ${v(x)} ${unit}` })),
+      minLdg ? h('span', { class: 'mk', style: { left: pos(minLdg) } }, h('em', {}, `MIN LDG ${v(minLdg)}`)) : null,
+      pln ? h('span', { class: 'mk b', style: { left: pos(pln) } }, h('em', {}, `PLN LDG ${v(pln)}`)) : null);
+    const legend = h('div', { class: 'fl-fleg' }, ...segs.map(([c, l, x]) => h('span', {}, h('i', { class: `fs ${c}` }), `${l} `, h('b', {}, v(x)))));
+    const toggle = h('div', { class: 'seg fl-ut', role: 'group', 'aria-label': 'Unidad' },
+      ...[[true, u === 'lb' ? 'k lb' : 't'], [false, u === 'lb' ? 'lb' : 'kg']].map(([val, l]) => h('button', { type: 'button', 'aria-pressed': String(k === val), onClick: () => { fuelUnitK = val; planSub = 'fuel'; paintTab(); } }, l)));
+    const top = h('section', { class: 'fl-fuel' },
+      h('div', { class: 'fl-fuel-h' }, h('div', {}, h('small', {}, 'Combustible planificado'), h('b', {}, `${v(f.ramp)} ${unit}`)), bar, toggle),
+      legend,
+      h('div', { class: 'fl-fuel-s' }, h('span', {}, 'En rampa ', h('b', {}, v(f.ramp))), h('span', {}, 'Al despegue ', h('b', {}, v(f.takeoff))), h('span', {}, 'Tanques ', h('b', {}, v(f.maxTanks))), h('span', {}, 'Consumo medio ', h('b', {}, f.avgFlow ? `${fmtNum(f.avgFlow)} ${u}/h` : '–'))),
+      h('div', { class: 'fl-wts' }, ...[['ZFW', wt.zfw, wt.maxZfw], ['TOW', wt.tow, wt.maxTow], ['LDW', wt.ldw, wt.maxLdw]].filter((x) => x[1]).map(([l, val, m]) => h('div', {}, h('b', {}, l),
+        h('span', { class: 'lim' }, h('i', { style: { width: `${m ? Math.min(100, (val / m) * 100) : 0}%`, background: m && val > m ? 'var(--bad)' : '' } })), h('em', {}, `${v(val)} `, m ? h('small', {}, `/ ${v(m)} ${unit}`) : null)))));
+    return h('div', { class: 'stack' }, top, fuelChart(o, v, unit));
+  }
+
+  /** Combustible a bordo previsto (PLN) y mínimo (MIN) a lo largo de la ruta. */
+  function fuelChart(o, v, unit) {
+    const pts = []; let cum = 0;
+    for (const f of o.navlog) { cum += f.distLeg || 0; if (f.fuelRem !== null && f.fuelRem !== undefined) pts.push({ x: cum, ident: f.ident, pln: f.fuelRem, min: f.fuelMin }); }
+    if (pts.length < 3 || !cum) return null;
+    const W = 800, H = 250, padL = 44, padR = 14, padT = 22, padB = 24;
+    const max = Math.max(...pts.map((p) => p.pln)), step = max > 20000 ? 5000 : max > 8000 ? 2500 : 1000, top = Math.ceil(max / step) * step;
+    const X = (x) => padL + (x / cum) * (W - padL - padR), Y = (y) => padT + (1 - y / top) * (H - padT - padB);
+    const path = (key) => pts.filter((p) => p[key] !== null && p[key] !== undefined).map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join(' ');
+    const grid = []; for (let y = 0; y <= top; y += step) grid.push(svg('g', {}, svg('line', { x1: padL, x2: W - padR, y1: Y(y), y2: Y(y), stroke: 'var(--line)' }), svg('text', { x: padL - 6, y: Y(y) + 4, 'text-anchor': 'end' }, v(y))));
+    const marks = pts.filter((p) => /^(TOC|TOD)$/i.test(p.ident)).map((p) => svg('g', {}, svg('line', { x1: X(p.x), x2: X(p.x), y1: padT - 6, y2: H - padB, stroke: 'var(--line)', 'stroke-dasharray': '3 3' }), svg('text', { x: X(p.x), y: 12, 'text-anchor': 'middle' }, p.ident.toUpperCase())));
+    return panel(`Combustible a bordo (${unit})`, h('div', { class: 'stack' },
+      svg('svg', { class: 'fl-prof fl-fchart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Combustible a bordo previsto y mínimo a lo largo de la ruta' },
+        ...grid, ...marks, svg('path', { d: path('min'), fill: 'none', stroke: 'var(--bad)', 'stroke-width': 2, 'stroke-dasharray': '5 4' }), svg('path', { d: path('pln'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3 })),
+      h('div', { class: 'fl-fleg' }, h('span', {}, h('i', { class: 'ln' }), 'Previsto'), h('span', {}, h('i', { class: 'ln dash' }), 'Mínimo'))));
   }
 
   // ── Pistas ─────────────────────────────────────────────────────────────────
