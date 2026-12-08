@@ -1,6 +1,13 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  'Evento': 'Event',
+  'Programado': 'Scheduled',
+  'Real': 'Actual',
+  'Previsto': 'Expected',
+  'vs programado': 'vs scheduled',
+  'Llegada': 'Arrival',
+  'Programado es la hora de tu reserva. OFP son las horas del plan de SimBrief. Real son tus horas de despegue y aterrizaje, y Previsto sigue de ellas con la distancia que queda. Δ compara los calzos con lo programado, y el despegue y el aterrizaje con el OFP.': 'Scheduled is the time of your booking. OFP is the SimBrief plan times. Actual are your takeoff and landing times, and Expected carries on from them with the distance left. Δ compares the blocks with the schedule, and takeoff and landing with the OFP.',
   'Antes de la salida': 'Before departure',
   'En destino': 'At destination',
   'El plan no indica pista.': 'The plan does not give a runway.',

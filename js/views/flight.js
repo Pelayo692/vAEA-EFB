@@ -281,16 +281,42 @@ export function mount(root, ctx) {
     const o = flight.ofp, t = o?.times || {};
     if (!o) return panel('', empty('Sin horarios todavía', 'Aparecerán cuando llegue el plan de SimBrief.'));
     const realOff = telemetry._offAt, realOn = telemetry._onAt;
-    const row = (title, plan, real, hint) => h('li', { class: real ? 'done' : '' },
-      h('i', {}), h('div', { class: 'tl-b' }, h('b', {}, title), hint ? h('small', {}, hint) : null),
-      h('div', { class: 'tl-t' }, h('b', {}, plan ? fmtZ(plan) : '–'), real ? h('small', { class: 'ok-t' }, `Real ${fmtZ(real)}`) : h('small', {}, plan ? relMin(plan) : '')));
-    const std = flight.depTimeMs ?? t.schedOut;
+    const std = flight.depTimeMs ?? t.schedOut, sta = t.schedIn;
+    // Horas del OFP; si el plan no trae alguna se calcula con los tiempos de rodaje y de vuelo.
+    const eOut = t.estOut ?? t.schedOut, eOff = t.estOff ?? (eOut && t.taxiOutS ? eOut + t.taxiOutS * 1000 : null);
+    const eOn = t.estOn ?? (eOff && t.eteS ? eOff + t.eteS * 1000 : null), eIn = t.estIn ?? t.schedIn ?? (eOn && t.taxiInS ? eOn + t.taxiInS * 1000 : null);
+    // Previsto con el avión en vuelo: llegada según la distancia que queda y la velocidad actual.
+    const d = telemetry.data, flying = d && telemetry.status === 'live' && realOff && !realOn && route?.pts?.length > 1;
+    let eta = null;
+    if (flying) { const p = progress(route, d.lat, d.lon); if (p && (d.gsKt || 0) > 60) eta = Date.now() + (p.dtg / d.gsKt) * 3600_000; }
+    const expIn = eta && t.taxiInS ? eta + t.taxiInS * 1000 : eta;
+    const near = (a, b) => a && b && Math.abs(a - b) < 60000;
+    const cell = (v, cls) => h('td', { class: cls || '' }, v ? fmtZ(v) : '—');
+    const diffCell = (v, ref) => {
+      if (!v || !ref) return h('td', { class: 'dim' }, '—');
+      const m = Math.round((v - ref) / 60000);
+      return h('td', { class: `dl ${m <= 0 ? 'ok-t' : m > 30 ? 'bad-t' : m > 10 ? 'warn-t' : ''}` }, m === 0 ? '±0' : `${m > 0 ? '+' : '−'}${Math.abs(m)}`);
+    };
+    // [evento, código, programado, OFP, real, previsto, referencia del Δ]
+    const rows = [
+      ['Calzos fuera', 'AOBT', std, eOut, null, null, std],
+      ['Despegue', 'ATOT', null, eOff, realOff, null, eOff],
+      ['Aterrizaje', 'ALDT', null, eOn, realOn, eta, eOn],
+      ['Calzos puestos', 'AIBT', sta, eIn, null, expIn, sta],
+    ];
+    const dOut = std && eOut ? Math.round((eOut - std) / 60000) : null, dIn = sta && eIn ? Math.round((eIn - sta) / 60000) : null;
+    const fd = (m) => (m === null ? '–' : m === 0 ? '±0' : `${m > 0 ? '+' : '−'}${Math.abs(m)} min`);
     return h('div', { class: 'stack' },
-      h('ul', { class: 'fl-timeline' },
-        row('Calzos fuera', std, null, t.schedOut && t.estOut && Math.abs(t.estOut - t.schedOut) > 60000 ? `Estimado SimBrief ${fmtZ(t.estOut)}` : 'Hora programada'),
-        row('Despegue', t.estOff, realOff, t.taxiOutS ? `Rodaje de salida ${fmtDur(t.taxiOutS)}` : null),
-        row('Aterrizaje', t.estOn, realOn, t.eteS ? `Tiempo en el aire ${fmtDur(t.eteS)}` : null),
-        row('Calzos puestos', t.schedIn, null, t.taxiInS ? `Rodaje de llegada ${fmtDur(t.taxiInS)}` : 'Hora programada')),
+      panel('Horarios', h('div', { class: 'fl-times' },
+        (dOut !== null || dIn !== null) ? h('b', { class: 'fl-times-s' }, `Salida ${fd(dOut)} · Llegada ${fd(dIn)} vs programado`) : null,
+        h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-times-t' },
+          h('thead', {}, h('tr', {}, ['Evento', 'Programado', 'OFP', 'Real', 'Previsto', 'Δ'].map((x) => h('th', {}, x)))),
+          h('tbody', {}, ...rows.map(([ev, code, sk, ofp, act, exp, ref]) => h('tr', { class: act ? 'done' : '' },
+            h('td', {}, h('b', {}, ev), h('small', {}, code)),
+            cell(sk, 'sk'), ofp ? (near(ofp, sk) ? h('td', { class: 'dim' }, '=') : cell(ofp, 'dim')) : h('td', { class: 'dim' }, '—'),
+            act ? cell(act, 'ok-t') : h('td', { class: 'dim' }, '—'), exp ? cell(exp) : h('td', { class: 'dim' }, '—'),
+            diffCell(act || exp || ofp, ref && (code === 'AOBT' || code === 'AIBT') ? ref : (ofp && (act || exp) ? ofp : null))))))),
+        note('Programado es la hora de tu reserva. OFP son las horas del plan de SimBrief. Real son tus horas de despegue y aterrizaje, y Previsto sigue de ellas con la distancia que queda. Δ compara los calzos con lo programado, y el despegue y el aterrizaje con el OFP.'))),
       h('div', { class: 'fl-facts' },
         h('div', {}, h('small', {}, 'Tiempo en el aire'), h('b', {}, t.eteS ? fmtDur(t.eteS) : '–')),
         h('div', {}, h('small', {}, 'Tiempo de bloque'), h('b', {}, t.schedOut && t.schedIn ? fmtDur((t.schedIn - t.schedOut) / 1000) : '–')),

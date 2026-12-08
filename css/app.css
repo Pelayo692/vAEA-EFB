@@ -667,3 +667,11 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-tip-i { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); }
 @media (min-width: 701px) { .fl-atc-list .fl-st:nth-child(n+5) .fl-tip { left: auto; right: 0; } }
 .fl-wx-src { display: block; margin-top: -4px; color: var(--muted); font-size: 11.5px; }
+/* Horarios en tabla (Programado · OFP · Real · Previsto · Δ) */
+.fl-times { display: grid; gap: 12px; }
+.fl-times-s { font-size: 14px; color: var(--muted); font-weight: 600; }
+.fl-times-t td { font-family: var(--mono); font-size: 17px; font-weight: 700; white-space: nowrap; }
+.fl-times-t td:first-child { font-family: inherit; } .fl-times-t td:first-child b { display: block; font-size: 16px; }
+.fl-times-t td small { color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
+.fl-times-t td.dim { color: var(--muted); font-weight: 600; } .fl-times-t td.dl { font-size: 18px; }
+.fl-times-t tr.done td:first-child b { color: var(--ok); }
