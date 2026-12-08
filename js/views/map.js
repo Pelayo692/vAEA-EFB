@@ -59,8 +59,10 @@ export function mount(root, ctx) {
     pins[icao] = el;
     return mk;
   };
-  addPin(flight.dep.icao, route.pts[0]);
-  addPin(flight.arr.icao, route.pts[route.pts.length - 1]);
+  // El pin va en el aeropuerto (su punto de referencia), no en el primer punto de la ruta, que puede quedar fuera.
+  const aptPos = (o, pos, fallback) => (Number.isFinite(o?.lat) && Number.isFinite(o?.lon) ? o : Number.isFinite(pos?.lat) && Number.isFinite(pos?.lon) ? pos : fallback);
+  addPin(flight.dep.icao, aptPos(flight.ofp?.origin, flight.posDep, route.pts[0]));
+  addPin(flight.arr.icao, aptPos(flight.ofp?.destination, flight.posArr, route.pts[route.pts.length - 1]));
   const alt = flight.ofp?.alternate;
   if (alt?.icao && alt.lat !== null) addPin(alt.icao, alt);
   fetchMetars(Object.keys(pins)).then((m) => {
