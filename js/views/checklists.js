@@ -45,7 +45,7 @@ export function mount(root, ctx) {
       const sel = selectInput(all.map((l) => [l.id, l.name]), L.id, (e) => { st.list = all.find((x) => x.id === e.target.value); st.phase = 0; draw(); });
       const phases = h('div', { class: 'phase-list' }, L.phases.map((p, i) => {
         const c = phaseCount(p), full = c === p.items.length;
-        return h('button', { class: `phase-btn${full ? ' done' : ''}`, type: 'button', 'aria-current': String(i === st.phase), onClick: () => { st.phase = i; draw(); } }, h('span', {}, p.name), h('small', {}, full ? '✓' : `${c}/${p.items.length}`));
+        return h('button', { class: `phase-btn${full ? ' done' : ''}`, type: 'button', 'aria-current': String(i === st.phase), onClick: () => { st.phase = i; draw(); } }, h('span', {}, p.name, p.optional ? h('em', { class: 'opt-tag' }, 'Opcional') : null), h('small', {}, full ? '✓' : `${c}/${p.items.length}`));
       }));
 
       const items = P.items.map((raw, i) => {
@@ -71,7 +71,7 @@ export function mount(root, ctx) {
         h('div', { class: 'row between' }, h('div', { style: { minWidth: '240px', flex: '0 1 340px' } }, sel), h('div', { class: 'muted' }, flight ? `${flight.callsign || ''} ${flight.dep.icao || ''}→${flight.arr.icao || ''}` : 'Sin vuelo: el progreso se guarda igualmente')),
         h('div', { class: 'cl-layout' },
           panel('Fases', phases, { flush: true }),
-          panel(P.name, h('div', {}, items), { flush: true, actions: [h('span', { class: 'muted' }, prog), resetPhase, nextBtn] })),
+          panel(P.optional ? `${P.name} (opcional)` : P.name, h('div', {}, items), { flush: true, actions: [h('span', { class: 'muted' }, prog), resetPhase, nextBtn] })),
         h('div', { class: 'muted', style: { fontSize: '13.5px' } }, 'Checklists genéricas de ejemplo: adáptalas al manual de tu avión y de tu aerolínea editando data/checklists.json.')));
     }
     draw();
