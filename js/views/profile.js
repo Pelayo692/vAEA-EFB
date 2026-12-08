@@ -166,7 +166,7 @@ export function mount(root, ctx) {
         const [c] = has(r.landing) ? quality(r.landing) : [''];
         const d = r.when ? dateFmt.format(new Date(r.when)) : '';
         return h('li', {},
-          h('div', {}, h('b', {}, r.callsign || r.flight || 'Vuelo'), h('span', { class: 'pf-leg' }, r.dep || '—', icon('flight', 14), r.arr || '—'), h('small', {}, [d, `${fmtN(r.minutes / 60, 1)} h`].filter(Boolean).join(' · '))),
+          h('div', {}, h('b', {}, r.callsign || r.flight || 'Vuelo', h('span', { class: 'pf-leg' }, r.dep || '—', icon('flight', 14), r.arr || '—')), h('small', {}, [d, `${fmtN(r.minutes / 60, 1)} h`].filter(Boolean).join(' · '))),
           h('div', { class: 'pf-list-r' }, has(r.landing) ? h('span', { class: `chip ${c}` }, `${r.landing} fpm`) : null, h('span', { class: `chip st-${r.status}` }, r.status === 'accepted' ? `${fmtN(r.points)} pts` : r.status || '—')));
       })) : h('p', { class: 'muted' }, 'Todavía no hay vuelos.'));
 

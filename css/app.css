@@ -450,7 +450,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .pf-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .pf-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .pf-list li:first-child { border-top: 0; }
-.pf-list li b { display: block; font-size: 16px; } .pf-list li small { color: var(--muted); font-size: 13px; }
+.pf-list li b { display: block; font-size: 16px; } .pf-list li small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
 .pf-list-r { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .chip { padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--line); white-space: nowrap; }
 .chip.good { color: #2fbf7a; border-color: rgba(47,191,122,.4); } .chip.ok { color: #e7a93a; border-color: rgba(231,169,58,.4); } .chip.hard { color: #ea5b5b; border-color: rgba(234,91,91,.4); }
