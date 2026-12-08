@@ -40,11 +40,30 @@ export function mount(root, ctx) {
   map.fitBounds(line.getBounds(), { padding: [70, 70] });
 
   // Waypoints: círculos pequeños, con nombre al acercar el zoom.
+  // Radioayudas: VOR (hexágono con punto) y NDB (círculo punteado), con su frecuencia. Resto: círculo pequeño.
+  const navaid = (p) => {
+    const t = String(p.type || '').toLowerCase();
+    const n = parseFloat(String(p.freq || '').replace(',', '.'));
+    if (/vor|dme|tacan/.test(t)) return { kind: 'vor', freq: Number.isFinite(n) ? (n > 1000 ? n / 1000 : n).toFixed(2) : '' };
+    if (/ndb/.test(t)) return { kind: 'ndb', freq: Number.isFinite(n) ? String(Math.round(n > 100000 ? n / 1000 : n)) : '' };
+    return null;
+  };
+  const navSvg = (kind) => kind === 'vor'
+    ? `<svg viewBox="0 0 24 24" width="20" height="20"><polygon points="12,2.5 20.2,7.25 20.2,16.75 12,21.5 3.8,16.75 3.8,7.25" fill="#0a121a" stroke="${routeColor}" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="${routeColor}"/></svg>`
+    : `<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8.5" fill="#0a121a" stroke="${routeColor}" stroke-width="2" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="12" r="2" fill="${routeColor}"/></svg>`;
   const wps = route.pts.map((p, i) => {
     if (/^(TOC|TOD)$/i.test(p.ident || '')) return null; // de momento no se muestran
     const edge = i === 0 || i === route.pts.length - 1;
-    const m = L.circleMarker([p.lat, p.lon], { radius: edge ? 0 : 3.5, color: routeColor, weight: 2, fillColor: '#0a121a', fillOpacity: 1 }).addTo(map);
-    m.bindTooltip(h('span', {}, p.ident || ''), { permanent: true, direction: 'top', offset: [0, -4], className: 'wp-label', opacity: 1 });
+    const na = !edge && navaid(p);
+    let m, label;
+    if (na) {
+      m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'navaid-icon', html: navSvg(na.kind), iconSize: [20, 20], iconAnchor: [10, 10] }), keyboard: false, interactive: false }).addTo(map);
+      label = `${p.ident || ''}${na.freq ? ` ${na.freq}` : ''}`;
+    } else {
+      m = L.circleMarker([p.lat, p.lon], { radius: edge ? 0 : 3.5, color: routeColor, weight: 2, fillColor: '#0a121a', fillOpacity: 1 }).addTo(map);
+      label = p.ident || '';
+    }
+    m.bindTooltip(h('span', {}, label), { permanent: true, direction: 'top', offset: [0, na ? -10 : -4], className: 'wp-label', opacity: 1 });
     return m;
   }).filter(Boolean);
   const paintLabels = () => { const show = map.getZoom() >= 7; wps.forEach((m) => { const t = m.getTooltip(); if (t?.getElement?.()) t.getElement().style.display = show ? '' : 'none'; }); };

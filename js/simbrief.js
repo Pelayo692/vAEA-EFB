@@ -5,7 +5,7 @@ import { getJson } from './net.js';
 import { pick, num, arr, toMs } from './util.js';
 
 /** Sube cuando cambia cómo se interpreta el plan: así los planes guardados con una versión antigua se vuelven a leer. */
-export const OFP_VERSION = 4;
+export const OFP_VERSION = 5;
 
 export async function fetchOfp(username) {
   const user = String(username || '').trim();
@@ -67,6 +67,7 @@ export function normalizeOfp(j) {
     ident: String(pick(f, ['ident'], '')),
     name: String(pick(f, ['name'], '')),
     type: String(pick(f, ['type'], '')),
+    freq: String(pick(f, ['frequency'], '')),
     via: String(pick(f, ['via_airway'], '')),
     sidstar: String(pick(f, ['is_sid_star'], '')) === '1',
     altFt: num(pick(f, ['altitude_feet'])),

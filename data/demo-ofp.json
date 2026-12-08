@@ -126,7 +126,8 @@
     {
      "ident": "DM002",
      "name": "DM002",
-     "type": "wpt",
+     "type": "vor",
+     "frequency": "113.80",
      "via_airway": "SID",
      "is_sid_star": "1",
      "altitude_feet": "24000",
@@ -183,7 +184,8 @@
     {
      "ident": "DM004",
      "name": "DM004",
-     "type": "wpt",
+     "type": "ndb",
+     "frequency": "362",
      "via_airway": "DCT",
      "is_sid_star": "0",
      "altitude_feet": "34000",

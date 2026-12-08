@@ -6,7 +6,7 @@ export function buildRoute(flight) {
   let pts = [];
   if (ofp?.navlog?.length) {
     pts = ofp.navlog.filter((f) => f.lat !== null && f.lon !== null)
-      .map((f) => ({ ident: f.ident || '', via: f.via, lat: f.lat, lon: f.lon, altFt: f.altFt, stage: f.stage, sidstar: f.sidstar, ref: f }));
+      .map((f) => ({ ident: f.ident || '', via: f.via, type: f.type, freq: f.freq, lat: f.lat, lon: f.lon, altFt: f.altFt, stage: f.stage, sidstar: f.sidstar, ref: f }));
   }
   if (pts.length < 2 && flight?.posDep && flight?.posArr) {
     pts = [{ ident: flight.dep.icao, lat: flight.posDep.lat, lon: flight.posDep.lon }, { ident: flight.arr.icao, lat: flight.posArr.lat, lon: flight.posArr.lon }];
