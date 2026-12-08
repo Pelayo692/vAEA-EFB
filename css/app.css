@@ -704,3 +704,26 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-wts em { font-style: normal; font-family: var(--mono); font-weight: 700; } .fl-wts em small { color: var(--muted); font-weight: 600; }
 .fl-fchart { width: 100%; height: auto; } .fl-fchart text { font-size: 12px; fill: var(--muted); }
 @media (max-width: 700px) { .fl-fuel-h { grid-template-columns: 1fr auto; } .fl-fuel-h .fl-fbar { grid-column: 1 / -1; order: 3; } }
+
+/* Combustible: reparto en el orden en que se gasta, con llaves de "al aterrizar" y "mínimo con desvío" */
+.fl-fuel-h { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; }
+.fl-fuel-h b { font-size: 18px; font-family: inherit; } .fl-fuel-h small { color: var(--muted); font-weight: 600; display: block; margin-top: 2px; }
+.fl-fbar { position: relative; display: block; height: auto; margin: 0; padding: 40px 0 44px; }
+.fl-fb { display: flex; height: 38px; border-radius: 10px; overflow: hidden; gap: 2px; }
+.fl-fb .fs { display: grid; place-items: center; min-width: 4px; border-radius: 0; color: rgba(255,255,255,.92); font-size: 13px; font-weight: 800; font-family: var(--mono); }
+.fl-fb .fs:first-child { border-radius: 10px 0 0 10px; } .fl-fb .fs:last-child { border-radius: 0 10px 10px 0; }
+.fl-fb .fs.xtra, .fl-fb .fs.taxi { color: #08121c; }
+.fl-br { position: absolute; height: 12px; border: 2px solid var(--muted); }
+.fl-br em { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--text); font-family: var(--mono); }
+.fl-br.top { top: 18px; border-bottom: 0; border-radius: 6px 6px 0 0; } .fl-br.top em { bottom: 100%; margin-bottom: 4px; }
+.fl-br.bot { bottom: 18px; border-top: 0; border-radius: 0 0 6px 6px; border-color: var(--warn); } .fl-br.bot em { top: 100%; margin-top: 4px; color: var(--warn); }
+.fl-ftiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.ft { display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px; background: var(--bg-2, rgba(255,255,255,.04)); border: 1px solid var(--line); }
+.ft small { color: var(--muted); font-size: 12.5px; font-weight: 600; } .ft b { font-size: 20px; font-family: var(--mono); } .ft em { font-style: normal; color: var(--muted); font-size: 12px; }
+.ft.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); } .ft.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.fl-wtiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.wt { display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+.wt small { color: var(--muted); font-weight: 600; font-size: 12.5px; } .wt b { font-size: 24px; font-family: var(--mono); } .wt em { font-style: normal; color: var(--muted); font-size: 12.5px; }
+.wm { justify-self: start; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.wm.warn { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); } .wm.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
+.fl-fb .fs { font-style: normal; }
