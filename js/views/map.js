@@ -54,7 +54,9 @@ export function mount(root, ctx) {
     : `<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8.5" fill="#0a121a" stroke="${routeColor}" stroke-width="2" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="12" r="2" fill="${routeColor}"/></svg>`;
   const wps = route.pts.map((p, i) => {
     if (/^(TOC|TOD)$/i.test(p.ident || '')) return null; // de momento no se muestran
-    const edge = i === 0 || i === route.pts.length - 1;
+    // Solo el propio aeropuerto no lleva círculo: si el primer punto del plan es una ayuda o fijo (p. ej. SSY), se dibuja.
+    const isApt = /^apt/i.test(p.type || '') || p.ident === flight.dep.icao || p.ident === flight.arr.icao;
+    const edge = (i === 0 || i === route.pts.length - 1) && (isApt || !p.type);
     const na = !edge && navaid(p);
     let m, label;
     if (na) {
