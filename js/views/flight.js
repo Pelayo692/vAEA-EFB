@@ -2,10 +2,10 @@ import { h, icon, clear, svg, toast, append } from '../util.js';
 import { panel, empty, note, kvRows, limitRow, field, textInput } from '../ui.js';
 import { buildRoute, progress, findTod, windProfile } from '../nav.js';
 import { fmtWeight, fmtDur, fmtZ, fmtAlt, fmtNum, weightOut, wUnit, fmtPressure } from '../fmt.js';
-import { parseMetar, decodeWx, coverText, splitTaf, CATEGORY_LABEL } from '../metar.js';
+import { parseMetar, decodeWx, coverText, splitTaf, CATEGORY_LABEL, decodeMetarRows, metarMs } from '../metar.js';
 import { windComponents, runwayHeading } from '../calc.js';
 import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
-import { sameRwy } from '../atis.js';
+import { sameRwy, atisWeather } from '../atis.js';
 import { lang } from '../i18n.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
@@ -545,20 +545,41 @@ export function mount(root, ctx) {
 
   // ── Tiempo ─────────────────────────────────────────────────────────────────
   function tabTiempo(flight) {
-    const aps = airportsOf(flight);
+    const aps = airportsOf(flight), en = lang === 'en';
+    const det = (title, body, open) => h('details', { class: 'wx-det', open: open ? true : undefined }, h('summary', {}, title), body);
+    const tafBody = (t) => h('div', { class: 'stack' }, ...splitTaf(t).map((l) => h('div', { class: 'taf-line' }, l)));
     const cards = aps.map((ap) => {
       const raw = live?.metars?.[ap.icao] || ap.a?.metar, m = raw ? parseMetar(raw) : null, taf = live?.tafs?.[ap.icao] || ap.a?.taf;
-      if (!m) return panel('', empty(`Sin METAR de ${ap.icao}`, 'Este aeropuerto no publica METAR o la fuente no responde ahora mismo.'));
-      const cell = (l, v) => h('div', { class: 'wx-cell' }, h('small', {}, l), h('b', {}, v));
-      const cloud = m.cavok ? 'CAVOK' : m.clouds.length ? m.clouds.map((c) => `${coverText(c.cover)}${c.base_ft === null ? '' : ` ${fmtNum(c.base_ft)} ft`}`).join(' · ') : 'Sin nubes significativas';
-      return panel('', h('div', { class: 'stack' },
-        h('div', { class: 'row between' }, h('div', { class: 'row' }, h('b', { class: 'fl-icao sm' }, ap.icao), h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]), h('small', { class: 'muted' }, ap.label)), h('small', { class: 'muted' }, m.time ? `Observación ${m.time}` : '')),
-        h('div', { class: 'wx-grid' }, cell('Viento', windTxt(m)), cell('Visibilidad', visTxt(m)), cell('Techo', m.ceiling_ft === null ? 'Sin techo' : `${fmtNum(m.ceiling_ft)} ft`), cell('Temp. / rocío', m.temp === null ? '–' : `${m.temp}° / ${m.dew ?? '–'}°`), cell('QNH', m.qnh_hpa === null ? '–' : fmtPressure(m.qnh_hpa))),
-        h('div', { class: 'muted' }, [`Nubes: ${cloud}`, m.wx.length && `Fenómenos: ${m.wx.map(decodeWx).join(', ')}`].filter(Boolean).join(' · ')),
-        h('div', { class: 'raw' }, raw),
-        taf ? h('div', { class: 'stack' }, h('small', { class: 'muted' }, 'TAF'), ...splitTaf(taf).map((l) => h('div', { class: 'taf-line' }, l))) : null));
+      const planM = ap.a?.metar, planT = ap.a?.taf;
+      const atis = (live?.net?.[ap.icao]?.atis || []).map((x) => ({ x, w: atisWeather(x.text) }));
+      const info = rwyInfo(ap), cur = info?.code || '', plan = ap.a?.atisLetter || '';
+      const mm = raw && /\b(\d{2})(\d{4})Z\b/.exec(raw), ms = mm ? metarMs(+mm[1], `${mm[2].slice(0, 2)}:${mm[2].slice(2)}Z`) : null;
+            const fact = (l, v, warn) => (v ? h('div', { class: `wx-f${warn ? ' warn' : ''}` }, h('small', {}, l), h('b', {}, v)) : null);
+      const trl = (x) => { const r = /\bT(?:RL|L)\s*:?\s*(\d{2,3})/i.exec(x.text || ''); return r ? `FL${r[1]}` : '–'; };
+      const changed = plan && cur && plan !== cur;
+      return h('section', { class: 'wx-card' },
+        h('header', { class: 'wx-head' },
+          h('div', {}, h('b', { class: 'wx-icao' }, ap.icao), h('small', {}, `${ap.label}${ap.name ? ` · ${ap.name}` : ''}`)),
+          m ? h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]) : null),
+        raw
+          ? h('div', { class: 'wx-metar' }, h('code', {}, raw), h('small', {}, ms ? `Observado ${fmtZ(ms)} · ${ago(ms)}` : 'METAR actual'))
+          : h('div', { class: 'wx-metar none' }, h('small', {}, `Sin METAR de ${ap.icao}. Este aeropuerto no publica METAR o la fuente no responde ahora mismo.`)),
+        raw ? det('Decodificado', h('div', { class: 'wx-dec' }, ...decodeMetarRows(raw, en).map(([k, v]) => h('div', { class: 'wx-dr' }, h('code', {}, k), h('span', {}, v))))) : null,
+        taf ? det('TAF', tafBody(taf)) : null,
+        (planM && planM !== raw) || (planT && planT !== taf)
+          ? det('Según el plan (SimBrief)', h('div', { class: 'stack' }, planM && planM !== raw ? h('div', { class: 'raw' }, planM) : null, planT && planT !== taf ? tafBody(planT) : null)) : null,
+        atis.length ? h('div', { class: 'wx-atis' }, ...atis.map(({ x, w }) => h('div', { class: 'wx-ar' },
+          h('b', { class: 'wx-al' }, x.code || '?'),
+          h('span', { class: 'wx-ak' }, x.kind === 'dep' ? 'ATIS de salida' : x.kind === 'arr' ? 'ATIS de llegada' : 'ATIS'),
+          h('span', {}, w.time || '–'), h('span', {}, w.qnh_hpa ? `QNH ${w.qnh_hpa}` : '–'), h('span', {}, `TRL ${trl(x)}`)))) : null,
+        h('div', { class: 'wx-facts' },
+          fact('Elevación', ap.a?.elevFt != null ? `${fmtNum(ap.a.elevFt)} ft` : null),
+          fact('Altitud de transición', ap.a?.transAlt ? `${fmtNum(ap.a.transAlt)} ft` : null),
+          fact('Pista planificada', ap.a?.rwy || null),
+          fact('ATIS', plan || cur ? (changed ? `${plan} → ${cur}` : cur || plan) : null, changed)),
+        changed ? h('p', { class: 'wx-warn' }, `El ATIS ahora es ${cur}; el plan se hizo con ${plan}. Revisa pista y QNH antes de calcular.`) : null);
     });
-    return h('div', { class: 'stack' }, h('div', { class: 'grid two' }, ...cards),
+    return h('div', { class: 'stack' }, h('div', { class: 'wx-cards' }, ...cards),
       h('div', { class: 'row' }, h('a', { class: 'btn ghost small', href: '#/tiempo' }, icon('cloud', 16), 'Abrir la app del tiempo')));
   }
 

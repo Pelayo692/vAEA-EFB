@@ -5,7 +5,7 @@ import { getJson } from './net.js';
 import { pick, num, arr, toMs } from './util.js';
 
 /** Sube cuando cambia cómo se interpreta el plan: así los planes guardados con una versión antigua se vuelven a leer. */
-export const OFP_VERSION = 7;
+export const OFP_VERSION = 8;
 
 export async function fetchOfp(username) {
   const user = String(username || '').trim();
@@ -37,6 +37,7 @@ const airport = (a) => ({
   rwy: String(pick(a, ['plan_rwy', 'runway'], '')),
   metar: String(pick(a, ['metar'], '')),
   taf: String(pick(a, ['taf'], '')),
+  transAlt: num(pick(a, ['trans_alt'])), transLevel: num(pick(a, ['trans_level'])), atisLetter: String(pick(a, ['atis_letter'], '')).toUpperCase(),
 });
 
 function normalizeTlr(t) {

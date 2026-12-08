@@ -372,4 +372,13 @@ export const EN = {
   'Red online (VATSIM)': 'Online network (VATSIM)', 'Seguir al avión al abrir el mapa': 'Follow the aircraft when opening the map', 'Mapa oscuro': 'Dark map',
   'También se cambian desde los botones del propio mapa.': 'You can also change these from the buttons on the map itself.',
   'Qué se ve al abrir el mapa. Desde el botón del globo del mapa puedes cambiarlo en cualquier momento. IVAO: en desarrollo.': 'What is shown when the map opens. You can change it any time from the globe button on the map. IVAO: in development.',
+  "Decodificado": "Decoded",
+  "Según el plan (SimBrief)": "As planned (SimBrief)",
+  "ATIS de salida": "Departure ATIS",
+  "ATIS de llegada": "Arrival ATIS",
+  "Altitud de transición": "Transition altitude",
+  "Pista planificada": "Planned runway",
+  "Elevación": "Elevation",
+  "METAR actual": "Current METAR",
+  "CAVOK: visibilidad de 10 km o más, sin nubes bajo 5.000 ft y sin fenómenos significativos": "CAVOK: visibility 10 km or more, no cloud below 5,000 ft, no significant weather",
 };

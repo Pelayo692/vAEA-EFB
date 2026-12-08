@@ -113,3 +113,48 @@ export function splitTaf(raw) {
   if (!t) return [];
   return t.replace(/\s(?=(BECMG|TEMPO|FM\d{6}|PROB\d{2}\b))/g, '\n').split('\n');
 }
+
+/** Hora (ms) a la que se observó un METAR/ATIS "ddhhmmZ" o "hh:mmZ" (el día más reciente que no sea futuro). */
+export function metarMs(day, time, now = Date.now()) {
+  const m = /^(\d{2}):(\d{2})Z$/.exec(String(time || ''));
+  if (!m) return null;
+  const n = new Date(now);
+  let t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), day || n.getUTCDate(), +m[1], +m[2]);
+  if (t > now + 3600e3) t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - (day ? 1 : 0), day || n.getUTCDate() - 1, +m[1], +m[2]);
+  return t;
+}
+
+const COVER_EN = { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Vertical visibility' };
+const num = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+/** METAR palabra a palabra: [código, explicación]. Idioma 'es' o 'en' (escrito aquí, sin pasar por el diccionario). */
+export function decodeMetarRows(raw, en = false) {
+  const t = String(raw || '').trim().split(/\s+/).filter(Boolean);
+  const T = (es, e) => (en ? e : es);
+  const rows = [];
+  for (let i = 0; i < t.length; i++) {
+    const k = t[i]; let m;
+    if (k === 'METAR') rows.push([k, T('Informe rutinario', 'Routine report')]);
+    else if (k === 'SPECI') rows.push([k, T('Informe especial', 'Special report')]);
+    else if (k === 'COR') rows.push([k, T('Corregido', 'Corrected')]);
+    else if (k === 'AUTO') rows.push([k, T('Observación automática', 'Automatic observation')]);
+    else if (i <= 1 && /^[A-Z]{4}$/.test(k)) rows.push([k, T(`Estación ${k}`, `Station ${k}`)]);
+    else if ((m = /^(\d{2})(\d{2})(\d{2})Z$/.exec(k))) rows.push([k, T(`Observado el día ${+m[1]} a las ${m[2]}:${m[3]} UTC`, `Observed on the ${+m[1]}th at ${m[2]}:${m[3]} UTC`)]);
+    else if ((m = /^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?(KT|MPS|KMH)$/.exec(k))) {
+      const u = m[4] === 'KT' ? 'kt' : m[4] === 'MPS' ? 'm/s' : 'km/h';
+      rows.push([k, (m[1] === 'VRB' ? T(`Viento variable a ${+m[2]} ${u}`, `Variable wind at ${+m[2]} ${u}`) : T(`Viento de ${m[1]}° a ${+m[2]} ${u}`, `Wind from ${m[1]}° at ${+m[2]} ${u}`)) + (m[3] ? T(`, rachas de ${+m[3]} ${u}`, `, gusting ${+m[3]} ${u}`) : '')]);
+    } else if ((m = /^(\d{3})V(\d{3})$/.exec(k))) rows.push([k, T(`Dirección variable entre ${m[1]}° y ${m[2]}°`, `Direction varying between ${m[1]}° and ${m[2]}°`)]);
+    else if (k === 'CAVOK') rows.push([k, T('CAVOK: visibilidad de 10 km o más, sin nubes bajo 5.000 ft y sin fenómenos significativos', 'CAVOK: visibility 10 km or more, no cloud below 5,000 ft, no significant weather')]);
+    else if (/^\d{4}$/.test(k)) rows.push([k, +k >= 9999 ? T('Visibilidad de 10 km o más', 'Visibility 10 km or more') : T(`Visibilidad de ${num(+k)} m`, `Visibility ${num(+k)} m`)]);
+    else if ((m = /^(FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?$/.exec(k))) rows.push([k, `${en ? COVER_EN[m[1]] : COVER_ES[m[1]]} ${T('a', 'at')} ${num(+m[2] * 100)} ft${m[3] ? (m[3] === 'CB' ? T(' (cumulonimbos)', ' (cumulonimbus)') : T(' (cúmulos torreados)', ' (towering cumulus)')) : ''}`]);
+    else if (k === 'NSC' || k === 'SKC' || k === 'NCD') rows.push([k, T('Sin nubes significativas', 'No significant cloud')]);
+    else if (WX_RE.test(k)) rows.push([k, en ? k : decodeWx(k)]);
+    else if ((m = /^(M?\d{2})\/(M?\d{2})?$/.exec(k))) { const n = (x) => (x ? (x.startsWith('M') ? -x.slice(1) : +x) : null); rows.push([k, T(`Temperatura ${n(m[1])} °C, punto de rocío ${n(m[2]) ?? '–'} °C`, `Temperature ${n(m[1])} °C, dew point ${n(m[2]) ?? '–'} °C`)]); }
+    else if ((m = /^Q(\d{4})$/.exec(k))) rows.push([k, T(`QNH ${+m[1]} hPa`, `QNH ${+m[1]} hPa`)]);
+    else if ((m = /^A(\d{4})$/.exec(k))) rows.push([k, T(`Altímetro ${(m[1] / 100).toFixed(2)} inHg`, `Altimeter ${(m[1] / 100).toFixed(2)} inHg`)]);
+    else if (k === 'NOSIG') rows.push([k, T('Sin cambios significativos en las próximas 2 horas', 'No significant change expected in the next two hours')]);
+    else if (k === 'BECMG' || k === 'TEMPO') rows.push([k, k === 'BECMG' ? T('Tendencia: cambio gradual', 'Trend: becoming') : T('Tendencia: temporalmente', 'Trend: temporarily')]);
+    else if (k === 'RMK') { rows.push([k, T('Observaciones', 'Remarks')]); break; }
+  }
+  return rows;
+}

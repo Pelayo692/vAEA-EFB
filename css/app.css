@@ -766,3 +766,32 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-fphases { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
 .fp { display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); border-top: 3px solid var(--pc); background: var(--surface); }
 .fp small { color: var(--pc); font-weight: 700; font-size: 13px; } .fp b { font-size: 20px; font-family: var(--mono); } .fp em { font-style: normal; color: var(--muted); font-size: 12.5px; }
+
+/* Meteorología: tarjetas por aeropuerto */
+.wx-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+.wx-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.wx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.wx-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wx-icao { font-size: 26px; letter-spacing: .04em; line-height: 1; }
+.wx-head small, .wx-metar small { color: var(--muted); }
+.wx-metar { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: var(--bg, rgba(127,127,127,.08)); border-left: 3px solid var(--accent); }
+.wx-metar code { font-family: var(--mono); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.wx-metar.none { border-left-color: var(--line); }
+.wx-det { border-top: 1px solid var(--line); padding-top: 10px; }
+.wx-det summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+.wx-det summary::-webkit-details-marker { display: none; }
+.wx-det summary::after { content: '+'; color: var(--muted); font-weight: 400; }
+.wx-det[open] summary::after { content: '–'; }
+.wx-det > :not(summary) { margin-top: 10px; }
+.wx-dec { display: grid; gap: 6px; }
+.wx-dr { display: grid; grid-template-columns: 92px 1fr; gap: 10px; font-size: 14px; }
+.wx-dr code { font-family: var(--mono); color: var(--accent); }
+.wx-atis { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.wx-ar { display: grid; grid-template-columns: 28px 1fr auto auto auto; gap: 10px; align-items: center; font-size: 14px; }
+.wx-al { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; }
+.wx-ak { color: var(--muted); }
+.wx-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.wx-f { display: flex; flex-direction: column; gap: 2px; }
+.wx-f small { color: var(--muted); }
+.wx-f.warn b { color: var(--warn, #d9822b); }
+.wx-warn { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(217,130,43,.14); font-size: 14px; }
