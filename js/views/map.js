@@ -126,20 +126,37 @@ export function mount(root, ctx) {
   const layers = () => store.get().settings.netLayers || {};
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const BADGE = { DEL: ['D', 'del'], GND: ['G', 'gnd'], TWR: ['T', 'twr'], ATIS: ['A', 'atis'] };
+  // Etiqueta con indicativo y frecuencia: en el borde norte de cada aproximación y en la parte visible de cada centro.
+  const labelGroup = L.layerGroup().addTo(map);
+  let areaLabels = [];
+  const placeLabels = () => {
+    labelGroup.clearLayers();
+    const v = map.getBounds();
+    areaLabels.forEach(({ poly, text, kind }) => {
+      const bb = poly.getBounds();
+      const w = Math.max(bb.getWest(), v.getWest()), e = Math.min(bb.getEast(), v.getEast()), so = Math.max(bb.getSouth(), v.getSouth()), n = Math.min(bb.getNorth(), v.getNorth());
+      if (w >= e || so >= n) return;
+      const at = kind === 'app' ? [Math.min(bb.getNorth(), v.getNorth() - (v.getNorth() - v.getSouth()) * 0.03), Math.min(Math.max(bb.getCenter().lng, v.getWest()), v.getEast())] : [so + (n - so) * 0.1, (w + e) / 2];
+      L.marker(at, { icon: L.divIcon({ className: '', html: `<div class="net-freq ${kind}">${esc(text)}</div>`, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: 250 }).addTo(labelGroup);
+    });
+  };
+  map.on('moveend', placeLabels);
+  const areaLabel = (poly, text, kind) => { areaLabels.push({ poly, text, kind }); return poly; };
   const paintAreas = async () => {
-    areaGroup.clearLayers();
+    areaGroup.clearLayers(); areaLabels = []; placeLabels();
     const on = layers();
     if (!netData || !(on.app || on.ctr)) return;
     const areas = await loadAreas();
     if (!areas) return;
     if (on.ctr) netData.centers.forEach((c) => {
       const polys = firFor(c.call, areas.fir);
-      if (polys) L.polygon(polys, { color: '#3ddc84', weight: 1, opacity: 0.7, fillColor: '#3ddc84', fillOpacity: 0.16, interactive: false }).addTo(areaGroup);
+      if (polys) areaLabel(L.polygon(polys, { color: '#3ddc84', weight: 1, opacity: 0.7, fillColor: '#3ddc84', fillOpacity: 0.16, interactive: false }).addTo(areaGroup), `${c.call.replace(/_CTR$|_FSS$/, '')} ${c.freq}`, 'ctr');
     });
     if (on.app) netData.approach.forEach((a) => {
       const polys = traconFor(a.call, areas.tr);
-      if (polys) L.polygon(polys, { color: '#ff9a2e', weight: 2, opacity: 0.95, fill: false, interactive: false }).addTo(areaGroup);
+      if (polys) areaLabel(L.polygon(polys, { color: '#ff9a2e', weight: 2, opacity: 0.95, fill: false, interactive: false }).addTo(areaGroup), `${a.call.replace(/_(APP|DEP)$/, '')} ${a.call.endsWith('_DEP') ? 'DEP' : 'APP'} ${a.freq}`, 'app');
     });
+    placeLabels();
   };
   const paintNet = () => {
     netGroup.clearLayers();

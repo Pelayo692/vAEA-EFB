@@ -489,3 +489,5 @@ main.opening { animation: app-open .22s var(--ease); }
 .nb { font-style: normal; font-weight: 800; font-size: 11px; line-height: 16px; min-width: 16px; text-align: center; border-radius: 3px; color: #fff; padding: 0 2px; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .nb.del { background: #2f7bf5; } .nb.gnd { background: #2fae5a; } .nb.twr { background: #e5342d; } .nb.atis { background: #f2a516; color: #261a00; }
 .net-pilot svg { width: 18px; height: 18px; fill: #4f8dff; stroke: #0a121a; stroke-width: .8; }
+.net-freq { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: rgba(8,16,24,.85); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+.net-freq.app { color: #ffb15c; } .net-freq.ctr { color: #6cf0a4; }
