@@ -75,3 +75,6 @@ export function windByLevel(navlog, planFl = null) {
 
 /** El OFP da la altitud/nivel de transición en pies (13000) o ya como nivel (140). Devuelve pies. */
 export const transFt = (v) => (!Number.isFinite(v) || v <= 0 ? null : v < 1000 ? v * 100 : v);
+
+/** MORA en pies. SimBrief la da ya en pies (6800); por si alguna vez viniera en centenas (68), se corrige. */
+export const moraFt = (v) => (!Number.isFinite(v) || v <= 0 ? null : v < 1000 ? v * 100 : v);

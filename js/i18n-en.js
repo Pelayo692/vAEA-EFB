@@ -62,7 +62,7 @@ export const EN = {
   'Mínimo': 'Minimum',
   'Reparto del combustible': 'Fuel breakdown',
   'Unidad': 'Unit',
-  'ETO se calcula desde el despegue previsto del plan. MORA es la altitud mínima de la zona, en cientos de pies. En Plan se ve el combustible a bordo previsto en cada punto y, debajo, el mínimo.': 'ETO is calculated from the planned takeoff. MORA is the minimum altitude of the area, in hundreds of feet. Plan shows the planned fuel on board at each point and, below it, the minimum.',
+  'ETO se calcula desde el despegue previsto del plan. MORA es la altitud mínima de la zona, en pies. En Plan se ve el combustible a bordo previsto en cada punto y, debajo, el mínimo.': 'ETO is calculated from the planned takeoff. MORA is the minimum altitude of the area, in feet. Plan shows the planned fuel on board at each point and, below it, the minimum.',
   'Evento': 'Event',
   'Programado': 'Scheduled',
   'Real': 'Actual',
@@ -482,4 +482,6 @@ export const EN = {
   "viento de cara": "headwind",
   "escalón": "step climb",
   "escalones": "step climbs",
+  "Aerovía": "Airway",
+  "MORA es la altitud mínima de la zona, en pies.": "MORA is the minimum altitude of the area, in feet.",
 };

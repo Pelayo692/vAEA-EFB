@@ -7,7 +7,7 @@ import { windComponents, runwayHeading } from '../calc.js';
 import { metarSource } from '../wx.js';
 import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
 import { sameRwy, atisWeather } from '../atis.js';
-import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt } from '../levels.js';
+import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt, moraFt } from '../levels.js';
 import { lang } from '../i18n.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
@@ -394,9 +394,9 @@ export function mount(root, ctx) {
     // Terreno (MORA por tramo)
     let terr = '';
     pts.forEach((p, i) => {
-      const m = p.ref?.mora; if (i === 0 || m === null || m === undefined) return;
+      const m = moraFt(p.ref?.mora); if (i === 0 || m === null) return;
       const x0 = Math.max(L, X(pts[i - 1].cum)), x1 = Math.min(W - R, X(p.cum)); if (x1 <= x0) return;
-      terr += `${terr ? 'L' : 'M'}${x0.toFixed(1)} ${base} L${x0.toFixed(1)} ${Y(m * 100).toFixed(1)} L${x1.toFixed(1)} ${Y(m * 100).toFixed(1)} L${x1.toFixed(1)} ${base} `;
+      terr += `${terr ? 'L' : 'M'}${x0.toFixed(1)} ${base} L${x0.toFixed(1)} ${Y(m).toFixed(1)} L${x1.toFixed(1)} ${Y(m).toFixed(1)} L${x1.toFixed(1)} ${base} `;
     });
     const grid = []; const step = top > 30000 ? 10000 : 5000;
     for (let ft = 0; ft <= top; ft += step) grid.push(svg('g', {}, svg('line', { x1: L, x2: W - R, y1: Y(ft), y2: Y(ft), class: 'pf-grid' }), svg('text', { x: L - 8, y: Y(ft) + 4, 'text-anchor': 'end', class: 'pf-ax' }, ft ? fl3(ft) : 'GND')));
@@ -455,10 +455,10 @@ export function mount(root, ctx) {
       const f = best.ref || {}, t = tailOf(f), x = X(best.cum);
       cursor.setAttribute('x1', x); cursor.setAttribute('x2', x); cursor.style.display = ''; dot.setAttribute('cx', x); dot.setAttribute('cy', Y(best.altFt)); dot.style.display = '';
       clear(tip);
-      tip.append(h('b', {}, best.ident, best.via && best.via !== 'DCT' ? h('small', {}, ` ${best.via}`) : null), h('div', {}, fmtAlt(best.altFt)),
-        f.mora ? h('div', { class: 'warn-t' }, `MORA ${fmtNum(f.mora * 100)} ft`) : null,
+      tip.append(...[h('b', {}, best.ident), best.via && best.via !== 'DCT' ? h('small', {}, best.via === 'SID' || best.via === 'STAR' ? best.via : `Aerovía ${best.via}`) : null, h('div', {}, fmtAlt(best.altFt)),
+        moraFt(f.mora) ? h('div', { class: 'warn-t' }, `MORA ${fmtNum(moraFt(f.mora))} ft`) : null,
         h('div', {}, `${wd(f)}${t === null ? '' : ` · ${t >= 0 ? 'cola' : 'de cara'} ${fmtNum(Math.abs(Math.round(t)))} kt`}`),
-        f.oat !== null && f.oat !== undefined ? h('div', {}, `${f.oat > 0 ? 'P' : 'M'}${Math.abs(Math.round(f.oat))} °C`) : null, f.eteTotS ? h('small', {}, `${fmtDur(f.eteTotS)} desde el despegue`) : null);
+        f.oat !== null && f.oat !== undefined ? h('div', {}, `${f.oat > 0 ? 'P' : 'M'}${Math.abs(Math.round(f.oat))} °C`) : null, f.eteTotS ? h('small', {}, `${fmtDur(f.eteTotS)} desde el despegue`) : null].filter(Boolean));
       tip.hidden = false;
       const rr = wrap.getBoundingClientRect(), px = e.clientX - rr.left, flip = px > rr.width * 0.62;
       tip.style.left = `${flip ? px - 16 : px + 16}px`; tip.style.transform = flip ? 'translateX(-100%)' : 'none'; tip.style.top = '84px';
@@ -596,7 +596,7 @@ export function mount(root, ctx) {
         h('td', { class: 'dim' }, f.distLeg ? fmtNum(f.distLeg) : '–'), h('td', {}, h('b', {}, fmtNum(Math.max(0, total - cum)))),
         h('td', { class: 'dim' }, f.eteLegS !== null ? fmtDur(f.eteLegS) : '–'), h('td', {}, h('b', {}, f.eteTotS !== null ? fmtDur(f.eteTotS) : '–')),
         h('td', { class: 'dim' }, eto(f.eteTotS)), h('td', {}, h('b', {}, f.altFt !== null ? fmtAlt(f.altFt) : '–')),
-        h('td', { class: 'warn-t' }, f.mora !== null && f.mora !== undefined ? fmtNum(f.mora) : ''),
+        h('td', { class: 'warn-t' }, moraFt(f.mora) ? fmtNum(moraFt(f.mora)) : ''),
         h('td', { class: 'dim' }, `${wv}${oat}`, isa ? h('small', {}, isa) : null),
         h('td', { class: 'dim' }, f.fuelLeg !== null && f.fuelLeg !== undefined ? kt(f.fuelLeg) : '–'),
         h('td', {}, h('b', {}, f.fuelRem !== null && f.fuelRem !== undefined ? kt(f.fuelRem) : '–'), f.fuelMin ? h('small', {}, `MIN ${kt(f.fuelMin)}`) : null));
@@ -604,7 +604,7 @@ export function mount(root, ctx) {
     const heads = ['Fijo', 'Aerovía', 'FIR', 'Tramo NM', 'Falta NM', 'Tramo', 'ETE', 'ETO', 'Nivel', 'MORA', 'Viento · OAT', 'Consumo', 'Plan'];
     return h('section', { class: 'fl-navlog' }, h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-navlog-t' },
       h('thead', {}, h('tr', {}, heads.map((x, i) => h('th', { class: i === 0 ? 'l' : '' }, x)))), h('tbody', {}, rows))),
-      note('ETO se calcula desde el despegue previsto del plan. MORA es la altitud mínima de la zona, en cientos de pies. En Plan se ve el combustible a bordo previsto en cada punto y, debajo, el mínimo.'));
+      note('ETO se calcula desde el despegue previsto del plan. MORA es la altitud mínima de la zona, en pies. En Plan se ve el combustible a bordo previsto en cada punto y, debajo, el mínimo.'));
   }
 
   function fuelTab(flight) {
