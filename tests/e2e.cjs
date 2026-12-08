@@ -72,7 +72,8 @@ const watch = (page, errors) => {
     await page.getByText('Probar en modo demostración').click();
     await page.waitForSelector('.app-grid');
     check('inicio: 7 aplicaciones como iconos', (await page.locator('.app-icon').count()) === 7);
-    check('inicio: widget con el vuelo actual', /MAV1234/.test(await page.locator('.home-widget').innerText()));
+    check('inicio: chip con el vuelo actual', /MAV1234/.test(await page.locator('.home-chip').innerText()));
+    check('inicio: sin dock ni widgets', (await page.locator('.home-widget, .dock').count()) === 0);
     check('inicio: sin botón de inicio estando en inicio', !(await page.locator('.home-btn').isVisible()));
     await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/02a-inicio.png` });
     await openApp(page, 'vuelo');
