@@ -6,6 +6,7 @@ import { loadPilot, loadBookings, checkVa, loadPilotStats, loadRankName, rankFor
 import { fetchOfp, normalizeOfp, flightFromOfp, mergeOfp, ofpMatches } from './simbrief.js';
 import { fetchAirportPos } from './wx.js';
 import { telemetry } from './telemetry.js';
+import { startCloudSync, stopCloudSync } from './cloud.js';
 import { toast } from './util.js';
 
 /** Tras iniciar sesión: perfil (con comprobación de VA) + reservas. */
@@ -20,6 +21,7 @@ export async function bootSession() {
   if (!store.get().settings.simbriefUser && pilot.simbriefUser) store.setSettings({ simbriefUser: pilot.simbriefUser });
   await refreshBookings({ silent: true });
   startAutoSimbrief();
+  startCloudSync(); // en segundo plano: preferencias del piloto
   loadStats(pilot); // en segundo plano: no retrasa la entrada
 }
 
@@ -192,6 +194,7 @@ export async function startDemo() {
 }
 
 export function endSession() {
+  stopCloudSync();
   logout();
   telemetry.stop();
   store.set({ demo: false, pilot: null, bookings: [], flight: null });

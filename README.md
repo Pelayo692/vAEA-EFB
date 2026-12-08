@@ -110,3 +110,19 @@ todos los cálculos, las siete vistas, diseño sin desbordes en móvil y tablet,
 4. **Cálculos:** son aproximaciones para simulación (ISA, regla de 3°, etc.), **no para navegación real**. La velocidad de
    despegue/aterrizaje y la longitud de pista necesaria se toman del FMS o del informe de pista de SimBrief (TLR); la
    EFB no las inventa.
+
+## Preferencias del piloto en cualquier navegador (opcional)
+
+Sin esto, la foto de perfil, el fondo del iPad, el idioma, el tema y demás ajustes se guardan solo en cada navegador.
+Con el servicio de `worker/sync-worker.js` (Cloudflare Workers + KV, gratis) siguen al piloto allá donde entre con vAMSYS.
+El Worker no guarda contraseñas: identifica al piloto preguntando a vAMSYS con su propio token, así que nadie puede
+leer ni cambiar las preferencias de otro.
+
+1. En Cloudflare → *Workers & Pages* → *Create* → *Worker*; pega el contenido de `worker/sync-worker.js` y despliega.
+2. *Storage & Databases* → *KV* → crea un espacio llamado `efb-prefs`.
+3. En el Worker → *Settings* → *Bindings* → añade un KV con nombre de variable **`PREFS`** apuntando a `efb-prefs`.
+4. En *Settings* → *Variables*: `ALLOWED_ORIGIN` = dirección de la EFB (`https://pelayo692.github.io`; sin ruta final) y,
+   opcional, `AIRLINE_ID` = `7521` para que solo entren pilotos de tu VA.
+5. Copia la URL del Worker (`https://…workers.dev`) en `js/config.js` → `sync: { url: '…' }`.
+
+Pruebas del servicio: `node --test tests/worker.test.mjs`.

@@ -13,6 +13,8 @@ function commit(data) {
   try { if (data) localStorage.setItem(KEY, data); else localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
   subs.forEach((fn) => fn(data));
 }
+/** Aplica una foto recibida de la nube. */
+export function importAvatar(data) { commit(typeof data === 'string' && data.startsWith('data:image/') ? data : ''); }
 export function clearAvatar() { commit(''); }
 
 /** Recorta la foto al centro, 320×320 px, JPEG. */

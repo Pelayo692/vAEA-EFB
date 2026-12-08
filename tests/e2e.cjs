@@ -266,6 +266,56 @@ const watch = (page, errors) => {
   }
   CONFIG_PATCH = null;
 
+  // ── 3b. Preferencias del piloto en la nube: foto, fondo y ajustes siguen al piloto entre navegadores ──
+  {
+    CONFIG_PATCH = (src) => src.replace(/clientId: '[^']*'/, "clientId: 'test-client-123'").replace("sync: { url: '' }", "sync: { url: 'https://sync.test' }");
+    let saved = null, puts = 0; const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const mk = async () => {
+      const { ctx, errors } = await newCtx(browser);
+      await ctx.route(/vamsys\.io\/oauth\/authorize/, (r) => r.fulfill({ status: 302, headers: { location: `${BASE}/?code=abc&state=${new URL(r.request().url()).searchParams.get('state')}` } }));
+      await ctx.route(/vamsys\.io\/oauth\/token/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ access_token: 'tok-sync', refresh_token: 'r', expires_in: 3600, token_type: 'Bearer' }) }));
+      await ctx.route(/vamsys\.io\/api\/v3\/pilot\/.*/, (r) => {
+        if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+        const p = new URL(r.request().url()).pathname; const j = (o) => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
+        if (p.endsWith('/user')) return j({ data: { id: 1, pilot: { airline_id: 7521 } } });
+        if (p.endsWith('/profile')) return j({ data: { id: 2, username: 'AEA0001', airline_id: 7521, rank: { name: 'Staff', honorary_rank: true } } });
+        if (p.endsWith('/bookings')) return j({ data: [] });
+        return j({ data: [], meta: { next_cursor: null } });
+      });
+      await ctx.route(/sync\.test\/prefs/, (r) => {
+        const m = r.request().method();
+        if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+        if (r.request().headers()['authorization'] !== 'Bearer tok-sync') return r.fulfill({ status: 401, headers: cors, body: '{}' });
+        if (m === 'PUT') { saved = JSON.parse(r.request().postData()); puts++; return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: '{"ok":true}' }); }
+        return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(saved || {}) });
+      });
+      const page = await ctx.newPage(); watch(page, errors);
+      await page.goto(BASE + '/'); await page.waitForSelector('.login-card'); await page.locator('.login-card .btn.primary').click();
+      await page.waitForSelector('.app-grid'); await page.waitForTimeout(600);
+      return { ctx, page, errors };
+    };
+    const PIX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const A = await mk();
+    await A.page.evaluate(async (px) => {
+      const { store } = await import('/js/store.js'); const { importAvatar } = await import('/js/avatar.js'); const { importWallpaper } = await import('/js/wallpaper.js');
+      store.setSettings({ theme: 'day', landingN: '20' }); importAvatar(px); importWallpaper({ kind: 'preset', id: 'sunset' });
+    }, PIX);
+    await A.page.waitForTimeout(2600);
+    check('sync: sube foto, fondo y ajustes a la nube', puts >= 1 && saved?.avatar === PIX && saved?.settings?.theme === 'day' && saved?.settings?.landingN === '20');
+    const B = await mk();
+    await B.page.waitForTimeout(600);
+    const got = await B.page.evaluate(async () => {
+      const { store } = await import('/js/store.js'); const { getAvatar } = await import('/js/avatar.js'); const { getWallpaper } = await import('/js/wallpaper.js');
+      return { theme: store.get().settings.theme, n: store.get().settings.landingN, avatar: getAvatar(), wp: getWallpaper() };
+    });
+    check('sync: otro navegador recibe la foto de perfil', got.avatar === PIX);
+    check('sync: otro navegador recibe los ajustes', got.theme === 'day' && got.n === '20');
+    check('sync: otro navegador recibe el fondo', got.wp?.id === 'sunset');
+    check('sync: sin errores', A.errors.length + B.errors.length === 0, [...A.errors, ...B.errors].join(' || '));
+    await A.ctx.close(); await B.ctx.close();
+  }
+  CONFIG_PATCH = null;
+
   // ── 4. SimBrief automático con una reserva real de vAMSYS (solo ids, sin ICAO) ──
   for (const scenario of ['coincide', 'otro-plan']) {
     CONFIG_PATCH = (src) => src.replace(/clientId: '[^']*'/, "clientId: 'test-client-123'");

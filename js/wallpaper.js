@@ -39,6 +39,8 @@ function commit(w) {
 
 export function setPreset(id) { return commit({ kind: 'preset', id }); }
 export function clearWallpaper() { return commit({ kind: 'preset', id: 'aea' }); }
+/** Aplica un fondo recibido de la nube (ya viene reducido). */
+export function importWallpaper(w) { if (w && (w.kind === 'preset' || (w.kind === 'image' && typeof w.data === 'string'))) commit(w.kind === 'image' ? { kind: 'image', data: w.data } : { kind: 'preset', id: String(w.id || 'aea') }); }
 export function onWallpaper(fn) { subs.add(fn); return () => subs.delete(fn); }
 
 /** Reduce la foto (lado largo 1920 px, JPEG) para que quepa en el almacenamiento del navegador. */
