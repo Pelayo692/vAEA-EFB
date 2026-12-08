@@ -674,7 +674,7 @@ export function mount(root, ctx) {
     }
   }
 
-  const TABS = [['resumen', 'Resumen'], ['horarios', 'Horarios'], ['plan', 'Plan'], ['enruta', 'En ruta'], ['pistas', 'Pistas'], ['tiempo', 'Tiempo'], ['briefing', 'Briefing']];
+  const TABS = [['resumen', 'Resumen'], ['horarios', 'Horarios'], ['plan', 'Plan'], ['enruta', 'En ruta'], ['pistas', 'Pistas'], ['tiempo', 'Meteorología'], ['briefing', 'Briefing']];
 
   function paintTab() {
     const flight = store.get().flight;
