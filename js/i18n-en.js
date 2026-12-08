@@ -1,6 +1,10 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  'Pasa el ratón o el dedo por el gráfico para ver el combustible en cada punto.': 'Move the mouse or your finger over the chart to see the fuel at each point.',
+  'por recorrer': 'to go',
+  'Hasta el descenso': 'Until descent',
+  'Resto': 'Rest',
   'Hoy puedes despegar con': 'Today you can take off with',
   'como mucho: más haría pasar el peso máximo de aterrizaje': 'at most: more would exceed the maximum landing weight',
   'Ver todas las columnas': 'Show all columns',

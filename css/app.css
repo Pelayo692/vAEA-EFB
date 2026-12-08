@@ -728,3 +728,9 @@ main.opening { animation: app-open .22s var(--ease); }
 .wm.warn { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); } .wm.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
 .fl-fb .fs { font-style: normal; }
 
+
+.fl-fchart .ph { fill: var(--muted); font-size: 12px; font-weight: 700; } .fl-fchart .ends { fill: var(--text); font-size: 13px; font-weight: 700; font-family: var(--mono); }
+.fl-fchart { touch-action: pan-y; cursor: crosshair; }
+.fl-fread { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; min-height: 24px; font-size: 14px; color: var(--muted); } .fl-fread > b:first-child { font-size: 16px; color: var(--text); font-family: var(--mono); }
+.fl-fread b.a { color: var(--accent); font-family: var(--mono); } .fl-fread b.r { color: var(--bad); font-family: var(--mono); } .fl-fread b.g { color: var(--ok); font-family: var(--mono); }
+.fs.gap { background: color-mix(in srgb, var(--ok) 30%, transparent); }

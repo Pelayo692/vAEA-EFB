@@ -461,21 +461,53 @@ export function mount(root, ctx) {
     return h('div', { class: 'stack' }, top, wts, fuelChart(o, v, unit));
   }
 
-  /** Combustible a bordo previsto (PLN) y mínimo (MIN) a lo largo de la ruta. */
+  /** Combustible a bordo previsto y mínimo a lo largo de la ruta, con el margen sombreado, las fases y lectura al pasar el ratón. */
   function fuelChart(o, v, unit) {
     const pts = []; let cum = 0;
     for (const f of o.navlog) { cum += f.distLeg || 0; if (f.fuelRem !== null && f.fuelRem !== undefined) pts.push({ x: cum, ident: f.ident, pln: f.fuelRem, min: f.fuelMin }); }
     if (pts.length < 3 || !cum) return null;
-    const W = 800, H = 250, padL = 44, padR = 14, padT = 22, padB = 24;
+    const W = 800, H = 270, padL = 46, padR = 18, padT = 30, padB = 26;
     const max = Math.max(...pts.map((p) => p.pln)), step = max > 20000 ? 5000 : max > 8000 ? 2500 : 1000, top = Math.ceil(max / step) * step;
     const X = (x) => padL + (x / cum) * (W - padL - padR), Y = (y) => padT + (1 - y / top) * (H - padT - padB);
-    const path = (key) => pts.filter((p) => p[key] !== null && p[key] !== undefined).map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join(' ');
-    const grid = []; for (let y = 0; y <= top; y += step) grid.push(svg('g', {}, svg('line', { x1: padL, x2: W - padR, y1: Y(y), y2: Y(y), stroke: 'var(--line)' }), svg('text', { x: padL - 6, y: Y(y) + 4, 'text-anchor': 'end' }, v(y))));
-    const marks = pts.filter((p) => /^(TOC|TOD)$/i.test(p.ident)).map((p) => svg('g', {}, svg('line', { x1: X(p.x), x2: X(p.x), y1: padT - 6, y2: H - padB, stroke: 'var(--line)', 'stroke-dasharray': '3 3' }), svg('text', { x: X(p.x), y: 12, 'text-anchor': 'middle' }, p.ident.toUpperCase())));
-    return panel(`Combustible a bordo (${unit})`, h('div', { class: 'stack' },
-      svg('svg', { class: 'fl-prof fl-fchart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Combustible a bordo previsto y mínimo a lo largo de la ruta' },
-        ...grid, ...marks, svg('path', { d: path('min'), fill: 'none', stroke: 'var(--bad)', 'stroke-width': 2, 'stroke-dasharray': '5 4' }), svg('path', { d: path('pln'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3 })),
-      h('div', { class: 'fl-fleg' }, h('span', {}, h('i', { class: 'ln' }), 'Previsto'), h('span', {}, h('i', { class: 'ln dash' }), 'Mínimo'))));
+    const withMin = pts.filter((p) => p.min !== null && p.min !== undefined && p.min > 0);
+    const line = (arr, key) => arr.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join(' ');
+    const gap = withMin.length > 1 ? `${line(withMin, 'pln')} ${[...withMin].reverse().map((p) => `L${X(p.x).toFixed(1)} ${Y(p.min).toFixed(1)}`).join(' ')} Z` : '';
+    const grid = []; for (let y = 0; y <= top; y += step) grid.push(svg('g', {}, svg('line', { x1: padL, x2: W - padR, y1: Y(y), y2: Y(y), stroke: 'var(--line)' }), svg('text', { x: padL - 8, y: Y(y) + 4, 'text-anchor': 'end' }, v(y))));
+    // Fases por el TOC y el TOD.
+    const toc = pts.find((p) => /^TOC$/i.test(p.ident)), tod = pts.find((p) => /^TOD$/i.test(p.ident));
+    const cuts = [0, ...(toc ? [toc.x] : []), ...(tod ? [tod.x] : []), cum];
+    const names = toc && tod ? ['Ascenso', 'Crucero', 'Descenso'] : toc ? ['Ascenso', 'Resto'] : tod ? ['Hasta el descenso', 'Descenso'] : [];
+    const bands = names.map((n, i) => svg('g', {}, svg('rect', { x: X(cuts[i]), y: padT - 8, width: X(cuts[i + 1]) - X(cuts[i]), height: H - padT - padB + 8, fill: i % 2 ? 'rgba(255,255,255,.035)' : 'transparent' }),
+      svg('text', { x: (X(cuts[i]) + X(cuts[i + 1])) / 2, y: 16, 'text-anchor': 'middle', class: 'ph' }, n)));
+    const last = pts[pts.length - 1], first = pts[0];
+    const cursor = svg('g', { style: 'display:none' }, svg('line', { y1: padT - 8, y2: H - padB, stroke: 'var(--text)', 'stroke-opacity': .5 }), svg('circle', { r: 5, fill: 'var(--accent)', stroke: 'var(--surface)', 'stroke-width': 2, class: 'c-pln' }), svg('circle', { r: 4, fill: 'var(--bad)', stroke: 'var(--surface)', 'stroke-width': 2, class: 'c-min' }));
+    const chart = svg('svg', { class: 'fl-prof fl-fchart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Combustible a bordo previsto y mínimo a lo largo de la ruta' },
+      ...bands, ...grid,
+      ...(gap ? [svg('path', { d: gap, fill: 'var(--ok)', 'fill-opacity': .13 })] : []),
+      ...(withMin.length > 1 ? [svg('path', { d: line(withMin, 'min'), fill: 'none', stroke: 'var(--bad)', 'stroke-width': 2, 'stroke-dasharray': '5 4' })] : []),
+      svg('path', { d: line(pts, 'pln'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-linejoin': 'round' }),
+      svg('circle', { cx: X(first.x), cy: Y(first.pln), r: 4.5, fill: 'var(--accent)' }), svg('circle', { cx: X(last.x), cy: Y(last.pln), r: 4.5, fill: 'var(--accent)' }),
+      svg('text', { x: X(first.x) + 10, y: Y(first.pln) - 10, class: 'ends' }, `${v(first.pln)}`), svg('text', { x: X(last.x) - 10, y: Y(last.pln) - 10, 'text-anchor': 'end', class: 'ends' }, `${v(last.pln)}`),
+      cursor);
+    const read = h('div', { class: 'fl-fread' });
+    const idle = () => { cursor.style.display = 'none'; clear(read); read.append(h('span', { class: 'muted' }, 'Pasa el ratón o el dedo por el gráfico para ver el combustible en cada punto.')); };
+    const show = (p) => {
+      cursor.style.display = ''; cursor.querySelector('line').setAttribute('x1', X(p.x)); cursor.querySelector('line').setAttribute('x2', X(p.x));
+      const cp = cursor.querySelector('.c-pln'); cp.setAttribute('cx', X(p.x)); cp.setAttribute('cy', Y(p.pln));
+      const cm = cursor.querySelector('.c-min'); if (p.min) { cm.style.display = ''; cm.setAttribute('cx', X(p.x)); cm.setAttribute('cy', Y(p.min)); } else cm.style.display = 'none';
+      clear(read);
+      read.append(...[h('b', {}, p.ident || '–'), h('span', {}, `${fmtNum(Math.round(cum - p.x))} NM por recorrer`), h('span', {}, 'Previsto ', h('b', { class: 'a' }, `${v(p.pln)} ${unit}`)),
+        p.min ? h('span', {}, 'Mínimo ', h('b', { class: 'r' }, `${v(p.min)} ${unit}`)) : null, p.min ? h('span', {}, 'Margen ', h('b', { class: 'g' }, `${v(p.pln - p.min)} ${unit}`)) : null].filter(Boolean));
+    };
+    const at = (e) => {
+      const r = chart.getBoundingClientRect(), xv = ((e.clientX - r.left) / r.width) * W;
+      let best = pts[0], d = Infinity; for (const p of pts) { const dd = Math.abs(X(p.x) - xv); if (dd < d) { d = dd; best = p; } }
+      show(best);
+    };
+    chart.addEventListener('pointermove', at); chart.addEventListener('pointerdown', at); chart.addEventListener('pointerleave', idle);
+    idle();
+    return panel(`Combustible a bordo (${unit})`, h('div', { class: 'stack' }, read, chart,
+      h('div', { class: 'fl-fleg' }, h('span', {}, h('i', { class: 'ln' }), 'Previsto'), ...(withMin.length > 1 ? [h('span', {}, h('i', { class: 'ln dash' }), 'Mínimo'), h('span', {}, h('i', { class: 'fs gap' }), 'Margen')] : []))));
   }
 
   // ── Pistas ─────────────────────────────────────────────────────────────────
