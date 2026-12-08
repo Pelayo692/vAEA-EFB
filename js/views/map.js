@@ -5,6 +5,7 @@ import { buildRoute, progress, findTod, pointAt } from '../nav.js';
 import { fetchMetars } from '../wx.js';
 import { parseMetar } from '../metar.js';
 import { fmtNum, fmtDur, fmtAlt } from '../fmt.js';
+import { fetchVatsim } from '../network.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -115,6 +116,49 @@ export function mount(root, ctx) {
   const nightBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Alternar mapa oscuro', title: 'Mapa oscuro', onClick: () => { const on = !mapEl.classList.contains('night-tiles'); mapEl.classList.toggle('night-tiles', on); store.setSettings({ mapNight: on }); } }, icon('moon', 22));
   wrap.append(h('div', { class: 'map-tools' }, followBtn, fitBtn, nightBtn));
 
+
+  // Red online (VATSIM): panel arriba a la derecha para elegir qué se ve.
+  const netGroup = L.layerGroup().addTo(map);
+  let netData = null, netTimer = null;
+  const layers = () => store.get().settings.netLayers || {};
+  const tag = (cls, html) => L.divIcon({ className: '', html: `<div class="${cls}">${html}</div>`, iconSize: [0, 0] });
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const paintNet = () => {
+    netGroup.clearLayers();
+    if (!netData) return;
+    const on = layers(), b = map.getBounds().pad(0.2), z = map.getZoom();
+    if (on.atc) netData.airports.filter((a) => b.contains([a.lat, a.lon])).forEach((a) => {
+      const rows = a.pos.map((p) => `<span><b>${esc(p.kind)}</b> ${esc(p.freq)}</span>`).join('');
+      L.marker([a.lat, a.lon], { icon: tag('net-atc', `<strong>${esc(a.icao)}</strong>${rows}`), interactive: false, keyboard: false, zIndexOffset: 300 }).addTo(netGroup);
+    });
+    if (on.ctr) netData.centers.filter((c) => b.contains([c.lat, c.lon])).forEach((c) => {
+      L.marker([c.lat, c.lon], { icon: tag('net-ctr', `<strong>${esc(c.call)}</strong> ${esc(c.freq)}`), interactive: false, keyboard: false, zIndexOffset: 200 }).addTo(netGroup);
+    });
+    if (on.pilots && z >= 6) netData.pilots.filter((p) => b.contains([p.lat, p.lon])).slice(0, 500).forEach((p) => {
+      const el = `<svg viewBox="0 0 24 24" style="transform:rotate(${Math.round(p.hdg || 0)}deg)"><path d="${PLANE}"/></svg>`;
+      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'net-pilot', html: el, iconSize: [18, 18], iconAnchor: [9, 9] }), keyboard: false, zIndexOffset: 100 })
+        .bindTooltip(`${esc(p.call)} · ${fmtAlt(p.alt)} · ${fmtNum(p.gs)} kt`, { direction: 'top', className: 'wp-label', opacity: 1 }).addTo(netGroup);
+    });
+  };
+  const refreshNet = async () => {
+    const on = layers();
+    if (!(on.atc || on.ctr || on.pilots)) { netData = null; netGroup.clearLayers(); return; }
+    try { netData = await fetchVatsim(); } catch { if (!netData) toast('No se pudieron cargar los datos de VATSIM.', 'info'); }
+    paintNet();
+  };
+  const startNet = () => { clearInterval(netTimer); refreshNet(); netTimer = setInterval(refreshNet, 30000); };
+  map.on('moveend', paintNet);
+  const netBox = (key, label) => {
+    const input = h('input', { type: 'checkbox', checked: !!layers()[key], onChange: () => { store.setSettings({ netLayers: { ...layers(), [key]: input.checked } }); startNet(); } });
+    return h('label', { class: 'net-opt' }, input, h('span', {}, label));
+  };
+  const netPanel = h('div', { class: 'net-panel', hidden: true },
+    h('div', { class: 'net-net' }, h('b', {}, 'VATSIM'), h('small', {}, 'IVAO: no disponible (exige autorización de IVAO)')),
+    netBox('atc', 'Controladores en aeropuertos'), netBox('ctr', 'Controladores de ruta (centros)'), netBox('pilots', 'Otros pilotos'));
+  const netBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Red online', title: 'Red online', onClick: () => { netPanel.hidden = !netPanel.hidden; netBtn.setAttribute('aria-pressed', String(!netPanel.hidden)); } }, icon('globe', 22));
+  wrap.append(h('div', { class: 'net-tools' }, netBtn, netPanel));
+  if (layers().atc || layers().ctr || layers().pilots) startNet();
+
   // Rastro real recorrido: el color cambia poco a poco con la altura (verde abajo, azul y violeta, y fucsia en lo más alto)
   const MAX_ALT = 50000;
   const altColor = (alt) => `hsl(${Math.round(140 + 175 * Math.min(1, Math.max(0, (alt ?? 0) / MAX_ALT)))} 85% 55%)`;
@@ -163,5 +207,5 @@ export function mount(root, ctx) {
   setTimeout(() => map.invalidateSize(), 50);
   if (telemetry.status === 'off') toast('Sin simulador conectado: se muestra solo el plan. Activa la demo o el puente en Ajustes.', 'info');
 
-  return () => { off(); map.remove(); };
+  return () => { off(); clearInterval(netTimer); map.remove(); };
 }

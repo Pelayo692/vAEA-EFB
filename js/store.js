@@ -16,6 +16,7 @@ const DEFAULTS = {
     demoSpeed: 20,
     mapFollow: true,
     mapNight: true,
+    netLayers: { atc: false, ctr: false, pilots: false }, // red online (VATSIM) que se ve en el mapa
   },
   flight: null,             // vuelo actual normalizado (ver vamsys.js / simbrief.js)
   checklist: {},            // { [flightKey]: { [listId]: { [itemId]: true } } }

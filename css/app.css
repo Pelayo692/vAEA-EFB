@@ -472,3 +472,15 @@ main.opening { animation: app-open .22s var(--ease); }
 .trail-legend span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .trail-bar { width: 160px; height: 8px; border-radius: 4px; margin: 2px 0 1px; }
 .trail-ticks { display: flex; justify-content: space-between; width: 160px; color: var(--muted); font-size: 10px; }
+
+/* Red online (VATSIM) en el mapa */
+.net-tools { position: absolute; z-index: 500; right: 12px; top: 140px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.net-panel { background: var(--panel, #fff); color: var(--text); border: 1px solid var(--line, rgba(0,0,0,.15)); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; min-width: 250px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.net-panel[hidden] { display: none; }
+.net-net { display: grid; gap: 2px; } .net-net small { color: var(--muted); }
+.net-opt { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
+.net-atc, .net-ctr { position: absolute; transform: translate(-50%, calc(-100% - 22px)); white-space: nowrap; font-size: 11px; line-height: 1.25; border-radius: 6px; padding: 3px 6px; border: 1px solid rgba(255,255,255,.55); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.net-atc { background: rgba(14,52,92,.92); color: #e6f2ff; display: grid; }
+.net-atc strong { font-size: 12px; } .net-atc span b { color: #7fd0ff; font-weight: 700; margin-right: 3px; }
+.net-ctr { background: rgba(98,40,120,.92); color: #f6e6ff; }
+.net-pilot svg { width: 18px; height: 18px; fill: #9fb4c7; stroke: #0a121a; stroke-width: .8; }
