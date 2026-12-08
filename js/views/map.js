@@ -7,7 +7,7 @@ import { parseMetar } from '../metar.js';
 import { fmtNum, fmtDur, fmtAlt } from '../fmt.js';
 import { fetchAirportPos } from '../wx.js';
 import { intermediatePoint } from '../calc.js';
-import { fetchVatsim, loadAreas, traconFor, firFor } from '../network.js';
+import { fetchVatsim, loadAirportNames, loadAreas, traconFor, firFor } from '../network.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -81,6 +81,7 @@ export function mount(root, ctx) {
     const el = h('div', { class: 'apt-pin UNK' }, icao);
     const mk = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: el, iconSize: [40, 22], iconAnchor: [20, -10] }), zIndexOffset: 500, keyboard: false }).addTo(map);
     pins[icao] = el;
+    loadAirportNames().then((m) => { if (m[icao]) el.title = `${icao} · ${m[icao]}`; });
     return mk;
   };
   // El pin va dentro del aeropuerto (no en el primer punto de la ruta, que puede quedar fuera), y se une con la ruta.
@@ -161,6 +162,8 @@ export function mount(root, ctx) {
     });
     placeLabels();
   };
+  let apNames = {};
+  loadAirportNames().then((m) => { apNames = m; if (netData) paintNet(); });
   let popOpen = false; // con un menú abierto no se repinta (cerraría el menú)
   map.on('popupopen', () => { popOpen = true; }); map.on('popupclose', () => { popOpen = false; });
   const paintNet = () => {
@@ -173,8 +176,8 @@ export function mount(root, ctx) {
       const chips = [...new Set(a.pos.filter((p) => BADGE[p.kind]).map((p) => p.kind))].map((k) => `<i class="nb ${BADGE[k][1]}">${BADGE[k][0]}</i>`).join('');
       if (!chips) return;
       const rows = a.pos.map((p) => `<div class="net-row"><b>${esc(posName(p))}</b> ${esc(p.freq)}</div>`).join('');
-      L.marker([a.lat, a.lon], { icon: L.divIcon({ className: '', html: `<div class="net-atc"><strong>${esc(a.icao)}</strong><span>${chips}</span></div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 300 })
-        .bindPopup(`<b>${esc(a.icao)}</b>${rows}`, { closeButton: false, offset: [0, -10], className: 'net-pop', autoPan: false }).addTo(netGroup);
+      L.marker([a.lat, a.lon], { icon: L.divIcon({ className: '', html: `<div class="net-atc"><strong>${esc(a.icao)}</strong>${z >= 8 && apNames[a.icao] ? `<em>${esc(apNames[a.icao])}</em>` : ''}<span>${chips}</span></div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 300 })
+        .bindPopup(`<b>${esc(a.icao)}</b>${apNames[a.icao] ? ` <small>${esc(apNames[a.icao])}</small>` : ''}${rows}`, { closeButton: false, offset: [0, -10], className: 'net-pop', autoPan: false }).addTo(netGroup);
     });
     // Pilotos: sin el propio avión. Al tocar uno se dibuja su recorrido (el que se ha visto mientras el mapa está abierto).
     if (on.pilots && z >= 6) netData.pilots.filter((p) => p.call.toUpperCase() !== ownCall && b.contains([p.lat, p.lon])).slice(0, 500).forEach((p) => {

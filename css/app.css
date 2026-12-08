@@ -496,3 +496,4 @@ main.opening { animation: app-open .22s var(--ease); }
 .net-pop .leaflet-popup-tip { background: #0c1824; } .net-pop .leaflet-popup-content { margin: 8px 12px; font-size: 13px; line-height: 1.4; }
 .net-pilot.sel svg { fill: #ffd23f; }
 .net-pop .net-row { margin-top: 5px; } .net-pop small { color: #9fb4c7; }
+.net-atc em { font-style: normal; font-size: 10px; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); max-width: 150px; overflow: hidden; text-overflow: ellipsis; }

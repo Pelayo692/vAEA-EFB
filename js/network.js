@@ -71,3 +71,14 @@ export async function fetchVatsim() {
   const [f, t] = await Promise.all([fetch(FEED).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }), fetch(TRX).then((r) => (r.ok ? r.json() : [])).catch(() => [])]);
   return parseVatsim(f, t);
 }
+
+// Nombres de aeropuerto (VATSpy; los de la VA, con su nombre de vAMSYS). Se cargan al primer uso.
+let _names = null;
+export function loadAirportNames() {
+  if (!_names) _names = Promise.all([fetch('data/airport-names.json').then((r) => r.json()).catch(() => ({})), fetch('data/airports.json').then((r) => r.json()).catch(() => ({}))]).then(([vs, va]) => {
+    const m = { ...vs };
+    Object.values(va || {}).forEach((a) => { if (a?.[0] && a[2]) m[a[0]] = String(a[2]).replace(/\s+(International\s+)?Airport$/i, '').trim(); });
+    return m;
+  });
+  return _names;
+}

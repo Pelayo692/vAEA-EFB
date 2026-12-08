@@ -35,9 +35,13 @@ for f in sorted(glob.glob(os.path.join(tracon_dir, 'Boundaries', '**', '*.json')
 json.dump(tr, open(os.path.join(out, 'tracons.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
 
 fir_rows, sect = [], None
+ap_names = {}
 for line in open(os.path.join(vatspy_dir, 'VATSpy.dat'), encoding='utf-8', errors='ignore'):
     line = line.strip()
     if line.startswith('['): sect = line; continue
+    if sect == '[Airports]' and line and not line.startswith(';'):
+        c = line.split('|')
+        if len(c) >= 7 and c[6] != '1' and c[1]: ap_names[c[0]] = c[1].strip()
     if sect == '[FIRs]' and line and not line.startswith(';'):
         c = line.split('|')
         if len(c) >= 4: fir_rows.append(c)
@@ -54,4 +58,5 @@ for c in fir_rows:
         names[bid] = nm
 used = {b: bounds[b] for b in set(mapping.values())}
 json.dump({'map': mapping, 'b': used, 'n': {b: names.get(b, '') for b in used}}, open(os.path.join(out, 'firs.json'), 'w'), separators=(',', ':'))
-for n in ('tracons', 'firs'): print(n, os.path.getsize(os.path.join(out, n + '.json')) // 1024, 'KB')
+json.dump(ap_names, open(os.path.join(out, 'airport-names.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+for n in ('tracons', 'firs', 'airport-names'): print(n, os.path.getsize(os.path.join(out, n + '.json')) // 1024, 'KB')
