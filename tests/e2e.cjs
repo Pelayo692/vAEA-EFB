@@ -304,7 +304,7 @@ const watch = (page, errors) => {
       await page.waitForFunction(() => /2[,.]9/.test(document.querySelector('.pf-stats')?.innerText || ''), null, { timeout: 8000 });
       const pf = await page.locator('.profile').innerText();
       check('perfil: horas y PIREPs sumados de vAMSYS (solo los aceptados)', /2[,.]9/.test(pf) && /PIREPs completados\s+2\b/.test(pf));
-      check('perfil: puntos, bonus y mejor aterrizaje', /\b440\b/.test(pf) && /Puntos de bonus\s+15\b/.test(pf) && /-43/.test(pf));
+      check('perfil: puntos, bonus y media de aterrizajes', /\b440\b/.test(pf) && /Puntos de bonus\s+15\b/.test(pf) && /-43/.test(pf));
       check('perfil: el staff tiene rango de piloto y el honorífico aparte', (await page.locator('.pf-tag.rank').innerText()).includes('Cadet') && /Staff/.test(await page.locator('.pf-tags').innerText()));
       check('perfil: lo que falta para el siguiente rango (horas, puntos y PIREPs)', /Junior Officer/.test(pf) && /47[,.]1 h/.test(pf) && /3[,.]?560 puntos/.test(pf) && /18 PIREPs/.test(pf));
       await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/20-perfil-real.png` });

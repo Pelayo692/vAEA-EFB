@@ -46,7 +46,7 @@ export function mount(root, ctx) {
       stat('PIREPs completados', has(pilot?.flights) ? fmtN(pilot.flights) : '—'),
       stat('Puntos', has(pilot?.points) ? fmtN(pilot.points) : '—'),
       stat('Puntos de bonus', has(pilot?.bonus) ? fmtN(pilot.bonus) : '—'),
-      stat('Mejor aterrizaje', has(pilot?.bestLanding) ? fmtN(pilot.bestLanding) : '—', has(pilot?.bestLanding) ? 'fpm' : ''));
+      stat('Media de aterrizajes', has(pilot?.avgLanding) ? fmtN(pilot.avgLanding) : '—', has(pilot?.avgLanding) ? `fpm · últimos ${pilot.landingsCounted}` : ''));
 
     const rp = rankProgress(pilot);
     const unit = { hours: 'h', points: '', bonus: '', pireps: '' };

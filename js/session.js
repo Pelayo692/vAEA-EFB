@@ -29,7 +29,7 @@ async function loadStats(pilot) {
     const [stats, apiRank] = await Promise.all([loadPilotStats(), pilot.rank ? '' : loadRankName(pilot.rankId)]);
     const cur = store.get().pilot;
     if (!cur) return;
-    store.set({ pilot: { ...cur, hours: stats.hours, flights: stats.flights, points: stats.points, bonus: stats.bonus, distance: stats.distance, bestLanding: stats.bestLanding, rank: cur.rank || apiRank || rankFor(stats) } });
+    store.set({ pilot: { ...cur, hours: stats.hours, flights: stats.flights, points: stats.points, bonus: stats.bonus, distance: stats.distance, avgLanding: stats.avgLanding, landingsCounted: stats.landingsCounted, rank: cur.rank || apiRank || rankFor(stats) } });
   } catch { /* sin estadísticas: el perfil muestra «—» */ }
 }
 

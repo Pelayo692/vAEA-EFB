@@ -150,9 +150,10 @@ export async function loadPilotStats(maxPages = 40) {
     const next = j?.meta?.next_cursor;
     path = next ? `/pireps?page%5Bcursor%5D=${encodeURIComponent(next)}` : '';
   }
-  // Mejor aterrizaje: el régimen de descenso más suave (el más cercano a 0).
-  const best = landings.length ? landings.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) : null;
-  return { hours: Math.round(minutes / 6) / 10, flights, points: Math.round(points), bonus: Math.round(bonus), distance: Math.round(distance), bestLanding: best };
+  // Media de los últimos 10 aterrizajes con dato (la lista viene de más reciente a más antiguo).
+  const last = landings.slice(0, 10);
+  const avgLanding = last.length ? Math.round(last.reduce((x, y) => x + y, 0) / last.length) : null;
+  return { hours: Math.round(minutes / 6) / 10, flights, points: Math.round(points), bonus: Math.round(bonus), distance: Math.round(distance), avgLanding, landingsCounted: last.length };
 }
 
 /** Nombre del rango por su id, si la API lo permite (si no, se usa la escala de CONFIG.va.ranks). */
