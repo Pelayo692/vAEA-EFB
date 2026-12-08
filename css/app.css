@@ -497,3 +497,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .net-pilot.sel svg { fill: #ffd23f; }
 .net-pop .net-row { margin-top: 5px; } .net-pop small { color: #9fb4c7; }
 .net-atc em { font-style: normal; font-size: 10px; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.net-atc.above { transform: translate(-50%, calc(-100% - 4px)); }
+.net-pilot { overflow: visible; }
+.np-call { position: absolute; left: 50%; top: 19px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); pointer-events: none; }

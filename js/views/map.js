@@ -76,12 +76,12 @@ export function mount(root, ctx) {
   map.on('zoomend', paintLabels); map.whenReady(() => setTimeout(paintLabels, 0));
 
   // Aeropuertos con categoría de vuelo (se rellena al llegar el METAR).
-  const pins = {};
+  const pins = {}, pinAt = {};
   const addPin = (icao, p) => {
     if (!icao) return;
     const el = h('div', { class: 'apt-pin UNK' }, icao);
     const mk = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: el, iconSize: [40, 22], iconAnchor: [20, -10] }), zIndexOffset: 500, keyboard: false }).addTo(map);
-    pins[icao] = el;
+    pins[icao] = el; pinAt[icao] = p;
     loadAirportNames().then((m) => { if (m[icao]) el.title = `${icao} · ${m[icao]}`; });
     return mk;
   };
@@ -174,16 +174,18 @@ export function mount(root, ctx) {
     const on = layers(), b = map.getBounds().pad(0.2), z = map.getZoom();
     // Aeropuertos: una sola letra por tipo aunque haya varias posiciones; al tocar sale el menú con cada una y su frecuencia.
     const posNames = (a, p) => stationNames({ city: airportCity(a.icao, apNames[a.icao], apCity[a.icao]), role: p.kind, qual: p.call.split('_').slice(1, -1).join(' ') });
-    if (on.atc) netData.airports.filter((a) => b.contains([a.lat, a.lon])).forEach((a) => {
+    if (on.atc) netData.airports.map((a) => ({ a, pa: pinAt[a.icao] })).filter(({ a, pa }) => b.contains(pa ? [pa.lat, pa.lon] : [a.lat, a.lon])).forEach(({ a, pa }) => {
       const chips = [...new Set(a.pos.filter((p) => BADGE[p.kind]).map((p) => p.kind))].map((k) => `<i class="nb ${BADGE[k][1]}">${BADGE[k][0]}</i>`).join('');
       if (!chips) return;
       const rows = a.pos.map((p) => `<div class="net-row">${posNames(a, p).map((n) => `<b>${esc(n)}</b>`).join('<br>')} ${esc(p.freq)}${p.name && p.kind !== 'ATIS' ? `<br><small>${esc(p.call)} · ${esc(p.name)}</small>` : ''}</div>`).join('');
-      L.marker([a.lat, a.lon], { icon: L.divIcon({ className: '', html: `<div class="net-atc"><strong>${esc(a.icao)}</strong>${z >= 8 && apNames[a.icao] ? `<em>${esc(apNames[a.icao])}</em>` : ''}<span>${chips}</span></div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 300 })
-        .bindPopup(`<b>${esc(a.icao)}</b>${apNames[a.icao] ? ` <small>${esc(apNames[a.icao])}</small>` : ''}${rows}`, { closeButton: false, offset: [0, -10], className: 'net-pop', autoPan: false }).addTo(netGroup);
+      // En los aeropuertos de la ruta las letras van justo encima de su etiqueta (que ya dice el código); en el resto, sobre el aeropuerto con su código.
+      const html = pa ? `<div class="net-atc above"><span>${chips}</span></div>` : `<div class="net-atc"><strong>${esc(a.icao)}</strong>${z >= 8 && apNames[a.icao] ? `<em>${esc(apNames[a.icao])}</em>` : ''}<span>${chips}</span></div>`;
+      L.marker(pa ? [pa.lat, pa.lon] : [a.lat, a.lon], { icon: L.divIcon({ className: '', html, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 600 })
+        .bindPopup(`<b>${esc(a.icao)}</b>${apNames[a.icao] ? ` <small>${esc(apNames[a.icao])}</small>` : ''}${rows}`, { closeButton: false, offset: [0, pa ? -26 : -10], className: 'net-pop', autoPan: false }).addTo(netGroup);
     });
     // Pilotos: sin el propio avión. Al tocar uno se dibuja su recorrido (el que se ha visto mientras el mapa está abierto).
     if (on.pilots && z >= 6) netData.pilots.filter((p) => p.call.toUpperCase() !== ownCall && b.contains([p.lat, p.lon])).slice(0, 500).forEach((p) => {
-      const el = `<svg viewBox="0 0 24 24" style="transform:rotate(${Math.round(p.hdg || 0)}deg)"><path d="${PLANE}"/></svg>`;
+      const el = `<svg viewBox="0 0 24 24" style="transform:rotate(${Math.round(p.hdg || 0)}deg)"><path d="${PLANE}"/></svg>${z >= 7 ? `<span class="np-call">${esc(p.call)}</span>` : ''}`;
       const mk = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: `net-pilot${p.call === picked ? ' sel' : ''}`, html: el, iconSize: [18, 18], iconAnchor: [9, 9] }), keyboard: false, zIndexOffset: 100 })
         .bindTooltip(`${esc(p.call)} · ${fmtAlt(p.alt)} · ${fmtNum(p.gs)} kt${p.dep || p.arr ? ` · ${esc(p.dep)}→${esc(p.arr)}` : ''}`, { direction: 'top', className: 'wp-label', opacity: 1 }).addTo(netGroup);
       mk.on('click', (e) => { L.DomEvent.stopPropagation(e); picked = p.call === picked ? null : p.call; paintNet(); });
