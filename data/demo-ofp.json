@@ -2,7 +2,7 @@
  "OFP": {
   "params": {
    "units": "KGS",
-   "time_generated": "1796770722"
+   "time_generated": "1796773093"
   },
   "general": {
    "icao_airline": "MAV",
@@ -56,8 +56,8 @@
    "callsign": "MAV1234"
   },
   "times": {
-   "sched_out": "1796772522",
-   "sched_in": "1796776722",
+   "sched_out": "1796774893",
+   "sched_in": "1796779093",
    "est_time_enroute": "3300",
    "taxi_out": "600",
    "taxi_in": "300"
@@ -846,6 +846,42 @@
      },
      "true_airspeed": "250",
      "fuel_plan_onboard": "2330"
+    }
+   ]
+  },
+  "notams": {
+   "notamdrec": [
+    {
+     "location_icao": "LEMD",
+     "notam_id": "A1234/26",
+     "notam_text": "Q) LECM/QMRLC/IV/NBO/A/000/999 A) LEMD E) RWY 14L/32R CLSD DUE WIP F) SFC G) UNL",
+     "date_effective": "1796769493",
+     "date_expire": "1796859493",
+     "notam_is_obstacle": "0"
+    },
+    {
+     "location_icao": "LEBL",
+     "notam_id": "A0456/26",
+     "notam_text": "E) ILS RWY 25R U/S",
+     "date_effective": "1796765893",
+     "date_expire": "1796945893",
+     "notam_is_obstacle": "0"
+    },
+    {
+     "location_icao": "LEBL",
+     "notam_id": "A0460/26",
+     "notam_text": "E) TWY K CLSD BTN TWY K1 AND TWY K2",
+     "date_effective": "1796765893",
+     "date_expire": "1796945893",
+     "notam_is_obstacle": "0"
+    },
+    {
+     "location_icao": "LEMD",
+     "notam_id": "A1300/26",
+     "notam_text": "E) CRANE ERECTED 300FT AGL 2NM W OF THR 32L",
+     "date_effective": "1796765893",
+     "date_expire": "1796945893",
+     "notam_is_obstacle": "1"
     }
    ]
   },

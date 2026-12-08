@@ -7,6 +7,7 @@ import { windComponents, runwayHeading } from '../calc.js';
 import { metarSource } from '../wx.js';
 import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
 import { sameRwy, atisWeather } from '../atis.js';
+import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt, moraFt } from '../levels.js';
 import { lang } from '../i18n.js';
 
@@ -766,11 +767,98 @@ export function mount(root, ctx) {
   }
 
   // ── Briefing ───────────────────────────────────────────────────────────────
+  // ── Briefing: el repaso antes de salir ─────────────────────────────────────
+  const goTab = (id, sub) => {
+    tabSel = id; if (sub) planSub = sub;
+    view.querySelectorAll('.fl-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id)));
+    paintTab(); window.scrollTo?.({ top: 0, behavior: 'smooth' });
+  };
+  const MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const dm = (ms) => { const d = new Date(ms); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}Z`; };
+  const worst = (a) => (a.includes('bad') ? 'bad' : a.includes('warn') ? 'warn' : 'ok');
+
+  function bfCard(ic, title, state, line, body, go, goLabel) {
+    return h('section', { class: `bf-card ${state}` },
+      h('header', {}, h('span', { class: 'bf-ic' }, icon(ic, 20)), h('div', {}, h('b', {}, title), h('small', {}, line)), h('span', { class: `bf-dot ${state}`, role: 'img', 'aria-label': state === 'ok' ? 'En orden' : state === 'warn' ? 'Aviso' : 'Problema' })),
+      body ? h('div', { class: 'bf-body' }, body) : null,
+      go ? h('button', { class: 'bf-go', type: 'button', onClick: () => goTab(go[0], go[1]) }, goLabel || 'Ver detalle', icon('out', 14)) : null);
+  }
+
   function tabBriefing(flight) {
     const o = flight.ofp;
     if (!o) return h('div', { class: 'stack' }, sbStatus() || panel('', empty('Sin briefing todavía', 'Aparecerá cuando llegue el plan de SimBrief.')));
-    return h('div', { class: 'stack' },
-      h('div', { class: 'grid two' }, fuelPanel(o), weightsPanel(o)),
+    const cards = [], states = [];
+    const add = (state, el) => { states.push(state); cards.push(el); };
+    const u = o.units, fw = (v) => fmtWeight(v, u), T = (es, en) => (lang === 'en' ? en : es);
+
+    // 1. Avión
+    { const ac = o.aircraft || {}, bk = store.get().bookings || [], other = bk.length === 1 && bk[0].aircraft?.reg && ac.reg && bk[0].aircraft.reg !== ac.reg ? bk[0].aircraft.reg : null;
+      add(other ? 'warn' : 'ok', bfCard('flight', 'Avión', other ? 'warn' : 'ok', `${ac.name || ac.type || '–'}${ac.reg ? ` · ${ac.reg}` : ''}`,
+        other ? h('div', { class: 'bf-msg' }, T(`Tu reserva de vAMSYS es con ${other}, pero el plan se hizo con ${ac.reg}.`, `Your vAMSYS booking is with ${other}, but the plan was made with ${ac.reg}.`)) : null)); }
+
+    // 2. Tiempo
+    { const rows = []; const sts = [];
+      for (const ap of airportsOf(flight)) {
+        const m = wxCard(ap), info = rwyInfo(ap), rwy = info?.list?.[0] || ap.a?.rwy || '';
+        if (!m) { rows.push(h('div', { class: 'bf-r' }, h('b', {}, ap.icao), h('span', { class: 'muted' }, 'Sin METAR'))); continue; }
+        const hdg = parseInt(rwy, 10) * 10, w = m.wind;
+        let xw = null, tw = null;
+        if (w && !w.vrb && Number.isFinite(hdg) && w.dir !== null) { const a = ((w.dir - hdg) * Math.PI) / 180; xw = Math.abs(Math.round(w.spd * Math.sin(a))); tw = Math.round(-w.spd * Math.cos(a)); }
+        const gx = w?.gust && Number.isFinite(hdg) && w.dir !== null ? Math.abs(Math.round(w.gust * Math.sin(((w.dir - hdg) * Math.PI) / 180))) : null;
+        const plan = ap.a?.atisLetter, cur = info?.code, changed = plan && cur && plan !== cur;
+        const bad = (xw !== null && Math.max(xw, gx || 0) >= 30), warn = !bad && ((xw !== null && Math.max(xw, gx || 0) >= 20) || (tw !== null && tw >= 5) || m.category === 'LIFR' || m.category === 'IFR' || changed);
+        sts.push(bad ? 'bad' : warn ? 'warn' : 'ok');
+        const parts = [windTxt(m), xw !== null ? T(`cruzado ${xw} kt${rwy ? ` (pista ${rwy})` : ''}`, `crosswind ${xw} kt${rwy ? ` (runway ${rwy})` : ''}`) : null, tw !== null && tw >= 5 ? T(`cola ${tw} kt`, `tailwind ${tw} kt`) : null, m.qnh_hpa ? `QNH ${m.qnh_hpa}` : null].filter(Boolean);
+        rows.push(h('div', { class: 'bf-r' }, h('b', {}, ap.icao), h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]), h('span', {}, parts.join(' · ')),
+          changed ? h('em', { class: 'bf-chg' }, `ATIS ${plan} → ${cur}`) : null));
+      }
+      const st = worst(sts); states.push(st);
+      cards.push(bfCard('cloud', 'Meteorología', st, st === 'ok' ? 'Sin nada que vigilar' : st === 'warn' ? 'Hay algo que mirar' : 'Viento cruzado alto', h('div', { class: 'bf-rows' }, ...rows), ['tiempo'])); }
+
+    // 3. NOTAMs
+    { const all = o.notams || [], t = o.times || {}, win = activeNotams(all, t.estOut ?? t.schedOut ?? null, t.estIn ?? t.schedIn ?? null);
+      const icaos = new Set(airportsOf(flight).map((x) => x.icao)), planned = new Set(airportsOf(flight).map((x) => (x.a?.rwy || '').toUpperCase()).filter(Boolean));
+      const items = win.filter((n) => !icaos.size || icaos.has(n.icao)).map((n) => ({ n, c: classifyNotam(n) }));
+      const key = items.filter((x) => x.c.sev !== 'info').sort((a, b) => (a.c.sev === 'bad' ? 0 : 1) - (b.c.sev === 'bad' ? 0 : 1));
+      const rest = items.filter((x) => x.c.sev === 'info');
+      key.forEach((x) => { x.mine = x.c.kind === 'rwy' && x.c.rwys.some((r) => planned.has(r)); if (x.mine) x.c.sev = 'bad'; });
+      const st = !all.length ? 'ok' : worst(key.map((x) => x.c.sev)); states.push(st);
+      const line = (x) => h('div', { class: `bf-n ${x.c.sev}` }, h('b', {}, x.n.icao), h('span', {}, brief(x.n), x.n.from || x.n.to ? h('small', {}, ` ${x.n.from ? dm(x.n.from) : ''}${x.n.to ? ` – ${dm(x.n.to)}` : ''}`) : null), x.mine ? h('em', { class: 'bf-chg' }, 'Tu pista') : null);
+      const body = !all.length ? h('div', { class: 'muted' }, 'Este plan no trae NOTAMs.')
+        : h('div', { class: 'bf-rows' }, ...(key.length ? key.slice(0, 4).map(line) : [h('div', { class: 'muted' }, 'Ninguno afecta a pistas, ayudas ni espacio aéreo en tu vuelo.')]),
+          key.length > 4 || rest.length ? h('details', { class: 'wx-det' }, h('summary', {}, T(`Ver los ${Math.max(0, key.length - 4) + rest.length} restantes`, `Show the other ${Math.max(0, key.length - 4) + rest.length}`)), h('div', { class: 'bf-rows' }, ...key.slice(4).map(line), ...rest.map(line))) : null);
+      cards.push(bfCard('warn', 'NOTAMs', st, !all.length ? 'Sin datos' : key.length ? T(`${key.length} ${key.length === 1 ? 'importante' : 'importantes'} de ${items.length}`, `${key.length} important of ${items.length}`) : T(`${items.length} sin impacto`, `${items.length} with no impact`), body)); }
+
+    // 4. Combustible
+    { const f = o.fuel || {}, margin = f.takeoff !== null && f.minTakeoff !== null ? f.takeoff - f.minTakeoff : null, st = margin !== null && margin < 0 ? 'bad' : 'ok'; states.push(st);
+      const tot = Math.max(f.ramp || 0, 1), seg = (v, c) => h('i', { class: c, style: `width:${Math.max(0, Math.min(100, ((v || 0) / tot) * 100)).toFixed(1)}%` });
+      cards.push(bfCard('bolt', 'Combustible', st, margin === null ? T(`En rampa ${fw(f.ramp)}`, `Ramp ${fw(f.ramp)}`) : margin < 0 ? T(`Faltan ${fw(-margin)} para el mínimo de despegue`, `${fw(-margin)} short of the takeoff minimum`) : T(`En rampa ${fw(f.ramp)} · margen ${fw(margin)} sobre el mínimo`, `Ramp ${fw(f.ramp)} · ${fw(margin)} above the minimum`),
+        h('div', { class: 'stack' }, h('div', { class: 'bf-bar' }, seg(f.minTakeoff, 'min'), seg(Math.max(0, (f.ramp || 0) - (f.minTakeoff || 0)), 'ext')),
+          h('div', { class: 'bf-kv' }, h('span', {}, 'Mínimo para despegar ', h('b', {}, fw(f.minTakeoff))), h('span', {}, 'Al aterrizar ', h('b', {}, fw(f.landing))))), ['plan', 'fuel'])); }
+
+    // 5. Pesos
+    { const wt = o.weights || {}, rows = [['ZFW', wt.zfw, wt.maxZfw], ['TOW', wt.tow, wt.maxTow], ['LDW', wt.ldw, wt.maxLdw]].filter((r) => r[1] && r[2]);
+      const sts = rows.map(([, v, m]) => (v > m ? 'bad' : v / m > 0.97 ? 'warn' : 'ok')), st = worst(sts); states.push(st);
+      const lim = wt.maxTowLimit && wt.maxTow && wt.maxTowLimit < wt.maxTow ? wt.maxTowLimit : null;
+      cards.push(bfCard('layers', 'Pesos', st, st === 'bad' ? 'Pasas un peso máximo' : st === 'warn' ? 'Cerca de un máximo' : 'Dentro de todos los máximos',
+        rows.length ? h('div', {}, ...rows.map(([l, v, m]) => limitRow(l, v, m, fw)), lim && wt.tow > lim ? h('div', { class: 'bf-msg' }, h('span', {}, T('Hoy puedes despegar con ', 'Today you can take off with '), h('b', {}, fw(lim)), T(' como mucho por el peso máximo de aterrizaje.', ' at most because of the maximum landing weight.'))) : null) : null));  }
+
+    // 6. Horas
+    { const t = o.times || {}, cell = (l, ms) => h('div', {}, h('small', {}, l), h('b', {}, ms ? fmtZ(ms) : '–'));
+      states.push('ok');
+      cards.push(bfCard('clock', 'Horas', 'ok', t.eteS ? T(`${fmtDur(t.eteS)} en el aire`, `${fmtDur(t.eteS)} airborne`) : 'Horas previstas', h('div', { class: 'bf-times' }, cell('Calzos fuera', t.estOut ?? t.schedOut), cell('Despegue', t.estOff), cell('Aterrizaje', t.estOn), cell('Calzos dentro', t.estIn ?? t.schedIn)), ['horarios'])); }
+
+    // 7. Plan
+    { const toks = (flight.route || o.route || '').split(/\s+/).filter(Boolean), shown = toks.slice(0, 7);
+      states.push('ok');
+      cards.push(bfCard('map', 'Plan', 'ok', `${flight.dep.icao} → ${flight.arr.icao}${o.distNm ? ` · ${fmtNum(Math.round(o.distNm))} NM` : ''}${o.cruiseAlt ? ` · ${fmtAlt(o.cruiseAlt)}` : ''}`,
+        toks.length ? h('div', { class: 'bf-route' }, ...shown.map((x) => h('span', {}, x)), toks.length > shown.length ? h('em', {}, `+${toks.length - shown.length}`) : null) : null, ['plan', 'navlog'])); }
+
+    const nb = states.filter((x) => x === 'bad').length, nw = states.filter((x) => x === 'warn').length;
+    const verdict = h('div', { class: `bf-verdict ${nb ? 'bad' : nw ? 'warn' : 'ok'}` }, icon(nb ? 'warn' : nw ? 'info' : 'check', 22),
+      h('b', {}, nb ? T(`${nb} ${nb === 1 ? 'problema' : 'problemas'}${nw ? ` y ${nw} ${nw === 1 ? 'aviso' : 'avisos'}` : ''}`, `${nb} ${nb === 1 ? 'problem' : 'problems'}${nw ? ` and ${nw} ${nw === 1 ? 'warning' : 'warnings'}` : ''}`) : nw ? T(`Todo en orden salvo ${nw} ${nw === 1 ? 'aviso' : 'avisos'}`, `All good except ${nw} ${nw === 1 ? 'warning' : 'warnings'}`) : 'Todo en orden'),
+      h('small', {}, 'Repaso antes de salir. Toca una tarjeta para ver el detalle.'));
+    return h('div', { class: 'stack' }, verdict, h('div', { class: 'bf-grid' }, ...cards),
       o.pdfUrl ? h('div', { class: 'row' }, h('a', { class: 'btn', href: o.pdfUrl, target: '_blank', rel: 'noopener' }, icon('copy', 16), 'Abrir el OFP completo (PDF)')) : null);
   }
 
@@ -925,7 +1013,7 @@ export function mount(root, ctx) {
     if (!alive || key !== airportsOf(store.get().flight || flight).map((a) => a.icao).join(',')) return;
     live = res;
     // Solo se repinta lo que depende de estos datos; no hace falta si el piloto está en una pestaña que no los usa.
-    if (['resumen', 'pistas', 'tiempo'].includes(tabSel)) paintTab();
+    if (['resumen', 'pistas', 'tiempo', 'briefing'].includes(tabSel)) paintTab();
   }
 
   function render() {

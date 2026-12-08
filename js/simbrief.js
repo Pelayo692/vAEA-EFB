@@ -3,9 +3,10 @@
 import { CONFIG } from './config.js';
 import { getJson } from './net.js';
 import { pick, num, arr, toMs } from './util.js';
+import { normalizeNotams } from './notams.js';
 
 /** Sube cuando cambia cómo se interpreta el plan: así los planes guardados con una versión antigua se vuelven a leer. */
-export const OFP_VERSION = 9;
+export const OFP_VERSION = 10;
 
 export async function fetchOfp(username) {
   const user = String(username || '').trim();
@@ -132,6 +133,7 @@ export function normalizeOfp(j) {
       ldw: num(pick(o, ['weights.est_ldw'])), maxLdw: num(pick(o, ['weights.max_ldw'])),
     },
     navlog,
+    notams: normalizeNotams(pick(o, ['notams.notamdrec', 'notams'], [])),
     tlr: normalizeTlr(o.tlr),
     pdfUrl: (() => {
       const dir = pick(o, ['files.directory'], ''); const link = pick(o, ['files.pdf.link'], '');
