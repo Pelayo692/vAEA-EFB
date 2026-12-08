@@ -93,19 +93,6 @@ export function mount(root, ctx) {
     }
   }
 
-  // Navigraph Charts dentro de la EFB. Si Navigraph no permite mostrarse dentro de otra web, queda el botón para abrirlo aparte.
-  function openNavigraph() {
-    try { st.task?.cancel(); } catch { /* nada */ }
-    st.pdf = null; st.name = 'Navigraph Charts';
-    titleLbl.textContent = 'Navigraph Charts'; pageLbl.textContent = '';
-    clear(stage);
-    stage.append(h('div', { class: 'frame-wrap' },
-      h('div', { class: 'frame-bar muted' },
-        h('span', {}, 'Si ves la página en blanco, Navigraph no permite abrirse aquí dentro.'),
-        h('a', { class: 'btn small primary', href: NAVIGRAPH_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir en pestaña nueva')),
-      h('iframe', { class: 'frame', src: NAVIGRAPH_URL, title: 'Navigraph Charts', allow: 'fullscreen', referrerpolicy: 'strict-origin-when-cross-origin' })));
-  }
-
   const picker = h('input', { type: 'file', accept: 'application/pdf,image/*', hidden: true, onChange: (e) => { const f = e.target.files?.[0]; if (f) openFile(f); e.target.value = ''; } });
   stage.addEventListener('dragover', (e) => e.preventDefault());
   stage.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) openFile(f); });
@@ -114,7 +101,7 @@ export function mount(root, ctx) {
   const linkItem = (label, href) => h('a', { class: 'side-item', href, target: '_blank', rel: 'noopener noreferrer' }, h('span', {}, label), icon('external', 18));
 
   const side = h('aside', { class: 'charts-side', 'aria-label': 'Documentos' },
-    h('h3', {}, 'Navigraph'), sideItem('Navigraph Charts', 'chart', openNavigraph),
+    h('h3', {}, 'Navigraph'), linkItem('Navigraph Charts', NAVIGRAPH_URL),
     h('h3', {}, 'Mis archivos'), sideItem('Abrir PDF o imagen…', 'upload', () => picker.click()), picker,
     flight?.ofp?.pdfUrl ? [h('h3', {}, 'Plan de vuelo'), sideItem('Abrir OFP en PDF', 'chart', () => openUrl(flight.ofp.pdfUrl, `OFP ${flight.callsign}`))] : null,
     CONFIG.documents.length ? [h('h3', {}, CONFIG.va.name), CONFIG.documents.map((d) => sideItem(d.title, 'chart', () => openUrl(d.url, d.title)))] : null,
