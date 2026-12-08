@@ -340,3 +340,11 @@ main.opening { animation: app-open .22s var(--ease); }
 .wp-sw { width: 64px; height: 44px; border-radius: 10px; border: 2px solid transparent; cursor: pointer; padding: 0; box-shadow: 0 0 0 1px var(--line); }
 .wp-sw[aria-pressed='true'] { border-color: var(--accent-fg); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-fg); }
 .wp-prev { width: 180px; height: 112px; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); flex: none; }
+
+/* Ventana de confirmación */
+.modal-back { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 20px; background: rgba(4, 9, 22, .6); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: app-open .16s var(--ease); }
+.modal { width: min(420px, 100%); padding: 22px 22px 18px; border-radius: 18px; background: var(--surface); color: var(--text); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+.modal h3 { margin: 0 0 8px; font-size: 20px; }
+.modal p { margin: 0 0 18px; color: var(--muted); font-size: 16px; line-height: 1.4; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .modal-back { animation: none; } }

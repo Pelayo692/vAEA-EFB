@@ -69,6 +69,23 @@ export function limitRow(label, value, max, fmt) {
     h('div', { class: `bar ${cls}`, role: 'meter', 'aria-valuenow': Math.round(pct * 100), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': label }, h('i', { style: { width: `${Math.min(100, pct * 100)}%` } })));
 }
 
+/** Ventana de confirmación dentro de la EFB. Devuelve una promesa con true (aceptar) o false (cancelar). */
+export function confirmDialog({ title, text = '', confirm = 'Aceptar', cancel = 'Cancelar', danger = false } = {}) {
+  return new Promise((resolve) => {
+    const prev = document.activeElement;
+    const close = (ok) => { document.removeEventListener('keydown', onKey, true); back.remove(); if (prev && prev.focus) prev.focus(); resolve(ok); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(false); } };
+    const noBtn = h('button', { class: 'btn', type: 'button', onClick: () => close(false) }, cancel);
+    const yesBtn = h('button', { class: `btn ${danger ? 'danger' : 'primary'}`, type: 'button', onClick: () => close(true) }, confirm);
+    const back = h('div', { class: 'modal-back', onClick: (e) => { if (e.target === back) close(false); } },
+      h('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': title },
+        h('h3', {}, title), text ? h('p', {}, text) : null, h('div', { class: 'modal-actions' }, noBtn, yesBtn)));
+    document.addEventListener('keydown', onKey, true);
+    document.body.append(back);
+    noBtn.focus();
+  });
+}
+
 export function loading(text = 'Cargando…') { return h('div', { class: 'row muted', style: { padding: '14px 0' } }, h('span', { class: 'spin' }), text); }
 
 export { clear, h, icon };

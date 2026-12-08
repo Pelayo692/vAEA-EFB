@@ -1,6 +1,6 @@
 import { tr } from '../i18n.js';
 import { h, icon, clear, toast } from '../util.js';
-import { panel, empty, selectInput, loading } from '../ui.js';
+import { panel, empty, selectInput, loading, confirmDialog } from '../ui.js';
 import { flightKey } from '../store.js';
 
 let DATA = null;
@@ -73,8 +73,8 @@ export function mount(root, ctx) {
       const prog = h('b', {}, `${n} de ${total}`);
       const nextBtn = h('button', { class: `btn${complete ? ' primary' : ''}`, type: 'button', disabled: st.phase >= L.phases.length - 1, onClick: () => { st.phase++; draw(); } }, 'Siguiente checklist');
       const resetPhase = h('button', { class: 'btn ghost', type: 'button', onClick: () => { setAll(P, false); draw(); } }, 'Reiniciar checklist');
-      const resetAll = h('button', { class: 'btn danger', type: 'button', onClick: () => {
-        if (!confirm(tr('¿Reiniciar todas las checklists de este vuelo? Se desmarcarán todos los elementos.'))) return;
+      const resetAll = h('button', { class: 'btn danger', type: 'button', onClick: async () => {
+        if (!(await confirmDialog({ title: '¿Reiniciar todas las checklists?', text: 'Se desmarcarán todos los elementos de este vuelo. No se puede deshacer.', confirm: 'Sí, reiniciar', danger: true }))) return;
         const cl = structuredClone(store.get().checklist); delete cl[key()];
         store.set({ checklist: cl }); st.phase = 0; draw(); toast(tr('Todas las checklists reiniciadas'), 'ok');
       } }, 'Reiniciar todas las checklists');

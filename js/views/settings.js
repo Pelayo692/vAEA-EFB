@@ -2,7 +2,7 @@ import { tr } from '../i18n.js';
 import { CONFIG, APP_VERSION } from '../config.js';
 import { h, icon, clear, toast } from '../util.js';
 import { PRESETS, getWallpaper, wallpaperCss, setPreset, setImage, clearWallpaper } from '../wallpaper.js';
-import { panel, field, textInput, numInput, seg, note, kvRows } from '../ui.js';
+import { panel, field, textInput, numInput, seg, note, kvRows, confirmDialog } from '../ui.js';
 import { telemetry } from '../telemetry.js';
 import { redirectUri, isConfigured } from '../auth.js';
 
@@ -80,7 +80,7 @@ export function mount(root, ctx) {
 
     // Datos
     view.append(panel('Datos del dispositivo', h('div', { class: 'row' },
-      h('button', { class: 'btn danger', type: 'button', onClick: () => { if (confirm(tr('Se borrarán ajustes, vuelo actual y progreso de checklists de este dispositivo.'))) { store.clearAll(); session.endSession(); location.hash = ''; location.reload(); } } }, 'Borrar datos locales'),
+      h('button', { class: 'btn danger', type: 'button', onClick: async () => { if (await confirmDialog({ title: '¿Borrar los datos locales?', text: 'Se borrarán ajustes, vuelo actual y progreso de checklists de este dispositivo.', confirm: 'Sí, borrar', danger: true })) { store.clearAll(); session.endSession(); location.hash = ''; location.reload(); } } }, 'Borrar datos locales'),
       h('span', { class: 'muted' }, `Versión ${APP_VERSION}`))));
   }
   render();
