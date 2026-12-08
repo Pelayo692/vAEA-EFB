@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Genera data/tracons.json y data/firs.json (áreas de control de VATSIM) para el mapa.
-Uso: python3 tools/build-boundaries.py <simaware-tracon-project> <vatspy-data-project>
+Uso: python3 tools/build-boundaries.py <simaware-tracon-project> <vatspy-data-project> [airports.csv de OurAirports]
 (Los dos son copias de https://github.com/vatsimnetwork/... ; los datos son de VATSIM, licencia CC-BY-SA.)"""
 import glob, json, os, sys
 
 tracon_dir, vatspy_dir = sys.argv[1], sys.argv[2]
+ours = sys.argv[3] if len(sys.argv) > 3 else None
 out = os.path.join(os.path.dirname(__file__), '..', 'data')
 
 def ring(r):
@@ -60,3 +61,13 @@ used = {b: bounds[b] for b in set(mapping.values())}
 json.dump({'map': mapping, 'b': used, 'n': {b: names.get(b, '') for b in used}}, open(os.path.join(out, 'firs.json'), 'w'), separators=(',', ':'))
 json.dump(ap_names, open(os.path.join(out, 'airport-names.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
 for n in ('tracons', 'firs', 'airport-names'): print(n, os.path.getsize(os.path.join(out, n + '.json')) // 1024, 'KB')
+
+if ours:  # ciudad (en inglés) de cada aeropuerto: sirve para nombrar las posiciones ("Copenhagen Tower")
+    import csv
+    city = {}
+    with open(ours, encoding='utf-8', newline='') as fh:
+        for r in csv.DictReader(fh):
+            ic = r.get('icao_code') or r.get('ident')
+            if ic in ap_names and r.get('municipality'): city[ic] = r['municipality'].strip()
+    json.dump(city, open(os.path.join(out, 'airport-city.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+    print('airport-city', os.path.getsize(os.path.join(out, 'airport-city.json')) // 1024, 'KB', len(city))

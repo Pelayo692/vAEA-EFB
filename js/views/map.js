@@ -7,7 +7,8 @@ import { parseMetar } from '../metar.js';
 import { fmtNum, fmtDur, fmtAlt } from '../fmt.js';
 import { fetchAirportPos } from '../wx.js';
 import { intermediatePoint } from '../calc.js';
-import { fetchVatsim, loadAirportNames, loadAreas, traconFor, firFor } from '../network.js';
+import { stationNames, splitStation, isSpanishStation } from '../stations.js';
+import { fetchVatsim, loadAirportCities, loadAirportNames, loadAreas, traconFor, firFor } from '../network.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -138,7 +139,7 @@ export function mount(root, ctx) {
       const bb = poly.getBounds();
       const at = kind === 'app' ? [bb.getNorth(), bb.getCenter().lng] : bb.getCenter();
       const mk = L.marker(at, { icon: L.divIcon({ className: '', html: `<div class="net-freq ${kind}">${esc(name)}</div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 250 }).addTo(labelGroup);
-      mk.bindPopup(`<b>${esc(who || name)}</b>${who ? `<br><small>${esc(name)}</small>` : ''}<br>${esc(freq || '—')}`, { closeButton: false, offset: [0, -4], className: 'net-pop' });
+      mk.bindPopup(`${(who?.names || [name]).map((n) => `<b>${esc(n)}</b>`).join('<br>')}<br><small>${esc(name)}${who?.person ? ` · ${esc(who.person)}` : ''}</small><br>${esc(freq || '—')}`, { closeButton: false, offset: [0, -4], className: 'net-pop' });
       mk.on('mouseover', () => { poly.setStyle(hot); poly.bringToFront(); mk.getElement()?.firstChild?.classList.add('hot'); });
       mk.on('mouseout', () => { poly.setStyle(base); mk.getElement()?.firstChild?.classList.remove('hot'); });
     });
@@ -153,16 +154,17 @@ export function mount(root, ctx) {
     if (on.ctr) netData.centers.forEach((c) => {
       const hit = firFor(c.call, areas.fir), polys = hit?.polys;
       const base = { color: '#3ddc84', weight: 1, opacity: 0.7, fillColor: '#3ddc84', fillOpacity: 0.16 }, hot = { color: '#7dffb0', weight: 3, opacity: 1, fillOpacity: 0.34 };
-      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), c.call.replace(/_CTR$|_FSS$/, ''), c.freq, 'ctr', base, hot, hit.name);
+      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), c.call.replace(/_CTR$|_FSS$/, ''), c.freq, 'ctr', base, hot, { names: stationNames({ city: hit.city, role: hit.role, spain: isSpanishStation(c.call), lang: store.get().settings.lang }), person: c.name });
     });
     if (on.app) netData.approach.forEach((a) => {
       const hit = traconFor(a.call, areas.tr), polys = hit?.polys;
       const base = { color: '#ff9a2e', weight: 2, opacity: 0.95, fill: false }, hot = { color: '#ffd08a', weight: 5, opacity: 1 };
-      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), a.call.replace(/_(APP|DEP)$/, '') + (a.call.endsWith('_DEP') ? ' DEP' : ' APP'), a.freq, 'app', base, hot, hit.name);
+      if (polys) areaLabel(L.polygon(polys, { ...base, interactive: false }).addTo(areaGroup), a.call.replace(/_(APP|DEP)$/, '') + (a.call.endsWith('_DEP') ? ' DEP' : ' APP'), a.freq, 'app', base, hot, { names: (() => { const sp = splitStation(hit.name); return stationNames({ city: sp.city, role: sp.role, spain: isSpanishStation(a.call), lang: store.get().settings.lang }); })(), person: a.name });
     });
     placeLabels();
   };
-  let apNames = {};
+  let apNames = {}, apCity = {};
+  loadAirportCities().then((m) => { apCity = m; });
   loadAirportNames().then((m) => { apNames = m; if (netData) paintNet(); });
   let popOpen = false; // con un menú abierto no se repinta (cerraría el menú)
   map.on('popupopen', () => { popOpen = true; }); map.on('popupclose', () => { popOpen = false; });
@@ -171,11 +173,11 @@ export function mount(root, ctx) {
     if (!netData) return;
     const on = layers(), b = map.getBounds().pad(0.2), z = map.getZoom();
     // Aeropuertos: una sola letra por tipo aunque haya varias posiciones; al tocar sale el menú con cada una y su frecuencia.
-    const posName = (p) => { const mid = p.call.split('_').slice(1, -1).join(' '); return `${mid ? `${mid} ` : ''}${p.kind}`; };
+    const posNames = (a, p) => stationNames({ city: apCity[a.icao] || a.icao, role: p.kind, qual: p.call.split('_').slice(1, -1).join(' '), spain: isSpanishStation(a.icao), lang: store.get().settings.lang });
     if (on.atc) netData.airports.filter((a) => b.contains([a.lat, a.lon])).forEach((a) => {
       const chips = [...new Set(a.pos.filter((p) => BADGE[p.kind]).map((p) => p.kind))].map((k) => `<i class="nb ${BADGE[k][1]}">${BADGE[k][0]}</i>`).join('');
       if (!chips) return;
-      const rows = a.pos.map((p) => `<div class="net-row"><b>${esc(posName(p))}</b> ${esc(p.freq)}</div>`).join('');
+      const rows = a.pos.map((p) => `<div class="net-row">${posNames(a, p).map((n) => `<b>${esc(n)}</b>`).join('<br>')} ${esc(p.freq)}${p.name && p.kind !== 'ATIS' ? `<br><small>${esc(p.call)} · ${esc(p.name)}</small>` : ''}</div>`).join('');
       L.marker([a.lat, a.lon], { icon: L.divIcon({ className: '', html: `<div class="net-atc"><strong>${esc(a.icao)}</strong>${z >= 8 && apNames[a.icao] ? `<em>${esc(apNames[a.icao])}</em>` : ''}<span>${chips}</span></div>`, iconSize: [0, 0] }), keyboard: false, zIndexOffset: 300 })
         .bindPopup(`<b>${esc(a.icao)}</b>${apNames[a.icao] ? ` <small>${esc(apNames[a.icao])}</small>` : ''}${rows}`, { closeButton: false, offset: [0, -10], className: 'net-pop', autoPan: false }).addTo(netGroup);
     });

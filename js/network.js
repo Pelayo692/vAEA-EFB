@@ -62,7 +62,7 @@ export function firFor(call, fir) {
     const pre = parts.slice(0, n).join('_');
     // LIRR_SU1_CTR es el sector LIRR_SU: se prueba también sin el número final.
     const id = fir.map[pre] || fir.map[pre.replace(/\d+$/, '')];
-    if (id) return { polys: fir.b[id], name: `${fir.n?.[id] || id} ${/_FSS$/.test(call) ? 'Radio' : 'Control'}` };
+    if (id) return { polys: fir.b[id], city: fir.n?.[id] || id, role: /_FSS$/.test(call) ? 'FSS' : 'CTR' };
   }
   return null;
 }
@@ -81,4 +81,10 @@ export function loadAirportNames() {
     return m;
   });
   return _names;
+}
+
+let _cities = null;
+export function loadAirportCities() {
+  if (!_cities) _cities = fetch('data/airport-city.json').then((r) => r.json()).catch(() => ({}));
+  return _cities;
 }
