@@ -88,3 +88,10 @@ export function loadAirportCities() {
   if (!_cities) _cities = fetch('data/airport-city.json').then((r) => r.json()).catch(() => ({}));
   return _cities;
 }
+
+// Posición [lat, lon] de los aeropuertos (VATSpy), para dibujar la ruta prevista sin depender de ningún servicio externo.
+let _pos = null;
+export function loadAirportPos() {
+  if (!_pos) _pos = fetch('data/airport-pos.json').then((r) => r.json()).catch(() => ({}));
+  return _pos;
+}

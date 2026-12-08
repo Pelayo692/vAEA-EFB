@@ -37,12 +37,16 @@ json.dump(tr, open(os.path.join(out, 'tracons.json'), 'w'), separators=(',', ':'
 
 fir_rows, sect = [], None
 ap_names = {}
+ap_pos = {}
 for line in open(os.path.join(vatspy_dir, 'VATSpy.dat'), encoding='utf-8', errors='ignore'):
     line = line.strip()
     if line.startswith('['): sect = line; continue
     if sect == '[Airports]' and line and not line.startswith(';'):
         c = line.split('|')
-        if len(c) >= 7 and c[6] != '1' and c[1]: ap_names[c[0]] = c[1].strip()
+        if len(c) >= 7 and c[6] != '1' and c[1]:
+            ap_names[c[0]] = c[1].strip()
+            try: ap_pos[c[0]] = [round(float(c[2]), 4), round(float(c[3]), 4)]
+            except ValueError: pass
     if sect == '[FIRs]' and line and not line.startswith(';'):
         c = line.split('|')
         if len(c) >= 4: fir_rows.append(c)
@@ -60,7 +64,8 @@ for c in fir_rows:
 used = {b: bounds[b] for b in set(mapping.values())}
 json.dump({'map': mapping, 'b': used, 'n': {b: names.get(b, '') for b in used}}, open(os.path.join(out, 'firs.json'), 'w'), separators=(',', ':'))
 json.dump(ap_names, open(os.path.join(out, 'airport-names.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
-for n in ('tracons', 'firs', 'airport-names'): print(n, os.path.getsize(os.path.join(out, n + '.json')) // 1024, 'KB')
+json.dump(ap_pos, open(os.path.join(out, 'airport-pos.json'), 'w'), separators=(',', ':'))
+for n in ('tracons', 'firs', 'airport-names', 'airport-pos'): print(n, os.path.getsize(os.path.join(out, n + '.json')) // 1024, 'KB')
 
 if ours:  # ciudad (en inglés) de cada aeropuerto: sirve para nombrar las posiciones ("Copenhagen Tower")
     import csv

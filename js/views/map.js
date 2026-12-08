@@ -8,7 +8,7 @@ import { fmtNum, fmtDur, fmtAlt } from '../fmt.js';
 import { fetchAirportPos } from '../wx.js';
 import { intermediatePoint } from '../calc.js';
 import { stationNames, splitStation, airportCity } from '../stations.js';
-import { fetchVatsim, loadAirportCities, loadAirportNames, loadAreas, traconFor, firFor } from '../network.js';
+import { fetchVatsim, loadAirportCities, loadAirportNames, loadAirportPos, loadAreas, traconFor, firFor } from '../network.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -208,11 +208,14 @@ export function mount(root, ctx) {
     if (!p) return;
     const pts = [...(hist.get(p.call) || [])]; if (!pts.length || pts[pts.length - 1].lat !== p.lat) pts.push({ lat: p.lat, lon: p.lon, alt: p.alt });
     for (let i = 1; i < pts.length; i++) L.polyline([[pts[i - 1].lat, pts[i - 1].lon], [pts[i].lat, pts[i].lon]], { color: altColor((pts[i - 1].alt + pts[i].alt) / 2), weight: 4, opacity: 0.95, lineCap: 'round', interactive: false }).addTo(trackGroup);
-    // Ruta prevista: línea discontinua entre su aeropuerto de salida y el de llegada (según su plan de vuelo).
-    const [from, to] = await Promise.all([p.dep ? fetchAirportPos(p.dep) : null, p.arr ? fetchAirportPos(p.arr) : null]);
+    // Ruta prevista (su plan, en línea recta entre salida y llegada): línea discontinua semitransparente por debajo;
+    // el recorrido real que se ha visto va encima, grueso y con color de altura.
+    const pos = await loadAirportPos();
+    const at = async (icao) => { const q = pos[icao]; if (q) return { lat: q[0], lon: q[1] }; return icao ? fetchAirportPos(icao) : null; };
+    const [from, to] = await Promise.all([at(p.dep), at(p.arr)]);
     if (from && to && picked === p.call) {
-      const line2 = Array.from({ length: 41 }, (_, i) => { const q = intermediatePoint(from.lat, from.lon, to.lat, to.lon, i / 40); return Array.isArray(q) ? q : [q.lat, q.lon]; });
-      L.polyline(line2, { color: '#9fb4c7', weight: 2, opacity: 0.85, dashArray: '4 6', interactive: false }).addTo(trackGroup).bringToBack();
+      const line2 = Array.from({ length: 41 }, (_, i) => intermediatePoint(from.lat, from.lon, to.lat, to.lon, i / 40));
+      L.polyline(line2, { color: '#cfe0f0', weight: 3, opacity: 0.45, dashArray: '6 8', interactive: false }).addTo(trackGroup).bringToBack();
     }
   };
   map.on('click', () => { if (picked) { picked = null; paintNet(); } });
