@@ -123,6 +123,6 @@ leer ni cambiar las preferencias de otro.
 3. En el Worker → *Settings* → *Bindings* → añade un KV con nombre de variable **`PREFS`** apuntando a `efb-prefs`.
 4. En *Settings* → *Variables*: `ALLOWED_ORIGIN` = dirección de la EFB (`https://pelayo692.github.io`; sin ruta final) y,
    opcional, `AIRLINE_ID` = `7521` para que solo entren pilotos de tu VA.
-5. Copia la URL del Worker (`https://…workers.dev`) en `js/config.js` → `sync: { url: '…' }`.
+5. Copia la URL del Worker (`https://…workers.dev`) en `js/config.js` → `sync: { url: '…' }` (ya puesta para el Worker `vaea-efb-sync`).
 
 Pruebas del servicio: `node --test tests/worker.test.mjs`.

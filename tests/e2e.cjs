@@ -268,7 +268,7 @@ const watch = (page, errors) => {
 
   // ── 3b. Preferencias del piloto en la nube: foto, fondo y ajustes siguen al piloto entre navegadores ──
   {
-    CONFIG_PATCH = (src) => src.replace(/clientId: '[^']*'/, "clientId: 'test-client-123'").replace("sync: { url: '' }", "sync: { url: 'https://sync.test' }");
+    CONFIG_PATCH = (src) => src.replace(/clientId: '[^']*'/, "clientId: 'test-client-123'").replace(/sync: \{ url: '[^']*' \}/, "sync: { url: 'https://sync.test' }");
     let saved = null, puts = 0; const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     const mk = async () => {
       const { ctx, errors } = await newCtx(browser);

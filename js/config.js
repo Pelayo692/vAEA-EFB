@@ -38,7 +38,7 @@ export const CONFIG = {
 
   // Guardado de preferencias por piloto (foto de perfil, fondo, idioma, tema…) para que sigan al piloto en cualquier
   // navegador o dispositivo. Hace falta el pequeño servicio de worker/ (ver README). Vacío = solo en este dispositivo.
-  sync: { url: '' },
+  sync: { url: 'https://vaea-efb-sync.vaea-efb.workers.dev' },
 
   // true = hay que iniciar sesión con vAMSYS para usar la EFB (así solo la usan pilotos de tu VA).
   requireLogin: true,
