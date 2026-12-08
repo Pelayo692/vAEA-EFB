@@ -6,6 +6,9 @@ import { loadFirTable, ctrPrefixes } from './fir.js';
 
 const ORDER = ['DEL', 'GND', 'TWR', 'APP', 'CTR', 'ATIS'];
 const NAME = { DEL: 'Delivery', GND: 'Ground', TWR: 'Torre', APP: 'Aproximación', ATIS: 'ATIS', CTR: 'Centro' };
+const RATING = { 1: 'OBS', 2: 'S1', 3: 'S2', 4: 'S3', 5: 'C1', 7: 'C3', 8: 'I1', 10: 'I3', 11: 'SUP', 12: 'ADM' };
+/** Datos del controlador para el cuadro emergente. */
+const who = (c) => ({ name: c.name || '', rating: RATING[c.rating] || '', since: c.logon_time ? Date.parse(c.logon_time) || 0 : 0, info: textOfAtis(c.text_atis) });
 export const atcName = (k) => NAME[k] || k;
 
 /** Del feed de VATSIM: por aeropuerto, el ATIS (con sus pistas) y los controladores conectados. */
@@ -25,7 +28,7 @@ export function netForAirports(feed, icaos, fir = null) {
     const atc = (feed?.controllers || []).filter((c) => {
       const kind = FACILITY[c.facility];
       return ['DEL', 'GND', 'TWR', 'APP'].includes(kind) && String(c.callsign || '').toUpperCase().startsWith(`${icao}_`) && !/_OBS$/i.test(c.callsign);
-    }).map((c) => ({ kind: FACILITY[c.facility], call: c.callsign, freq: String(c.frequency || '') }));
+    }).map((c) => ({ kind: FACILITY[c.facility], call: c.callsign, freq: String(c.frequency || ''), ...who(c) }));
     // Centro de control (_CTR) de la FIR que cubre el aeropuerto: su indicativo empieza por el código de la FIR.
     const pre = ctrPrefixes(fir, icao);
     for (const c of feed?.controllers || []) {
@@ -33,7 +36,7 @@ export function netForAirports(feed, icaos, fir = null) {
       const kind = FACILITY[c.facility];
       const own = call.startsWith(`${icao}_`);
       // En Italia (y en otros sitios) la aproximación se conecta con el prefijo de la FIR: LIRR_AET_APP sirve a LIRF.
-      if ((kind === 'CTR' || (kind === 'APP' && !own)) && pre.has(call.split('_')[0]) && !/_OBS$/i.test(call)) atc.push({ kind, call, freq: String(c.frequency || ''), fir: true });
+      if ((kind === 'CTR' || (kind === 'APP' && !own)) && pre.has(call.split('_')[0]) && !/_OBS$/i.test(call)) atc.push({ kind, call, freq: String(c.frequency || ''), fir: true, ...who(c) });
     }
     atc.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
     out[icao] = { atis, atc };

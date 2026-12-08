@@ -663,3 +663,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-tip b { display: block; margin-bottom: 4px; color: var(--c); font-family: inherit; font-size: 12px; }
 .fl-st.has-tip:hover .fl-tip, .fl-st.has-tip:focus .fl-tip { display: block; }
 @media (max-width: 700px) { .fl-st.has-tip { position: static; } .fl-tip { left: 16px; right: 16px; width: auto; } .fl-atc { position: relative; } }
+.fl-tip-r { display: flex; gap: 10px; margin-top: 2px; } .fl-tip-r i { font-style: normal; min-width: 88px; color: var(--muted); }
+.fl-tip-i { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); }
+@media (min-width: 701px) { .fl-atc-list .fl-st:nth-child(n+5) .fl-tip { left: auto; right: 0; } }

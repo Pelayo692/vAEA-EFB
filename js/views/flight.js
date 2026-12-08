@@ -225,6 +225,15 @@ export function mount(root, ctx) {
       s('A punto de descenso', toTod === null ? '–' : toTod > 1 ? fmtNum(toTod) : 'En descenso', toTod > 1 ? 'NM' : ''));
   }
 
+  /** Cuadro emergente de un chip: texto del ATIS, o quién controla la frecuencia. */
+  function tipEl(i) {
+    if (i.tip) return h('span', { class: 'fl-tip', role: 'tooltip' }, h('b', {}, i.call || 'ATIS'), i.tip);
+    const c = i.atcTip || {};
+    const rows = [['Indicativo', c.call], ['Frecuencia', c.freq], ['Controlador', [c.name, c.rating && `(${c.rating})`].filter(Boolean).join(' ')], ['Conectado', c.since ? `desde las ${fmtZ(c.since)} · ${ago(c.since).replace('hace ', '')}` : '']].filter((r) => r[1]);
+    return h('span', { class: 'fl-tip', role: 'tooltip' }, h('b', {}, atcName(c.kind || '') || 'ATC'),
+      ...rows.map((r) => h('span', { class: 'fl-tip-r' }, h('i', {}, r[0]), r[1])), c.info ? h('span', { class: 'fl-tip-i' }, c.info) : null);
+  }
+
   /** Controladores y ATIS de VATSIM conectados en los aeropuertos del vuelo. */
   function atcPanel(flight) {
     const aps = airportsOf(flight);
@@ -232,11 +241,11 @@ export function mount(root, ctx) {
       const n = live?.net?.[ap.icao];
       const atis = [...(n?.atis || [])].sort((a, b) => (a.kind === 'dep' ? 0 : a.kind === 'arr' ? 2 : 1) - (b.kind === 'dep' ? 0 : b.kind === 'arr' ? 2 : 1))
         .map((a) => ({ k: 'ATIS', label: `ATIS ${a.kind === 'dep' ? 'salida' : a.kind === 'arr' ? 'llegada' : ''} ${a.code || ''}`.replace(/\s+/g, ' ').trim(), freq: a.freq, tip: a.text, call: a.callsign }));
-      const items = [...atis, ...(n?.atc || []).map((c) => ({ k: c.kind, label: c.kind === 'CTR' ? `Centro ${c.call.replace(/_CTR$/, '')}` : c.fir ? `${atcName(c.kind)} ${c.call.replace(/_APP$/, '')}` : atcName(c.kind), freq: c.freq }))];
+      const items = [...atis, ...(n?.atc || []).map((c) => ({ k: c.kind, label: c.kind === 'CTR' ? `Centro ${c.call.replace(/_CTR$/, '')}` : c.fir ? `${atcName(c.kind)} ${c.call.replace(/_APP$/, '')}` : atcName(c.kind), freq: c.freq, call: c.call, atcTip: c }))];
       return h('div', { class: 'fl-atc-row' }, h('b', {}, ap.icao), h('small', {}, ap.label),
-        h('div', { class: 'fl-atc-list' }, items.length ? items.map((i) => h('span', { class: `fl-st ${i.k}${i.tip ? ' has-tip' : ''}`, tabindex: i.tip ? '0' : null },
+        h('div', { class: 'fl-atc-list' }, items.length ? items.map((i) => h('span', { class: `fl-st ${i.k} has-tip`, tabindex: '0' },
           i.label, h('em', {}, i.freq),
-          i.tip ? h('span', { class: 'fl-tip', role: 'tooltip' }, h('b', {}, i.call || 'ATIS'), i.tip) : null)) : h('span', { class: 'muted' }, live?.netOk === false ? 'No se pudo leer VATSIM' : 'Sin ATC conectado')));
+          tipEl(i))) : h('span', { class: 'muted' }, live?.netOk === false ? 'No se pudo leer VATSIM' : 'Sin ATC conectado')));
     });
     return h('section', { class: 'fl-atc' }, h('div', { class: 'fl-sec-h' }, h('b', {}, 'VATSIM en vivo'), h('small', {}, live?.at ? `Actualizado ${ago(live.at)}` : 'Cargando…')), ...body);
   }
