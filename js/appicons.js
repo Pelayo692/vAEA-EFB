@@ -21,14 +21,14 @@ const ART = {
     el('path', { d: 'M32 43 C25.5 35.5 23.5 31.5 23.5 27.5 A8.5 8.5 0 0 1 40.5 27.5 C40.5 31.5 38.5 35.5 32 43 Z', fill: '#f0483a', stroke: W, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }),
     el('circle', { cx: 32, cy: 27.5, r: 3.4, fill: W }),
   ],
-  // Sol asomando tras una nube
+  // Nube de tormenta con rayo y lluvia
   tiempo: () => [
-    ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const [x1, y1] = polar(14, a, 24, 23); const [x2, y2] = polar(19, a, 24, 23); return el('line', { x1, y1, x2, y2, stroke: '#ffd23f', 'stroke-width': 3.4, 'stroke-linecap': 'round' }); }),
-    el('circle', { cx: 24, cy: 23, r: 10.5, fill: '#ffd23f' }),
-    el('circle', { cx: 22, cy: 44, r: 9.5, fill: W }),
-    el('circle', { cx: 35, cy: 38, r: 13, fill: W }),
-    el('circle', { cx: 47.5, cy: 45.5, r: 8.5, fill: W }),
-    el('rect', { x: 22, y: 44, width: 26, height: 10, fill: W }),
+    el('circle', { cx: 21, cy: 30, r: 10, fill: W }),
+    el('circle', { cx: 34, cy: 24, r: 14, fill: W }),
+    el('circle', { cx: 46, cy: 32, r: 9, fill: W }),
+    el('rect', { x: 21, y: 30, width: 25, height: 10, fill: W }),
+    el('path', { d: 'M35 33 L25 49 L32.5 49 L28.5 61 L42 43 L34 43 L38 33 Z', fill: '#ffd23f', stroke: '#f0a500', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }),
+    el('path', { d: 'M17 46 L14.5 52 M49 46 L46.5 52', stroke: W, 'stroke-opacity': '.85', 'stroke-width': 3.2, 'stroke-linecap': 'round' }),
   ],
   // Calculadora con pantalla y teclas
   calculos: (t) => [
@@ -37,16 +37,15 @@ const ART = {
     el('rect', { x: 36, y: 17, width: 6.5, height: 3.4, rx: 1.7, fill: W, 'fill-opacity': '.9' }),
     ...[0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => el('circle', { cx: 23 + c * 9, cy: 34 + r * 8.2, r: 3, fill: r === 2 && c === 2 ? '#f0483a' : t[1], 'fill-opacity': r === 2 && c === 2 ? 1 : '.85' }))),
   ],
-  // Carta de navegación: hoja con ruta y rumbo
+  // Carta de navegación: rosa de los vientos
   cartas: (t) => [
-    el('path', { d: 'M15 7 H38.5 L51 19.5 V57 H15 Z', fill: W }),
-    el('path', { d: 'M38.5 7 V19.5 H51 Z', fill: t[1], 'fill-opacity': '.35' }),
-    el('path', { d: 'M21 49 L29 37 L35 42.5 L44 29', fill: 'none', stroke: t[1], 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
-    el('circle', { cx: 21, cy: 49, r: 3.2, fill: W, stroke: t[1], 'stroke-width': 2.4 }),
-    el('circle', { cx: 29, cy: 37, r: 2.6, fill: t[1] }),
-    el('circle', { cx: 35, cy: 42.5, r: 2.6, fill: t[1] }),
-    el('path', { d: 'M44 24 L49 32 L39 32 Z', fill: '#f0483a' }),
-    el('rect', { x: 21, y: 15, width: 13, height: 3.6, rx: 1.8, fill: t[1], 'fill-opacity': '.4' }),
+    el('circle', { cx: 32, cy: 32, r: 24, fill: 'none', stroke: W, 'stroke-width': 3.4 }),
+    ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const [x1, y1] = polar(a % 90 === 0 ? 19 : 21, a); const [x2, y2] = polar(24, a); return el('line', { x1, y1, x2, y2, stroke: W, 'stroke-width': a % 90 === 0 ? 3.4 : 2, 'stroke-linecap': 'round' }); }),
+    el('path', { d: 'M32 10 L38.5 32 L32 28 L25.5 32 Z', fill: '#f0483a' }),
+    el('path', { d: 'M32 54 L25.5 32 L32 36 L38.5 32 Z', fill: W }),
+    el('path', { d: 'M10 32 L32 25.5 L28 32 L32 38.5 Z', fill: W, 'fill-opacity': '.8' }),
+    el('path', { d: 'M54 32 L32 38.5 L36 32 L32 25.5 Z', fill: W, 'fill-opacity': '.8' }),
+    el('circle', { cx: 32, cy: 32, r: 3.4, fill: t[1] }),
   ],
   // Portapapeles con comprobaciones
   checklists: (t) => [
