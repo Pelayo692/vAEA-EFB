@@ -36,3 +36,15 @@ test('netForAirports: añade los _CTR de la FIR y no los de otra', () => {
   assert.deepEqual(n.LEBL.atc.map((a) => a.call), ['LECB_CTR']);
   assert.equal(netForAirports(feed, ['LEMD'], null).LEMD.atc.length, 1, 'sin tabla de FIR no hay CTR');
 });
+
+test('netForAirports: aproximación con prefijo de FIR (LIRR_AET_APP → LIRF)', () => {
+  const t = parseVatspy(`[Airports]\nLIRF|Roma-Fiumicino|41.8|12.2|LIRR|LIRR|0\n[FIRs]\nLIRR|Roma||LIRR\nLIRR-NE|Roma NE - Roma|LIRR_NE|LIRR-NE\n`);
+  const feed = { atis: [], controllers: [
+    { callsign: 'LIRR_AET_APP', facility: 5, frequency: '127.950' },
+    { callsign: 'LIRR_NE1_CTR', facility: 6, frequency: '126.000' },
+    { callsign: 'LIRF_TWR', facility: 4, frequency: '118.700' },
+    { callsign: 'LIMM_APP', facility: 5, frequency: '120.000' },
+  ] };
+  const a = netForAirports(feed, ['LIRF'], t).LIRF.atc;
+  assert.deepEqual(a.map((x) => x.call).sort(), ['LIRF_TWR', 'LIRR_AET_APP', 'LIRR_NE1_CTR']);
+});

@@ -30,7 +30,10 @@ export function netForAirports(feed, icaos, fir = null) {
     const pre = ctrPrefixes(fir, icao);
     for (const c of feed?.controllers || []) {
       const call = String(c.callsign || '').toUpperCase();
-      if (FACILITY[c.facility] === 'CTR' && pre.has(call.split('_')[0])) atc.push({ kind: 'CTR', call, freq: String(c.frequency || '') });
+      const kind = FACILITY[c.facility];
+      const own = call.startsWith(`${icao}_`);
+      // En Italia (y en otros sitios) la aproximación se conecta con el prefijo de la FIR: LIRR_AET_APP sirve a LIRF.
+      if ((kind === 'CTR' || (kind === 'APP' && !own)) && pre.has(call.split('_')[0]) && !/_OBS$/i.test(call)) atc.push({ kind, call, freq: String(c.frequency || ''), fir: true });
     }
     atc.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
     out[icao] = { atis, atc };
