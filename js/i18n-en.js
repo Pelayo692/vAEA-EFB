@@ -78,7 +78,7 @@ export const EN = {
   'Modo noche': 'Night mode', 'Alejar': 'Zoom out', 'Acercar': 'Zoom in', 'Ajustar': 'Fit', 'Página anterior': 'Previous page', 'Página siguiente': 'Next page',
   'No se pudo mostrar el documento': 'Could not display the document', 'Formato no admitido: usa PDF o imagen (PNG, JPG)': 'Unsupported format: use PDF or image (PNG, JPG)',
   'No se pudo abrir el archivo:': 'Could not open the file:', 'Ese servidor no permite abrirlo dentro de la EFB; se abre en una pestaña nueva': 'That server does not allow opening it inside the EFB; it opens in a new tab',
-  'Documentos': 'Documents', 'Mis archivos': 'My files', 'Abrir PDF o imagen…': 'Open PDF or image…', 'Plan de vuelo': 'Flight plan', 'Abrir OFP en PDF': 'Open OFP as PDF',
+  'Documentos': 'Documents', 'Si ves la página en blanco, Navigraph no permite abrirse aquí dentro.': 'If the page is blank, Navigraph does not allow itself to open in here.', 'Abrir en pestaña nueva': 'Open in a new tab', 'Mis archivos': 'My files', 'Abrir PDF o imagen…': 'Open PDF or image…', 'Plan de vuelo': 'Flight plan', 'Abrir OFP en PDF': 'Open OFP as PDF',
   'Cartas de': 'Charts for', 'Los sitios de cartas se abren en una pestaña nueva. Para tenerlas en la EFB, descarga el PDF y ábrelo aquí.': 'Chart sites open in a new tab. To have them in the EFB, download the PDF and open it here.',
   // Checklists
   'No se pudieron cargar las checklists': 'Could not load the checklists', 'Falta el archivo data/checklists.json.': 'The file data/checklists.json is missing.',
