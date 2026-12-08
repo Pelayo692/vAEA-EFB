@@ -4,7 +4,7 @@ import { h, icon, clear, toast } from '../util.js';
 import { PRESETS, getWallpaper, wallpaperCss, setPreset, setImage, clearWallpaper } from '../wallpaper.js';
 import { panel, field, textInput, numInput, seg, note, kvRows, confirmDialog } from '../ui.js';
 import { telemetry } from '../telemetry.js';
-import { redirectUri, isConfigured, getAccessToken } from '../auth.js';
+import { getAccessToken } from '../auth.js';
 import { isDesktopDevice } from '../device.js';
 
 export function mount(root, ctx) {
@@ -124,11 +124,6 @@ export function mount(root, ctx) {
         field('Presión', seg([['hpa', 'hPa'], ['inhg', 'inHg']], s.pressure, (v) => store.setSettings({ pressure: v }), { label: 'Presión' })),
         field('Idioma', seg([['es', 'Español'], ['en', 'English']], s.lang || 'es', (v) => { store.setSettings({ lang: v }); location.reload(); }, { label: 'Idioma' })),
         field('Tema', seg([['auto', 'Automático'], ['night', 'Noche'], ['day', 'Día']], s.theme, (v) => store.setSettings({ theme: v }), { label: 'Tema' }))))));
-
-    // Conexión con vAMSYS (diagnóstico)
-    add('cuenta', panel('Conexión con vAMSYS', h('div', { class: 'stack' },
-      kvRows([['Cliente OAuth', isConfigured() ? 'Configurado' : 'Falta el Client ID', isConfigured() ? 'ok-t' : 'bad-t'], ['Redirect URI a registrar', redirectUri()], ['Permisos solicitados', CONFIG.vamsys.scopes], ['Proxy CORS', CONFIG.proxy.url ? 'Configurado' : 'No configurado']]),
-      h('p', { class: 'muted' }, 'Estos valores se cambian en js/config.js. El Redirect URI debe coincidir exactamente con el registrado en Orwell → Settings → API.'))));
 
     // Datos
     add('cuenta', panel('Datos del dispositivo', h('div', { class: 'row' },
