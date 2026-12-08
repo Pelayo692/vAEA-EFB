@@ -1,6 +1,13 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  'Ver todas las columnas': 'Show all columns',
+  'Ver menos': 'Show less',
+  'Hora (ETO)': 'Time (ETO)',
+  'Combustible previsto': 'Planned fuel',
+  'quema': 'burn',
+  'mín': 'min',
+  'Cada fase se puede plegar. ETO se calcula desde el despegue previsto del plan. MORA es la altitud mínima de la zona, en cientos de pies. Combustible previsto es lo que debería haber a bordo en cada punto y, debajo, el mínimo.': 'Each phase can be folded. ETO is calculated from the planned takeoff. MORA is the minimum altitude of the area, in hundreds of feet. Planned fuel is what should be on board at each point and, below it, the minimum.',
   'Combustible del vuelo': 'Flight fuel',
   'Cómo se reparte desde la rampa hasta el aterrizaje': 'How it is split from the ramp to landing',
   'Al aterrizar': 'At landing',
