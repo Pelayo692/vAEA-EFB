@@ -73,15 +73,19 @@ async function main() {
     const list = codesOf(cfgNow);
     console.log(list.length ? `Códigos de la EFB: ${list.join(', ')} (la posición se envía a la nube con todos).` : 'Todavía no has puesto ningún código de la EFB: sin él el vuelo solo se ve en este ordenador.');
     const a = await menu(rl, '\n  1) Añadir un código de la EFB\n  2) Quitar un código\n  3) Cambiar de simulador\n  4) Desinstalar\n  5) Salir\n', ['1', '2', '3', '4', '5']);
+    const cfgFile = path.join(installDir(), 'aea-connect.json');
+    // Solo códigos: se guardan en la configuración instalada y el programa que ya está en marcha los lee al momento.
+    const saveCodes = (codes) => { try { fs.mkdirSync(installDir(), { recursive: true }); fs.writeFileSync(cfgFile, JSON.stringify({ ...cfgNow, codes, code: undefined }, null, 2)); } catch (e) { console.log(`\nNo se pudo guardar: ${e.message}`); return false; } return true; };
+    // Cambiar de simulador sí necesita reiniciar el programa en segundo plano.
     const save = (codes, sim = cfgNow.sim || 'both') => install({ sim, codes });
     if (a === '4') { uninstall(); console.log('\nDesinstalado. Ya no se inicia con Windows.'); }
     else if (a === '3') { const sim = await chooseSim(rl); save(list, sim); console.log('\nListo: simulador cambiado.'); }
-    else if (a === '1') { const code = await chooseCode(rl); if (code) { save([...new Set([...list, code])]); console.log('\nListo: código añadido. Ya envía la posición a la nube con él.'); } }
+    else if (a === '1') { const code = await chooseCode(rl); if (code && saveCodes([...new Set([...list, code])])) console.log('\nListo: código añadido. Ya envía la posición a la nube con él; no hace falta reiniciar nada.'); }
     else if (a === '2') {
       if (!list.length) console.log('\nNo hay ningún código que quitar.');
       else {
         const pick = await menu(rl, `\n¿Cuál quieres quitar?\n${list.map((c, i) => `  ${i + 1}) ${c}`).join('\n')}\n  0) Ninguno\n`, ['0', ...list.map((_, i) => String(i + 1))]);
-        if (pick !== '0') { save(list.filter((_, i) => i !== Number(pick) - 1)); console.log('\nListo: código quitado.'); }
+        if (pick !== '0' && saveCodes(list.filter((_, i) => i !== Number(pick) - 1))) console.log('\nListo: código quitado.');
       }
     }
     rl.close(); return;

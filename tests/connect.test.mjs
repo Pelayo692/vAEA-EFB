@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { startCloud, normalizeCode, codesOf } from '../connect/src/cloud.mjs';
-import { install, uninstall, isInstalled, vbsFor, installDir, RUN_KEY } from '../connect/src/install.mjs';
+import { copyExe, install, uninstall, isInstalled, vbsFor, installDir, RUN_KEY } from '../connect/src/install.mjs';
 
 const env = { LOCALAPPDATA: 'C:\\Users\\Ana\\AppData\\Local' };
 const fake = () => {
@@ -85,4 +85,18 @@ test('connect: envía a la nube con cada código, relee los códigos y avisa si 
   data = null; await c.tick();
   assert.equal(sent.length, 3, 'sin datos recientes no envía');
   c.stop();
+});
+
+test('connect: si la copia instalada aún está ocupada, reintenta y, si sigue, la aparta y copia la nueva', () => {
+  let n = 0; const calls = [];
+  const busy = Object.assign(new Error('busy'), { code: 'EBUSY' });
+  // Se libera al tercer intento
+  copyExe({ fs: { copyFileSync: () => { if (++n < 3) throw busy; calls.push('copiado'); } } }, 'a', 'b', { wait: 0 });
+  assert.deepEqual(calls, ['copiado']);
+  // Nunca se libera: se renombra la antigua y se copia
+  const log = [];
+  copyExe({ fs: { copyFileSync: () => { if (!log.includes('renombrado')) throw busy; log.push('copiado'); }, renameSync: () => log.push('renombrado'), rmSync: () => {} } }, 'a', 'b', { tries: 2, wait: 0 });
+  assert.deepEqual(log, ['renombrado', 'copiado']);
+  // Otros errores no se tapan
+  assert.throws(() => copyExe({ fs: { copyFileSync: () => { throw Object.assign(new Error('x'), { code: 'ENOENT' }); } } }, 'a', 'b', { wait: 0 }), /x/);
 });

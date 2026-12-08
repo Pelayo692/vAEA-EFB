@@ -26,12 +26,37 @@ export function stopBackground(deps = defaultDeps, pid = process.pid) {
   try { deps.exec('taskkill', ['/F', '/IM', 'AEA-Connect.exe', '/FI', `PID ne ${pid}`]); } catch { /* no había ninguno */ }
 }
 
+const sleep = (ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* sin espera */ } };
+
+/**
+ * Copia el programa a su sitio. Si la copia anterior aún se está cerrando (EBUSY/EPERM), reintenta un momento; si sigue
+ * ocupada, la aparta con otro nombre (Windows deja renombrar un .exe en marcha) y copia la nueva.
+ */
+export function copyExe(deps, from, to, { tries = 8, wait = 400 } = {}) {
+  let err;
+  for (let i = 0; i < tries; i++) {
+    try { deps.fs.copyFileSync(from, to); return; } catch (e) {
+      err = e;
+      if (!['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw e;
+      sleep(wait);
+    }
+  }
+  if (deps.fs.renameSync) {
+    const old = `${to}.old`;
+    try { deps.fs.rmSync(old, { force: true }); } catch { /* en uso: se sobrescribe al renombrar */ }
+    deps.fs.renameSync(to, old);
+    deps.fs.copyFileSync(from, to);
+    return;
+  }
+  throw err;
+}
+
 export function install({ exePath = process.execPath, sim, codes, env = process.env, deps = defaultDeps } = {}) {
   const dir = installDir(env);
   const exe = path.join(dir, 'AEA-Connect.exe'), vbs = path.join(dir, 'iniciar-silencioso.vbs');
   deps.fs.mkdirSync(dir, { recursive: true });
   stopBackground(deps);
-  if (path.resolve(exePath).toLowerCase() !== path.resolve(exe).toLowerCase()) deps.fs.copyFileSync(exePath, exe);
+  if (path.resolve(exePath).toLowerCase() !== path.resolve(exe).toLowerCase()) copyExe(deps, exePath, exe);
   deps.fs.writeFileSync(path.join(dir, 'aea-connect.json'), JSON.stringify(codes?.length ? { sim, codes } : { sim }, null, 2));
   deps.fs.writeFileSync(vbs, vbsFor(exe));
   deps.exec('reg', ['add', RUN_KEY, '/v', RUN_NAME, '/t', 'REG_SZ', '/d', `wscript.exe "${vbs}"`, '/f']);
