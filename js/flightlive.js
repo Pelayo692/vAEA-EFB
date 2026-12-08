@@ -16,7 +16,10 @@ export function netForAirports(feed, icaos) {
         const text = textOfAtis(a.text_atis);
         // Un aeropuerto puede tener ATIS separados de salida (D) y llegada (A): el indicativo lo dice (EGLL_D_ATIS).
         const part = /_([DA])_ATIS$/i.exec(a.callsign || '');
-        return { callsign: a.callsign, code: a.atis_code || '', freq: String(a.frequency || ''), text, role: part ? (part[1].toUpperCase() === 'D' ? 'dep' : 'arr') : null, runways: atisRunways(text) };
+        const rws = atisRunways(text);
+        // Para rotularlo: salida/llegada según el indicativo o, si no, según qué pistas nombra el texto.
+        const kind = part ? (part[1].toUpperCase() === 'D' ? 'dep' : 'arr') : (rws.dep.length && !rws.arr.length ? 'dep' : rws.arr.length && !rws.dep.length ? 'arr' : null);
+        return { kind, callsign: a.callsign, code: a.atis_code || '', freq: String(a.frequency || ''), text, role: part ? (part[1].toUpperCase() === 'D' ? 'dep' : 'arr') : null, runways: atisRunways(text) };
       });
     const atc = (feed?.controllers || []).filter((c) => {
       const kind = FACILITY[c.facility];

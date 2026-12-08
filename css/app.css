@@ -656,3 +656,10 @@ main.opening { animation: app-open .22s var(--ease); }
   .fl-bar-l { font-size: 12px; }
 }
 .fl-wind text { font-size: 12px; }
+/* ATIS: al pasar el ratón (o tocar) sale el texto completo */
+.fl-st.has-tip { position: relative; cursor: help; }
+.fl-st.has-tip:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.fl-tip { display: none; position: absolute; z-index: 30; left: 0; top: calc(100% + 8px); width: min(460px, 86vw); padding: 12px 14px; border-radius: 10px; background: var(--surface-2, #1b2640); color: var(--text); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-family: var(--mono); font-weight: 500; font-size: 12.5px; line-height: 1.5; text-align: left; white-space: normal; }
+.fl-tip b { display: block; margin-bottom: 4px; color: var(--c); font-family: inherit; font-size: 12px; }
+.fl-st.has-tip:hover .fl-tip, .fl-st.has-tip:focus .fl-tip { display: block; }
+@media (max-width: 700px) { .fl-st.has-tip { position: static; } .fl-tip { left: 16px; right: 16px; width: auto; } .fl-atc { position: relative; } }

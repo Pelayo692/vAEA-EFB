@@ -230,9 +230,13 @@ export function mount(root, ctx) {
     const aps = airportsOf(flight);
     const body = aps.map((ap) => {
       const n = live?.net?.[ap.icao];
-      const items = [...(n?.atis || []).map((a) => ({ k: 'ATIS', label: `ATIS ${a.code || ''}`.trim(), freq: a.freq })), ...(n?.atc || []).map((c) => ({ k: c.kind, label: atcName(c.kind), freq: c.freq }))];
+      const atis = [...(n?.atis || [])].sort((a, b) => (a.kind === 'dep' ? 0 : a.kind === 'arr' ? 2 : 1) - (b.kind === 'dep' ? 0 : b.kind === 'arr' ? 2 : 1))
+        .map((a) => ({ k: 'ATIS', label: `ATIS ${a.kind === 'dep' ? 'salida' : a.kind === 'arr' ? 'llegada' : ''} ${a.code || ''}`.replace(/\s+/g, ' ').trim(), freq: a.freq, tip: a.text, call: a.callsign }));
+      const items = [...atis, ...(n?.atc || []).map((c) => ({ k: c.kind, label: atcName(c.kind), freq: c.freq }))];
       return h('div', { class: 'fl-atc-row' }, h('b', {}, ap.icao), h('small', {}, ap.label),
-        h('div', { class: 'fl-atc-list' }, items.length ? items.map((i) => h('span', { class: `fl-st ${i.k}` }, i.label, h('em', {}, i.freq))) : h('span', { class: 'muted' }, live?.netOk === false ? 'No se pudo leer VATSIM' : 'Sin ATC conectado')));
+        h('div', { class: 'fl-atc-list' }, items.length ? items.map((i) => h('span', { class: `fl-st ${i.k}${i.tip ? ' has-tip' : ''}`, tabindex: i.tip ? '0' : null },
+          i.label, h('em', {}, i.freq),
+          i.tip ? h('span', { class: 'fl-tip', role: 'tooltip' }, h('b', {}, i.call || 'ATIS'), i.tip) : null)) : h('span', { class: 'muted' }, live?.netOk === false ? 'No se pudo leer VATSIM' : 'Sin ATC conectado')));
     });
     return h('section', { class: 'fl-atc' }, h('div', { class: 'fl-sec-h' }, h('b', {}, 'VATSIM en vivo'), h('small', {}, live?.at ? `Actualizado ${ago(live.at)}` : 'Cargando…')), ...body);
   }
