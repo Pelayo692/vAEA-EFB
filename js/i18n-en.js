@@ -185,5 +185,5 @@ export const EN = {
   'Descargar AEA Connect para Windows': 'Download AEA Connect for Windows',
   'Ya viene puesta: no hace falta cambiarla.': 'It is already filled in: no need to change it.',
   // Mapa
-  'Rumbo': 'Heading', 'Rastro por altura': 'Altitude trail', 'Altura': 'Altitude',
+  'Rumbo': 'Heading', 'Tiempo de vuelo': 'Flight time', 'Altura (×1000 ft)': 'Altitude (×1000 ft)', 'Altura': 'Altitude',
 };

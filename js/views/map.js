@@ -77,9 +77,10 @@ export function mount(root, ctx) {
   let plane = null;
   let follow = !!st.mapFollow;
 
-  const hud = { dtg: h('b', {}, '–'), hdg: h('b', {}, '–'), gs: h('b', {}, '–'), alt: h('b', {}, '–') };
+  const hud = { dtg: h('b', {}, '–'), hdg: h('b', {}, '–'), gs: h('b', {}, '–'), alt: h('b', {}, '–'), ft: h('b', {}, '–') };
+  const ftCell = h('div', { hidden: true }, h('small', {}, 'Tiempo de vuelo'), hud.ft);
   const mk = (l, v) => h('div', {}, h('small', {}, l), v);
-  const hudEl = h('div', { class: 'hud', role: 'status', 'aria-live': 'off', hidden: true }, mk('Distancia', hud.dtg), mk('Rumbo', hud.hdg), mk('Vel. suelo', hud.gs), mk('Altitud', hud.alt));
+  const hudEl = h('div', { class: 'hud', role: 'status', 'aria-live': 'off', hidden: true }, mk('Distancia', hud.dtg), ftCell, mk('Rumbo', hud.hdg), mk('Vel. suelo', hud.gs), mk('Altitud', hud.alt));
   wrap.append(h('div', { class: 'map-hud' }, hudEl));
 
   const followBtn = h('button', { class: 'btn icon', type: 'button', 'aria-pressed': String(follow), 'aria-label': 'Seguir al avión', title: 'Seguir al avión', onClick: () => {
@@ -91,35 +92,24 @@ export function mount(root, ctx) {
   const nightBtn = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Alternar mapa oscuro', title: 'Mapa oscuro', onClick: () => { const on = !mapEl.classList.contains('night-tiles'); mapEl.classList.toggle('night-tiles', on); store.setSettings({ mapNight: on }); } }, icon('moon', 22));
   wrap.append(h('div', { class: 'map-tools' }, followBtn, fitBtn, nightBtn));
 
-  // Rastro real recorrido, coloreado por altura (se puede ocultar)
-  const BANDS = [[3000, '#7bd88f', '< 3 000 ft'], [10000, '#f2d45c', '3 000 – 10 000'], [20000, '#f59e42', '10 000 – 20 000'], [30000, '#38bdf8', '20 000 – 30 000'], [Infinity, '#8b7bff', '> 30 000']];
-  const bandOf = (alt) => BANDS.findIndex(([max]) => (alt ?? 0) < max);
-  let trailOn = st.mapTrail !== false, drawn = 0, curLine = null, curBand = -1, trailRef = telemetry.trail;
+  // Rastro real recorrido: el color cambia poco a poco con la altura (verde abajo, azul y violeta arriba)
+  const MAX_ALT = 40000;
+  const altColor = (alt) => `hsl(${Math.round(140 + 130 * Math.min(1, Math.max(0, (alt ?? 0) / MAX_ALT)))} 85% 55%)`;
+  let drawn = 0, trailRef = telemetry.trail;
   const trailGroup = L.layerGroup().addTo(map);
-  const legend = h('div', { class: 'trail-legend', hidden: true }, h('small', {}, 'Altura'), BANDS.map(([, c, label]) => h('span', {}, h('i', { style: `background:${c}` }), label)));
+  const legend = h('div', { class: 'trail-legend', hidden: true }, h('small', {}, 'Altura (×1000 ft)'),
+    h('div', { class: 'trail-bar', style: `background: linear-gradient(to right, ${[0, 10000, 20000, 30000, 40000].map((a, i) => `${altColor(a)} ${i * 25}%`).join(', ')})` }),
+    h('div', { class: 'trail-ticks' }, ['0', '10', '20', '30', '40'].map((t) => h('span', {}, t))));
   wrap.append(legend);
-  const resetTrail = () => { trailGroup.clearLayers(); drawn = 0; curLine = null; curBand = -1; };
   const paintTrail = () => {
-    if (trailRef !== telemetry.trail || telemetry.trail.length < drawn) { trailRef = telemetry.trail; resetTrail(); }
+    if (trailRef !== telemetry.trail || telemetry.trail.length < drawn) { trailRef = telemetry.trail; trailGroup.clearLayers(); drawn = 0; }
     const t = telemetry.trail;
     for (; drawn < t.length; drawn++) {
-      const p = t[drawn], b = bandOf(p.alt);
-      if (curLine && b === curBand) curLine.addLatLng([p.lat, p.lon]);
-      else {
-        const prev = t[drawn - 1];
-        curLine = L.polyline(prev ? [[prev.lat, prev.lon], [p.lat, p.lon]] : [[p.lat, p.lon]], { color: BANDS[b][1], weight: 5, opacity: 0.95, interactive: false }).addTo(trailGroup);
-        curBand = b;
-      }
+      const p = t[drawn], prev = t[drawn - 1];
+      if (prev) L.polyline([[prev.lat, prev.lon], [p.lat, p.lon]], { color: altColor((prev.alt + p.alt) / 2), weight: 5, opacity: 0.95, lineCap: 'round', interactive: false }).addTo(trailGroup);
     }
-    legend.hidden = !trailOn || t.length < 2;
+    legend.hidden = t.length < 2;
   };
-  const trailBtn = h('button', { class: 'btn icon', type: 'button', 'aria-pressed': String(trailOn), 'aria-label': 'Rastro por altura', title: 'Rastro por altura', onClick: () => {
-    trailOn = !trailOn; trailBtn.setAttribute('aria-pressed', String(trailOn)); trailBtn.style.borderColor = trailOn ? 'var(--accent)' : '';
-    store.setSettings({ mapTrail: trailOn }); if (trailOn) trailGroup.addTo(map); else map.removeLayer(trailGroup); legend.hidden = !trailOn || telemetry.trail.length < 2; update();
-  } }, icon('layers', 22));
-  trailBtn.style.borderColor = trailOn ? 'var(--accent)' : '';
-  if (!trailOn) map.removeLayer(trailGroup);
-  wrap.querySelector('.map-tools').append(trailBtn);
 
   const update = () => {
     const d = telemetry.data;
@@ -136,9 +126,11 @@ export function mount(root, ctx) {
       const upto = [];
       for (const pt of route.pts) { if (pt.cum <= p.along) upto.push([pt.lat, pt.lon]); }
       upto.push([d.lat, d.lon]);
-      flown.setLatLngs(trailOn ? [] : upto);
+      flown.setLatLngs([]);
       hud.dtg.textContent = `${fmtNum(p.dtg)} NM`;
     }
+    const ft = telemetry.flightTimeS(d.simT ?? Date.now());
+    ftCell.hidden = ft === null; if (ft !== null) hud.ft.textContent = fmtDur(ft);
     hud.hdg.textContent = Number.isFinite(d.hdg) ? `${String(Math.round(d.hdg) % 360).padStart(3, '0')}°` : '–';
     hud.gs.textContent = `${fmtNum(d.gsKt)} kt`; hud.alt.textContent = fmtAlt(d.altFt);
     if (follow) map.panTo([d.lat, d.lon], { animate: true, duration: 0.8, easeLinearity: 1 });

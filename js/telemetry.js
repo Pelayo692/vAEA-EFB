@@ -15,9 +15,22 @@ export const telemetry = {
   _timer: null, _ws: null, _lastMsg: 0, _watch: null,
   trail: [],        // recorrido real del avión: { lat, lon, alt }, para el rastro por altura del mapa
   _trailKey: null,
+  _offAt: null, _onAt: null, // despegue y toma de tierra (ms): solo cuenta el tiempo en el aire
+  _simT: 0,
 
   /** Un vuelo distinto empieza un rastro nuevo; el mismo vuelo conserva el suyo aunque cambie la conexión. */
-  setTrailKey(key) { if (key !== this._trailKey) { this._trailKey = key; this.trail = []; } },
+  setTrailKey(key) { if (key !== this._trailKey) { this._trailKey = key; this.trail = []; this._offAt = null; this._onAt = null; } },
+
+  /** Tiempo de vuelo en segundos (desde que despega hasta que toca tierra), o null si todavía no ha despegado. */
+  flightTimeS(nowMs) {
+    if (this._offAt === null) return null;
+    return Math.max(0, ((this._onAt ?? nowMs) - this._offAt) / 1000);
+  },
+
+  _track(d, now) {
+    if (!d.onGround && (d.gsKt ?? 0) > 40) { if (this._offAt === null) this._offAt = now; this._onAt = null; }
+    else if (d.onGround && this._offAt !== null && this._onAt === null) this._onAt = now;
+  },
 
   _record(d) {
     if (!d || d.lat === null || d.lon === null) return;
@@ -65,7 +78,7 @@ export const telemetry = {
             fuelKg: num(pick(m, ['fuel_kg', 'fuelKg'])),
             t: Date.now(),
           };
-          this._record(this.data);
+          this._record(this.data); this._track(this.data, Date.now());
           this._lastMsg = Date.now();
           if (this.status !== 'live') this.status = 'live';
           this._emit();
@@ -85,6 +98,7 @@ export const telemetry = {
     const route = buildRoute(flight);
     if (route.pts.length < 2) return false;
     this.mode = 'demo'; this.status = 'live';
+    this._simT = 0; this._offAt = null; this._onAt = null; this.trail = [];
     const cruise = flight?.ofp?.cruiseAlt || flight?.cruiseAlt || 35000;
     const dest = flight?.ofp?.destination?.elevFt ?? 0;
     const orig = flight?.ofp?.origin?.elevFt ?? 0;
@@ -108,7 +122,9 @@ export const telemetry = {
         fuelKg: Math.max(0, fuel0 - burn * along), t: now,
       };
       void frac;
-      this._record(this.data);
+      this._simT += dt * speed * 1000;
+      this.data.simT = this._simT;
+      this._record(this.data); this._track(this.data, this._simT);
       this._emit();
       if (along >= route.total) { clearInterval(this._timer); this._timer = null; }
     };
