@@ -59,10 +59,17 @@ export function mount(root, ctx) {
     pins[icao] = el;
     return mk;
   };
-  // El pin va en el aeropuerto (su punto de referencia), no en el primer punto de la ruta, que puede quedar fuera.
-  const aptPos = (o, pos, fallback) => (Number.isFinite(o?.lat) && Number.isFinite(o?.lon) ? o : Number.isFinite(pos?.lat) && Number.isFinite(pos?.lon) ? pos : fallback);
-  addPin(flight.dep.icao, aptPos(flight.ofp?.origin, flight.posDep, route.pts[0]));
-  addPin(flight.arr.icao, aptPos(flight.ofp?.destination, flight.posArr, route.pts[route.pts.length - 1]));
+  // El pin va dentro del aeropuerto (no en el primer punto de la ruta, que puede quedar fuera), y se une con la ruta.
+  // Algunos aeropuertos grandes llevan un punto fijo mejor (terminal / torre); el resto usa el punto de referencia.
+  const PIN_AT = { LEMD: { lat: 40.4702, lon: -3.5683 } };
+  const aptPos = (icao, o, pos, fallback) => PIN_AT[icao] || (Number.isFinite(o?.lat) && Number.isFinite(o?.lon) ? o : Number.isFinite(pos?.lat) && Number.isFinite(pos?.lon) ? pos : fallback);
+  const pinWithLink = (icao, o, pos, end) => {
+    const at = aptPos(icao, o, pos, end);
+    addPin(icao, at);
+    if (end && Math.abs(at.lat - end.lat) + Math.abs(at.lon - end.lon) > 0.002) L.polyline([[at.lat, at.lon], [end.lat, end.lon]], { color: routeColor, weight: 4, opacity: 0.95 }).addTo(map);
+  };
+  pinWithLink(flight.dep.icao, flight.ofp?.origin, flight.posDep, route.pts[0]);
+  pinWithLink(flight.arr.icao, flight.ofp?.destination, flight.posArr, route.pts[route.pts.length - 1]);
   const alt = flight.ofp?.alternate;
   if (alt?.icao && alt.lat !== null) addPin(alt.icao, alt);
   fetchMetars(Object.keys(pins)).then((m) => {
