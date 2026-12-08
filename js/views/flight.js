@@ -4,6 +4,7 @@ import { buildRoute, progress, findTod, windProfile } from '../nav.js';
 import { fmtWeight, fmtDur, fmtZ, fmtAlt, fmtNum, weightOut, wUnit, fmtPressure } from '../fmt.js';
 import { parseMetar, decodeWx, coverText, splitTaf, CATEGORY_LABEL, decodeMetarRows, metarMs } from '../metar.js';
 import { windComponents, runwayHeading } from '../calc.js';
+import { metarSource } from '../wx.js';
 import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
 import { sameRwy, atisWeather } from '../atis.js';
 import { lang } from '../i18n.js';
@@ -562,7 +563,7 @@ export function mount(root, ctx) {
           h('div', {}, h('b', { class: 'wx-icao' }, ap.icao), h('small', {}, `${ap.label}${ap.name ? ` · ${ap.name}` : ''}`)),
           m ? h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]) : null),
         raw
-          ? h('div', { class: 'wx-metar' }, h('code', {}, raw), h('small', {}, ms ? `Observado ${fmtZ(ms)} · ${ago(ms)}` : 'METAR actual'))
+          ? h('div', { class: 'wx-metar' }, h('code', {}, raw), h('small', {}, ms ? `Observado ${fmtZ(ms)} · ${ago(ms)}${live?.metars?.[ap.icao] && metarSource[ap.icao] ? ` · Fuente ${metarSource[ap.icao]}` : ''}` : 'METAR actual'))
           : h('div', { class: 'wx-metar none' }, h('small', {}, `Sin METAR de ${ap.icao}. Este aeropuerto no publica METAR o la fuente no responde ahora mismo.`)),
         raw ? det('Decodificado', h('div', { class: 'wx-dec' }, ...decodeMetarRows(raw, en).map(([k, v]) => h('div', { class: 'wx-dr' }, h('code', {}, k), h('span', {}, v))))) : null,
         taf ? det('TAF', tafBody(taf)) : null,

@@ -1,7 +1,10 @@
-// METAR/TAF desde la API pública de aviationweather.gov (NOAA). Sin clave.
+// METAR: primero el servicio de VATSIM (el que usa la red, siempre al día); lo que no tenga, de aviationweather.gov (NOAA). TAF: NOAA. Sin claves.
 import { getText, getJson } from './net.js';
 
 const BASE = 'https://aviationweather.gov/api/data';
+const VATSIM_METAR = 'https://metar.vatsim.net/metar.php?id=';
+/** De dónde salió el último METAR de cada aeropuerto: 'VATSIM' o 'NOAA'. */
+export const metarSource = {};
 const cache = new Map(); // clave → { t, v }
 const TTL = 60_000;
 
@@ -20,8 +23,17 @@ export async function fetchMetars(ids, force = false) {
   const list = cleanIds(ids);
   if (!list.length) return {};
   return cached(`m:${list.join(',')}`, async () => {
-    const text = await getText(`${BASE}/metar?ids=${list.join(',')}&format=raw`);
-    return parseMetarBlock(text);
+    let out = {};
+    try { out = parseMetarBlock(await getText(`${VATSIM_METAR}${list.join(',')}`)); } catch { /* sin VATSIM: seguimos con NOAA */ }
+    for (const k of Object.keys(out)) metarSource[k] = 'VATSIM';
+    const missing = list.filter((i) => !out[i]);
+    if (missing.length) {
+      try {
+        const noaa = parseMetarBlock(await getText(`${BASE}/metar?ids=${missing.join(',')}&format=raw`));
+        for (const k of Object.keys(noaa)) { out[k] = noaa[k]; metarSource[k] = 'NOAA'; }
+      } catch (e) { if (!Object.keys(out).length) throw e; }
+    }
+    return out;
   }, force);
 }
 

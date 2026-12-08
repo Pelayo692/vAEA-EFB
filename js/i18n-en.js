@@ -381,4 +381,5 @@ export const EN = {
   "Elevación": "Elevation",
   "METAR actual": "Current METAR",
   "CAVOK: visibilidad de 10 km o más, sin nubes bajo 5.000 ft y sin fenómenos significativos": "CAVOK: visibility 10 km or more, no cloud below 5,000 ft, no significant weather",
+  "Observado": "Observed",
 };
