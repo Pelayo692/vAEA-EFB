@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 import { h, icon, clear, toast } from '../util.js';
 import { panel, empty, selectInput, loading } from '../ui.js';
 import { flightKey } from '../store.js';
@@ -72,6 +73,11 @@ export function mount(root, ctx) {
       const prog = h('b', {}, `${n} de ${total}`);
       const nextBtn = h('button', { class: `btn${complete ? ' primary' : ''}`, type: 'button', disabled: st.phase >= L.phases.length - 1, onClick: () => { st.phase++; draw(); } }, 'Siguiente checklist');
       const resetPhase = h('button', { class: 'btn ghost', type: 'button', onClick: () => { setAll(P, false); draw(); } }, 'Reiniciar checklist');
+      const resetAll = h('button', { class: 'btn danger', type: 'button', onClick: () => {
+        if (!confirm(tr('¿Reiniciar todas las checklists de este vuelo? Se desmarcarán todos los elementos.'))) return;
+        const cl = structuredClone(store.get().checklist); delete cl[key()];
+        store.set({ checklist: cl }); st.phase = 0; draw(); toast(tr('Todas las checklists reiniciadas'), 'ok');
+      } }, 'Reiniciar todas las checklists');
       const markNext = h('button', { class: 'btn', type: 'button', disabled: complete, onClick: () => {
         const i = P.items.findIndex((_, k) => !isOn(P.id, k));
         if (i < 0) return;
@@ -81,7 +87,7 @@ export function mount(root, ctx) {
       const markAll = h('button', { class: 'btn', type: 'button', disabled: complete, onClick: () => { setAll(P, true); draw(); toast(`${P.name}: ${'completada'}`, 'ok'); } }, 'Marcar todo');
 
       host.append(h('div', { class: 'stack' },
-        h('div', { class: 'row between' }, h('div', { style: { minWidth: '240px', flex: '0 1 340px' } }, sel), h('div', { class: 'muted' }, flight ? `${flight.callsign || ''} ${flight.dep.icao || ''}→${flight.arr.icao || ''}` : 'Sin vuelo: el progreso se guarda igualmente')),
+        h('div', { class: 'row between' }, h('div', { style: { minWidth: '240px', flex: '0 1 340px' } }, sel), h('div', { class: 'row' }, h('span', { class: 'muted' }, flight ? `${flight.callsign || ''} ${flight.dep.icao || ''}→${flight.arr.icao || ''}` : 'Sin vuelo: el progreso se guarda igualmente'), resetAll)),
         h('div', { class: 'cl-layout' },
           panel('Checklists', phases, { flush: true }),
           panel(P.optional ? `${P.name} (opcional)` : P.name, h('div', {}, items), { flush: true, actions: [h('span', { class: 'muted' }, prog), resetPhase, markNext, markAll, nextBtn] })),

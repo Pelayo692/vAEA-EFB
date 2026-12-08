@@ -148,12 +148,28 @@ const watch = (page, errors) => {
     await first.click();
     check('checklist: elemento marcado', (await first.getAttribute('aria-checked')) === 'true');
     await page.getByRole('button', { name: 'Marcar siguiente' }).click(); await page.getByRole('button', { name: 'Marcar siguiente' }).click();
-    check('checklist: «Marcar siguiente» marca de uno en uno', (await page.locator('.cl-item[aria-checked="true"]').count()) === 3);
+    page.once('dialog', (d) => d.dismiss()); await page.getByRole('button', { name: 'Reiniciar todas' }).click();
+    check('checklist: cancelar la confirmación no borra nada', (await page.locator('.cl-item[aria-checked="true"]').count()) === 3);
+    page.once('dialog', (d) => d.accept()); await page.getByRole('button', { name: 'Reiniciar todas' }).click();
+    check('checklist: «Reiniciar todas» con confirmación desmarca todo', (await page.locator('.cl-item[aria-checked="true"]').count()) === 0);
+    await page.getByRole('button', { name: 'Marcar siguiente' }).click(); await page.getByRole('button', { name: 'Marcar siguiente' }).click();
+    check('checklist: «Marcar siguiente» marca de uno en uno', (await page.locator('.cl-item[aria-checked="true"]').count()) === 2);
     await page.getByRole('button', { name: 'Marcar todo' }).click();
     check('checklist: «Marcar todo» marca todos los elementos', (await page.locator('.cl-item[aria-checked="false"]').count()) === 0);
     await page.getByRole('button', { name: 'Reiniciar checklist' }).click();
     check('checklist: «Reiniciar checklist» los desmarca', (await page.locator('.cl-item[aria-checked="true"]').count()) === 0);
     await page.getByRole('button', { name: 'Marcar todo' }).click();
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Reiniciar todas las checklists' }).click();
+    check('checklist: «Reiniciar todas» deja todo sin marcar', (await page.locator('.cl-item[aria-checked="true"]').count()) === 0);
+    await page.getByRole('button', { name: 'Marcar todo' }).click();
+    { let msg = ''; page.once('dialog', (d) => { msg = d.message(); d.dismiss(); });
+      await page.getByRole('button', { name: 'Reiniciar todas las checklists' }).click();
+      check('checklist: reiniciar todas pide confirmación y, si se cancela, conserva el progreso', /Reiniciar todas/.test(msg) && (await page.locator('.cl-item[aria-checked="true"]').count()) > 0); }
+    { page.once('dialog', (d) => d.accept());
+      await page.getByRole('button', { name: 'Reiniciar todas las checklists' }).click();
+      check('checklist: reiniciar todas, al confirmar, desmarca todo', (await page.locator('.phase-btn.done').count()) === 0 && (await page.locator('.cl-item[aria-checked="true"]').count()) === 0);
+      await page.getByRole('button', { name: 'Marcar todo' }).click(); }
     check('checklist: fase completa en la lista', (await page.locator('.phase-btn.done').count()) === 1);
     await page.screenshot({ path: `${OUT}/07-checklists.png`, fullPage: true });
     await clean(page, '07-checklists');
