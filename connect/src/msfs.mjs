@@ -14,10 +14,12 @@ const VARS = [
 ];
 
 export async function runMsfs({ publish, log }) {
+  let announced = false;
   for (;;) {
     try {
-      log('Buscando MSFS (ábrelo y entra en un vuelo)…');
+      if (!announced) { log('Buscando MSFS (ábrelo y entra en un vuelo)…'); announced = true; }
       const { recvOpen, handle } = await open('AEA Connect', Protocol.KittyHawk);
+      announced = false;
       log(`MSFS conectado (${recvOpen.applicationName}): enviando posición a la EFB.`);
       for (const [name, unit, type] of VARS) handle.addToDataDefinition(DEF, name, unit, type, 0.0, SimConnectConstants.UNUSED);
       handle.requestDataOnSimObject(REQ, DEF, SimConnectConstants.OBJECT_ID_USER, SimConnectPeriod.SECOND, 0, 0, 0, 0);
@@ -30,7 +32,7 @@ export async function runMsfs({ publish, log }) {
       await new Promise((resolve) => { handle.on('quit', resolve); handle.on('close', resolve); handle.on('exception', (e) => log(`MSFS: aviso ${e?.exception ?? ''}`)); });
       log('Se perdió la conexión con MSFS. Reintentando…');
     } catch {
-      log('No encuentro MSFS. Ábrelo y entra en un vuelo; se conectará solo.');
+      if (!announced) { log('Buscando MSFS (ábrelo y entra en un vuelo)…'); announced = true; }
     }
     await new Promise((r) => setTimeout(r, 3000));
   }

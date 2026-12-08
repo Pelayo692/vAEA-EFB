@@ -64,8 +64,9 @@ Puente al simulador, por defecto `ws://localhost:8765`) que envíe este JSON al 
 ```
 
 - Para probarlo ya: `node bridge/mock-bridge.mjs` (vuelo simulado, sin dependencias).
-- **AEA Connect (Windows)**: programa de doble clic para X-Plane 12 y MSFS 2020/2024. El piloto elige su simulador la
-  primera vez. Se descarga desde la EFB (Ajustes → Simulador → Puente al simulador) o en `downloads/`. El código está en
+- **AEA Connect (Windows)**: programa de doble clic para X-Plane 12 y MSFS 2020/2024. El piloto lo abre una vez, elige su
+  simulador y lo instala: arranca solo con Windows, en segundo plano, y se conecta cuando se abre el simulador (no toca
+  archivos de los simuladores; para quitarlo, volver a abrirlo y elegir Desinstalar). Se descarga desde la EFB (Ajustes → Simulador → Puente al simulador) o en `downloads/`. El código está en
   `connect/`; para reconstruirlo: `cd connect && npm install && node build.mjs` y copiar `dist/AEA-Connect-windows.zip`
   a `downloads/`. (El `.exe` va sin firma digital, así que Windows pedirá confirmación la primera vez.)
 - Para quien prefiera la terminal: `node bridge/xplane-bridge.mjs` (solo X-Plane 12.1.1+, necesita Node 22).

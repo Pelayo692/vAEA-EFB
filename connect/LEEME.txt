@@ -1,29 +1,34 @@
 AEA Connect · Virtual Air Europa
 ================================
 Lleva la posición de tu simulador a la EFB (mapa y progreso del vuelo).
-Funciona con X-Plane 12 y con Microsoft Flight Simulator 2020/2024.
+Funciona con X-Plane 12 (12.1.1 o posterior) y con Microsoft Flight Simulator 2020/2024.
+No toca ningún archivo de tus simuladores.
 
-PRIMERA VEZ
-1. Descomprime esta carpeta donde quieras (por ejemplo, en el Escritorio).
-2. Haz doble clic en AEA-Connect.exe.
+INSTALAR (una sola vez)
+1. Haz doble clic en AEA-Connect.exe.
    - Si Windows avisa "Windows protegió tu PC": pulsa "Más información" y luego "Ejecutar de todos modos".
      Es normal en programas pequeños sin firma digital.
-3. Elige tu simulador (1, 2 o 3) y pulsa Enter. Se recuerda para la próxima vez.
-4. En la EFB: Ajustes > Simulador > Origen de los datos > "Puente al simulador".
-   La dirección ya viene puesta (ws://localhost:8765).
+2. Elige tu simulador (1, 2 o 3) y pulsa Enter.
+3. Cuando pregunte si quieres que se inicie solo con Windows, elige 1 (Sí, instalar).
+4. Listo. Puedes cerrar la ventana y borrar la carpeta que descargaste.
 
-CADA VUELO
-1. Abre tu simulador y carga el vuelo.
-2. Abre AEA-Connect.exe y déjalo abierto mientras vuelas.
-3. En la EFB, abre el Mapa: el avión aparece y se mueve.
-4. Al terminar, cierra la ventana de AEA Connect.
+A partir de ahí funciona solo en segundo plano: cuando abras X-Plane o MSFS, se conecta.
+No tienes que abrir nada antes de volar.
+
+EN LA EFB
+Ajustes > Simulador > Origen de los datos > "Puente al simulador". La dirección ya viene puesta.
+Después, el avión aparece en el Mapa cuando estés en un vuelo.
+
+CAMBIAR DE SIMULADOR O QUITARLO
+Vuelve a abrir AEA-Connect.exe (o el acceso que dejó en %LOCALAPPDATA%\AEA Connect) y elige
+"Cambiar de simulador" o "Desinstalar". Desinstalar quita el inicio con Windows y borra sus archivos.
 
 SI ALGO FALLA
-- X-Plane: debe ser la versión 12.1.1 o posterior, con un vuelo cargado. En Settings > Network
-  no marques "Disable Incoming Traffic".
+- X-Plane: versión 12.1.1 o posterior, con un vuelo cargado. En Settings > Network no marques
+  "Disable Incoming Traffic".
 - MSFS: debes estar dentro de un vuelo (no en el menú principal).
 - Usa Chrome, Edge o Firefox. Safari no permite esta conexión. Si Chrome pregunta por acceder a
   dispositivos de la red local, pulsa "Permitir".
-- Para cambiar de simulador: abre una ventana de símbolo del sistema en esta carpeta y ejecuta
-  AEA-Connect.exe --cambiar   (o borra el archivo aea-connect.json y vuelve a abrirlo).
-- Si algo no va, copia lo que escribe la ventana y envíaselo a tu staff.
+- Registro de lo que hace en segundo plano: %LOCALAPPDATA%\AEA Connect\aea-connect.log
+  (pégalo a tu staff si necesitas ayuda).
+- Si no quieres que se instale: en la pregunta de instalación elige 2 y abre el programa cada vez que vueles.

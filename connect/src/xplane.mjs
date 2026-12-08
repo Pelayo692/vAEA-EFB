@@ -50,9 +50,10 @@ export async function runXPlane({ publish, log, host = 'localhost', port = 8086 
     });
   }
 
+  let announced = false;
   for (;;) {
-    try { log('Buscando X-Plane (ábrelo y carga un vuelo)…'); await once(); log('Se perdió la conexión con X-Plane. Reintentando…'); }
-    catch (e) { log(/fetch failed|ECONNREFUSED/.test(String(e.message) + String(e.cause?.code)) ? 'No encuentro X-Plane. Ábrelo y carga un vuelo; se conectará solo.' : e.message); }
+    try { if (!announced) { log('Buscando X-Plane (ábrelo y carga un vuelo)…'); announced = true; } await once(); announced = false; log('Se perdió la conexión con X-Plane. Reintentando…'); }
+    catch (e) { if (!/fetch failed|ECONNREFUSED/.test(String(e.message) + String(e.cause?.code))) log(e.message); }
     await new Promise((r) => setTimeout(r, 3000));
   }
 }

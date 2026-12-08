@@ -63,7 +63,7 @@ export function mount(root, ctx) {
       h('div', { class: 'row between' }, seg([['off', 'Desconectado'], ['demo', 'Demostración'], ['bridge', 'Puente al simulador']], s.telemetryMode, (v) => { store.setSettings({ telemetryMode: v }); render(); }, { label: 'Origen de los datos' }), status),
       s.telemetryMode === 'demo' ? field('Velocidad de la simulación', seg([[1, '1×'], [10, '10×'], [20, '20×'], [60, '60×']], s.demoSpeed, (v) => store.setSettings({ demoSpeed: Number(v) }), { label: 'Velocidad' })) : null,
       s.telemetryMode === 'bridge' ? h('div', { class: 'stack' },
-        note('Un navegador no puede leer el simulador. Para eso hay un programa de Windows, AEA Connect: descárgalo, ábrelo, elige X-Plane 12 o MSFS y déjalo abierto mientras vuelas. Solo lo eliges la primera vez.'),
+        note('Un navegador no puede leer el simulador. Para eso hay un programa de Windows, AEA Connect: descárgalo, ábrelo una vez y elige X-Plane 12 o MSFS. Se instala y se conecta solo cada vez que abres el simulador.'),
         h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'downloads/AEA-Connect-windows.zip', download: '' }, icon('flight', 18), 'Descargar AEA Connect para Windows')),
         field('Dirección del puente (WebSocket)', bridge, { hint: 'Ya viene puesta: no hace falta cambiarla.' })) : null,
       s.telemetryMode === 'off' ? note('Sin simulador conectado verás el plan y las herramientas, pero no la posición del avión en el mapa.') : null)));
