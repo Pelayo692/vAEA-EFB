@@ -354,7 +354,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .profile { display: grid; gap: 18px; max-width: 980px; margin: 0 auto; width: 100%; }
 .pf-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 22px; padding: 28px; border-radius: 22px; color: #fff; background: radial-gradient(120% 140% at 0% 0%, #3f7df0 0%, #2a58c4 45%, #0d1c45 100%); box-shadow: 0 14px 40px rgba(20, 50, 130, .35); }
 .pf-mark { position: absolute; right: -40px; bottom: -34px; width: 340px; opacity: .12; pointer-events: none; }
-.pf-avatar { position: relative; flex: none; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; font-size: 36px; font-weight: 700; letter-spacing: .02em; color: #fff; background: linear-gradient(160deg, rgba(255,255,255,.28), rgba(255,255,255,.08)); border: 2px solid rgba(255,255,255,.55); box-shadow: 0 8px 22px rgba(0,0,0,.28); }
 .pf-id { position: relative; min-width: 0; }
 .pf-id h1 { margin: 0 0 10px; font-size: clamp(26px, 4vw, 36px); line-height: 1.1; }
 .pf-tags { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -376,4 +375,17 @@ main.opening { animation: app-open .22s var(--ease); }
 .pf-flight small { color: var(--muted); font-size: 14px; }
 .pf-conn { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
 .pf-conn:first-of-type { border-top: 0; }
-@media (max-width: 560px) { .pf-hero { flex-direction: column; align-items: flex-start; padding: 22px; } .pf-avatar { width: 76px; height: 76px; font-size: 30px; } }
+@media (max-width: 560px) { .pf-hero { flex-direction: column; align-items: flex-start; padding: 22px; } .avatar.big { width: 76px; height: 76px; font-size: 30px; } }
+
+/* Foto de perfil */
+.avatar { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 14px; font-weight: 700; color: #fff; background: linear-gradient(160deg, #4f8cf5, #2a58c4) center / cover no-repeat; border: 2px solid rgba(255,255,255,.7); box-shadow: 0 2px 8px rgba(0,0,0,.25); overflow: hidden; }
+.avatar.big { width: 92px; height: 92px; font-size: 36px; letter-spacing: .02em; border-width: 3px; box-shadow: 0 8px 22px rgba(0,0,0,.3); }
+.profile-btn { display: inline-grid; place-items: center; border-radius: 50%; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform .15s var(--ease); }
+.profile-btn:hover { transform: scale(1.06); }
+.profile-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.top .profile-btn { margin-left: 10px; }
+.home-right { display: flex; align-items: center; gap: 12px; }
+.home-right .avatar { width: 44px; height: 44px; font-size: 17px; }
+.pf-photo { position: relative; flex: none; }
+.pf-photo-btn { position: absolute; right: -4px; bottom: -4px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #1d4cb8; background: #fff; border: 0; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+.pf-photo-btn.rm { right: auto; left: -4px; color: #c0392b; }

@@ -6,11 +6,12 @@ import { handleCallback, isLoggedIn, isConfigured, login, redirectUri } from './
 import * as session from './session.js';
 import { h, icon, clear, fmtClock, toast } from './util.js';
 import { note } from './ui.js';
-import { APPS, HOME } from './apps.js';
+import { APPS, HOME, PROFILE } from './apps.js';
+import { avatarEl } from './avatar.js';
 
 const root = document.getElementById('root');
 
-const ROUTES = [[HOME.id, 'Inicio', 'home', HOME.load], ...APPS.map((a) => [a.id, a.label, a.icon, a.load])];
+const ROUTES = [[HOME.id, 'Inicio', 'home', HOME.load], ...APPS.map((a) => [a.id, a.label, a.icon, a.load]), [PROFILE.id, PROFILE.label, PROFILE.icon, PROFILE.load]];
 
 // ── Tema y marca ───────────────────────────────────────────────────────────
 function inkFor(hex) {
@@ -98,7 +99,8 @@ function start() {
   } });
   const paintTheme = () => { clear(themeBtn); themeBtn.append(icon(document.documentElement.getAttribute('data-theme') === 'day' ? 'moon' : 'sun', 20)); };
 
-  const top = h('header', { class: 'top' }, brand(), chip, h('div', { class: 'clock', 'aria-label': 'Hora' }, clockZ, clockL), themeBtn);
+  const top = h('header', { class: 'top' }, brand(), chip, h('div', { class: 'clock', 'aria-label': 'Hora' }, clockZ, clockL), themeBtn,
+    h('a', { class: 'profile-btn', href: '#/perfil', 'aria-label': 'Perfil', title: 'Perfil' }, avatarEl(() => store.get().pilot?.name)));
   const homeBtn = h('a', { class: 'home-btn', href: `#/${HOME.id}`, 'aria-label': 'Volver a la pantalla de inicio', title: 'Inicio' }, icon('home', 26));
   root.append(h('div', { id: 'app' }, top, main, homeBtn));
 

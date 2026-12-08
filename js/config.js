@@ -8,6 +8,9 @@ export const CONFIG = {
     // Identificador de tu VA en vAMSYS (p. ej. "VTA3187", lo ves en Orwell). Si lo rellenas, la EFB
     // rechaza pilotos cuyo perfil indique otra aerolínea.
     vamsysId: '',
+    // Escala de rangos por horas de vuelo (de menor a mayor). Se usa si vAMSYS no da rango, p. ej. al staff.
+    // Ejemplo: ranks: [{ name: 'Cadet', hours: 0 }, { name: 'Junior Officer', hours: 25 }]
+    ranks: [],
     accent: '#2d69e1', // color de marca (se usa en botones, selección, ruta activa)
     logoUrl: 'icons/icon-192.png',       // opcional: URL/ruta a un logo (SVG o PNG) para la barra superior
   },

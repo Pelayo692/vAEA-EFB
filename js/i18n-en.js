@@ -127,6 +127,7 @@ export const EN = {
   'Presión': 'Pressure', 'Velocidad verdadera': 'True airspeed', 'Temperatura exterior': 'Outside temperature',
   // Perfil
   'Horas de vuelo': 'Flight hours', 'Reservas activas': 'Active bookings', 'Conexiones': 'Connections', 'Conectado': 'Connected', 'Guardado': 'Saved', 'Sin configurar': 'Not set up', 'Perfil': 'Profile',
+  'Cambiar foto de perfil': 'Change profile photo', 'Quitar foto': 'Remove photo', 'Foto de perfil cambiada': 'Profile photo changed',
   // Ajustes
   'Cuenta': 'Account', 'Usuario': 'User', 'Rango': 'Rank', 'Aerolínea': 'Airline', 'Origen de la sesión': 'Session source',
   'Verificación de aerolínea': 'Airline verification', 'Verificada': 'Verified',

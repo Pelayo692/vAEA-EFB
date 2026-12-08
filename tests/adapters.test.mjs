@@ -2,12 +2,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeOfp, flightFromOfp, mergeOfp, ofpMatches } from '../js/simbrief.js';
-import { normalizeBooking, normalizePilot } from '../js/vamsys.js';
+import { normalizeBooking, normalizePilot, findHours } from '../js/vamsys.js';
 import { parseMetarBlock, parseTafBlock } from '../js/wx.js';
 import { buildRoute, progress, pointAt, findTod, windProfile } from '../js/nav.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok -', name); };
 const raw = JSON.parse(readFileSync(new URL('../data/demo-ofp.json', import.meta.url)));
+
+t('vAMSYS: horas de vuelo en horas, minutos o anidadas', () => {
+  assert.equal(findHours({ total_hours: 120.5 }), 120.5);
+  assert.equal(findHours({ flight_minutes: 600 }), 10);
+  assert.equal(findHours({ stats: { flight_hours: '42' } }), 42);
+  assert.equal(findHours({ time: 1700000000, id: 5 }), null);
+  assert.equal(normalizePilot({ data: { id: 1 } }, { data: { first_name: 'A', last_name: 'B', total_hours: 7 } }).hours, 7);
+});
 
 t('OFP: campos básicos y números desde texto', () => {
   const o = normalizeOfp(raw);

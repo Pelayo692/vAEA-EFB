@@ -71,7 +71,7 @@ const watch = (page, errors) => {
 
     await page.getByText('Probar en modo demostración').click();
     await page.waitForSelector('.app-grid');
-    check('inicio: 8 aplicaciones como iconos', (await page.locator('.app-icon').count()) === 8);
+    check('inicio: 7 aplicaciones como iconos', (await page.locator('.app-icon').count()) === 7);
     check('inicio: chip con el vuelo actual', /MAV1234/.test(await page.locator('.home-chip').innerText()));
     check('inicio: sin dock ni widgets', (await page.locator('.home-widget, .dock').count()) === 0);
     check('inicio: sin botón de inicio estando en inicio', !(await page.locator('.home-btn').isVisible()));
@@ -80,7 +80,7 @@ const watch = (page, errors) => {
     await page.waitForSelector('.strip');
     check('apps: botón de inicio visible', await page.locator('.home-btn').isVisible());
     await page.locator('.home-btn').click(); await page.waitForSelector('.app-grid');
-    check('apps: el botón de inicio vuelve a la pantalla de inicio', (await page.locator('.app-icon').count()) === 8);
+    check('apps: el botón de inicio vuelve a la pantalla de inicio', (await page.locator('.app-icon').count()) === 7);
     await page.locator('a.app-icon[href="#/vuelo"]').click(); await page.waitForSelector('.strip');
     check('tira de vuelo con indicativo', (await page.locator('.strip .cs b').innerText()) === 'MAV1234');
     check('origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
@@ -335,6 +335,15 @@ const watch = (page, errors) => {
     check('fondo: quitar la foto vuelve al fondo de la EFB', !/url\(/.test(await page.locator('.home').evaluate((e) => e.style.background)));
     await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/16-inicio-tableta.png` });
     check('inicio: sin scroll horizontal en tableta', !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+    await page.locator('.home .profile-btn').click(); await page.waitForSelector('.profile .pf-hero');
+    check('perfil: se abre desde el avatar de la esquina', await page.locator('.pf-hero h1').isVisible());
+    await page.locator('.profile input[type=file]').setInputFiles(path.join(ROOT, 'icons', 'icon-192.png'));
+    await page.waitForSelector('.pf-hero .avatar.has-photo');
+    check('perfil: la foto elegida aparece como avatar', await page.locator('.pf-hero .avatar.has-photo').count() === 1);
+    await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/19-perfil.png` });
+    await page.locator('.top .profile-btn .avatar.has-photo').waitFor();
+    await page.locator('.home-btn').click(); await page.waitForSelector('.app-grid');
+    check('perfil: el avatar de inicio usa la foto', await page.locator('.home .avatar.has-photo').count() === 1);
     await ctx.close();
     const { ctx: c2, errors: e2 } = await newCtx(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const p2 = await c2.newPage(); watch(p2, e2);

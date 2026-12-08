@@ -2,12 +2,18 @@
 import { CONFIG } from '../config.js';
 import { h, icon, clear } from '../util.js';
 import { telemetry } from '../telemetry.js';
+import { avatarEl, getAvatar, setAvatar, clearAvatar } from '../avatar.js';
+import { toast } from '../util.js';
 
-const initials = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 
 export function mount(root, ctx) {
   const { store, session } = ctx;
   const view = h('div', { class: 'view profile' });
+  const picker = h('input', { type: 'file', accept: 'image/*', hidden: true, onChange: async (e) => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    try { await setAvatar(f); draw(); toast('Foto de perfil cambiada', 'ok'); } catch (err) { toast(err.message, 'error'); }
+  } });
   root.append(view);
 
   function draw() {
@@ -17,7 +23,10 @@ export function mount(root, ctx) {
 
     const hero = h('section', { class: 'pf-hero' },
       CONFIG.va.logoUrl ? h('img', { class: 'pf-mark', src: 'icons/watermark.png', alt: '' }) : null,
-      h('div', { class: 'pf-avatar', 'aria-hidden': 'true' }, initials(pilot?.name)),
+      h('div', { class: 'pf-photo' },
+        avatarEl(() => store.get().pilot?.name, 'big'),
+        h('button', { class: 'pf-photo-btn', type: 'button', 'aria-label': 'Cambiar foto de perfil', title: 'Cambiar foto de perfil', onClick: () => picker.click() }, icon('image', 18)),
+        getAvatar() ? h('button', { class: 'pf-photo-btn rm', type: 'button', 'aria-label': 'Quitar foto', title: 'Quitar foto', onClick: () => { clearAvatar(); draw(); } }, icon('minus', 18)) : null),
       h('div', { class: 'pf-id' },
         h('h1', {}, pilot?.name || 'Piloto'),
         h('div', { class: 'pf-tags' },
@@ -48,7 +57,7 @@ export function mount(root, ctx) {
         : h('p', { class: 'muted' }, 'Todavía no hay vuelo'));
 
     const out = h('div', { class: 'row' }, h('button', { class: 'btn danger', type: 'button', onClick: () => { session.endSession(); location.hash = ''; location.reload(); } }, demo ? 'Salir de la demostración' : 'Cerrar sesión'));
-    view.append(hero, stats, h('div', { class: 'pf-grid' }, fl, connections), out);
+    view.append(picker, hero, stats, h('div', { class: 'pf-grid' }, fl, connections), out);
   }
   draw();
   const off = store.subscribe((_s, keys) => { if (keys.some((k) => ['pilot', 'flight', 'settings', 'bookings'].includes(k))) draw(); });

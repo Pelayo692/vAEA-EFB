@@ -16,6 +16,33 @@ async function api(path) {
 
 const unwrap = (j) => (j && typeof j === 'object' && 'data' in j ? j.data : j);
 
+/** Rango según las horas, con la escala de CONFIG.va.ranks (de menos a más horas). Sirve para quien vAMSYS no da rango (p. ej. staff). */
+export function rankFor(hours) {
+  const ladder = CONFIG.va.ranks || [];
+  if (!ladder.length) return '';
+  const h = Number.isFinite(hours) ? hours : 0;
+  let cur = ladder[0];
+  for (const r of ladder) if (h >= r.hours) cur = r;
+  return cur.name;
+}
+
+/** Busca las horas de vuelo en el perfil: acepta horas, minutos o segundos según el nombre del campo. */
+export function findHours(obj, depth = 0) {
+  if (!obj || typeof obj !== 'object' || depth > 3) return null;
+  let best = null;
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)))) {
+      const n = Number(v);
+      if (/^(total_?)?(flight_?)?hours$|flight_?hours|hours_?flown|total_?hours|flight_?time|time_?flown/i.test(k) && !/minute|second/i.test(k)) best ??= n;
+      else if (/(flight|total|hours).*minutes|minutes.*(flight|total)/i.test(k)) best ??= n / 60;
+      else if (/(flight|total).*seconds|seconds.*(flight|total)/i.test(k)) best ??= n / 3600;
+    }
+  }
+  if (best !== null) return best;
+  for (const v of Object.values(obj)) { const r = findHours(v, depth + 1); if (r !== null) return r; }
+  return null;
+}
+
 export function normalizePilot(userJson, profileJson) {
   const u = unwrap(userJson) || {};
   const p = unwrap(profileJson) || {};
@@ -26,8 +53,8 @@ export function normalizePilot(userJson, profileJson) {
     id: pick(p, ['id', 'pilot_id'], pick(u, ['id'], null)),
     username: pick(p, ['username', 'callsign', 'pilot.username'], pick(u, ['username'], '')),
     name: name || 'Piloto',
-    rank: pick(p, ['rank.name', 'rank', 'rank_name'], ''),
-    hours: num(pick(p, ['hours', 'flight_hours', 'total_hours', 'stats.hours'])),
+    rank: pick(p, ['rank.name', 'rank', 'rank_name'], '') || rankFor(findHours(p) ?? findHours(u)),
+    hours: findHours(p) ?? findHours(u),
     // Identificador de la aerolínea, si la API lo expone (para bloquear la EFB a una sola VA).
     vaId: pick(p, ['airline.identifier', 'airline.code', 'virtual_airline.identifier', 'va.identifier', 'airline_identifier', 'airline.id', 'airline_id'],
       pick(u, ['airline.identifier', 'airline.code', 'airline_identifier', 'pilot.airline_id', 'airline_id'], null)),
