@@ -100,6 +100,14 @@ const watch = (page, errors) => {
     check('mapa: avión visible', (await page.locator('.plane-icon').count()) === 1);
     check('mapa: pines de aeropuerto coloreados por METAR', (await page.locator('.apt-pin.VFR').count()) >= 2);
     check('mapa: HUD con datos', (await page.locator('.hud').isVisible()));
+    const hudTxt = await page.locator('.hud').innerText();
+    check('mapa: el HUD muestra rumbo y no el tiempo', /Rumbo\s+\d{3}°/.test(hudTxt) && !/Tiempo/.test(hudTxt), hudTxt.replace(/\n/g, ' '));
+    await page.waitForTimeout(3500);
+    check('mapa: rastro por altura con leyenda', (await page.locator('.trail-legend').isVisible()) && (await page.locator('.trail-legend i').count()) === 5);
+    await page.locator('button[aria-label="Rastro por altura"]').click(); await page.waitForTimeout(200);
+    check('mapa: el rastro se puede ocultar', !(await page.locator('.trail-legend').isVisible()));
+    await page.locator('button[aria-label="Rastro por altura"]').click(); await page.waitForTimeout(200);
+    check('mapa: el rastro vuelve a mostrarse', await page.locator('.trail-legend').isVisible());
     await page.screenshot({ path: `${OUT}/03-mapa.png` });
     check('mapa: ocupa toda la altura', (await page.locator('.mapwrap').evaluate((e) => e.clientHeight)) > 650);
     await clean(page, '03-mapa');

@@ -208,6 +208,7 @@ let lastSig = '';
 /** Alinea la telemetría con los ajustes actuales. Solo reinicia si cambia algo que le afecta. */
 export function applyTelemetry() {
   const { settings, flight } = store.get();
+  telemetry.setTrailKey(flight?.id ? String(flight.id) : null);
   const sig = [settings.telemetryMode, settings.demoSpeed, settings.bridgeUrl, flight?.id, flight?.dep?.icao, flight?.arr?.icao, flight?.ofp?.navlog?.length ?? 0, flight?.posDep ? 1 : 0].join('|');
   if (sig === lastSig && telemetry.mode === settings.telemetryMode) return;
   lastSig = sig;

@@ -466,3 +466,8 @@ main.opening { animation: app-open .22s var(--ease); }
 
 .pf-leg { display: inline-flex; align-items: center; gap: .3rem; margin-left: .6rem; font-size: .85rem; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
 .pf-leg svg { opacity: .7; }
+
+.trail-legend { position: absolute; left: 12px; bottom: 96px; z-index: 500; display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--text); border: 1px solid var(--line); font-size: 12px; backdrop-filter: blur(6px); }
+.trail-legend small { color: var(--muted); font-size: 11px; }
+.trail-legend span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.trail-legend i { width: 18px; height: 5px; border-radius: 3px; display: inline-block; }

@@ -13,6 +13,23 @@ export const telemetry = {
   data: null,
   _subs: new Set(),
   _timer: null, _ws: null, _lastMsg: 0, _watch: null,
+  trail: [],        // recorrido real del avión: { lat, lon, alt }, para el rastro por altura del mapa
+  _trailKey: null,
+
+  /** Un vuelo distinto empieza un rastro nuevo; el mismo vuelo conserva el suyo aunque cambie la conexión. */
+  setTrailKey(key) { if (key !== this._trailKey) { this._trailKey = key; this.trail = []; } },
+
+  _record(d) {
+    if (!d || d.lat === null || d.lon === null) return;
+    const t = this.trail, last = t[t.length - 1], alt = d.altFt ?? 0;
+    if (last) {
+      const k = Math.cos((d.lat * Math.PI) / 180);
+      const nm = Math.hypot((d.lat - last.lat) * 60, (d.lon - last.lon) * 60 * k);
+      if (nm < 0.15 && Math.abs(alt - last.alt) < 150) return;
+    }
+    t.push({ lat: d.lat, lon: d.lon, alt });
+    if (t.length > 8000) this.trail = t.filter((_, i) => i % 2 === 0 || i === t.length - 1);
+  },
 
   subscribe(fn) { this._subs.add(fn); return () => this._subs.delete(fn); },
   _emit() { this._subs.forEach((fn) => fn(this.data, this.status)); },
@@ -48,6 +65,7 @@ export const telemetry = {
             fuelKg: num(pick(m, ['fuel_kg', 'fuelKg'])),
             t: Date.now(),
           };
+          this._record(this.data);
           this._lastMsg = Date.now();
           if (this.status !== 'live') this.status = 'live';
           this._emit();
@@ -90,6 +108,7 @@ export const telemetry = {
         fuelKg: Math.max(0, fuel0 - burn * along), t: now,
       };
       void frac;
+      this._record(this.data);
       this._emit();
       if (along >= route.total) { clearInterval(this._timer); this._timer = null; }
     };

@@ -16,6 +16,7 @@ const DEFAULTS = {
     demoSpeed: 20,
     mapFollow: true,
     mapNight: true,
+    mapTrail: true,
   },
   flight: null,             // vuelo actual normalizado (ver vamsys.js / simbrief.js)
   checklist: {},            // { [flightKey]: { [listId]: { [itemId]: true } } }

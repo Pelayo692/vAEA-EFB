@@ -184,4 +184,6 @@ export const EN = {
   'Un navegador no puede leer el simulador. Para eso hay un programa de Windows, AEA Connect: descárgalo, ábrelo una vez y elige X-Plane 12 o MSFS. Se instala y se conecta solo cada vez que abres el simulador.': 'A browser cannot read the simulator. For that there is a Windows program, AEA Connect: download it, open it once and choose X-Plane 12 or MSFS. It installs itself and connects on its own every time you open the simulator.',
   'Descargar AEA Connect para Windows': 'Download AEA Connect for Windows',
   'Ya viene puesta: no hace falta cambiarla.': 'It is already filled in: no need to change it.',
+  // Mapa
+  'Rumbo': 'Heading', 'Rastro por altura': 'Altitude trail', 'Altura': 'Altitude',
 };

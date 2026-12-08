@@ -51,6 +51,7 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   copy: 'M9 9h10v12H9zM5 3h10v4M5 3v14h4',
+  layers: 'M12 3l9 5-9 5-9-5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5',
   target: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8z',
   out: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
   external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
