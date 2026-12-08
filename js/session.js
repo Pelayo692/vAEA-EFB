@@ -239,6 +239,8 @@ export function applyTelemetry() {
   lastSig = sig;
   if (settings.telemetryMode === 'demo') {
     if (!flight || !telemetry.startDemo(flight, settings.demoSpeed)) telemetry.stop();
+  } else if (settings.telemetryMode === 'cloud') {
+    if (telemetry.mode !== 'cloud') telemetry.startCloud();
   } else if (settings.telemetryMode === 'bridge') {
     telemetry.startBridge(settings.bridgeUrl || CONFIG.telemetry.bridgeUrl);
   } else if (telemetry.mode !== 'off') telemetry.stop();

@@ -1,3 +1,4 @@
+import { isDesktopDevice } from './device.js';
 // Estado de la app + persistencia en localStorage (siempre protegida con try/catch:
 // puede estar bloqueado o vacío en ventanas privadas).
 
@@ -11,7 +12,7 @@ const DEFAULTS = {
     pressure: 'hpa',        // hpa | inhg
     simbriefUser: '',
     landingN: '10',         // media de aterrizajes en el perfil: 5 | 10 | 20 | all
-    telemetryMode: 'off',   // off | demo | bridge
+    telemetryMode: isDesktopDevice() ? 'off' : 'cloud',   // off | demo | cloud | bridge (en móvil y tablet, por defecto la nube)
     bridgeUrl: '',
     demoSpeed: 20,
     mapFollow: true,

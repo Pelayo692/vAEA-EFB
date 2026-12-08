@@ -26,13 +26,13 @@ export function stopBackground(deps = defaultDeps, pid = process.pid) {
   try { deps.exec('taskkill', ['/F', '/IM', 'AEA-Connect.exe', '/FI', `PID ne ${pid}`]); } catch { /* no había ninguno */ }
 }
 
-export function install({ exePath = process.execPath, sim, env = process.env, deps = defaultDeps } = {}) {
+export function install({ exePath = process.execPath, sim, code, env = process.env, deps = defaultDeps } = {}) {
   const dir = installDir(env);
   const exe = path.join(dir, 'AEA-Connect.exe'), vbs = path.join(dir, 'iniciar-silencioso.vbs');
   deps.fs.mkdirSync(dir, { recursive: true });
   stopBackground(deps);
   if (path.resolve(exePath).toLowerCase() !== path.resolve(exe).toLowerCase()) deps.fs.copyFileSync(exePath, exe);
-  deps.fs.writeFileSync(path.join(dir, 'aea-connect.json'), JSON.stringify({ sim }, null, 2));
+  deps.fs.writeFileSync(path.join(dir, 'aea-connect.json'), JSON.stringify(code ? { sim, code } : { sim }, null, 2));
   deps.fs.writeFileSync(vbs, vbsFor(exe));
   deps.exec('reg', ['add', RUN_KEY, '/v', RUN_NAME, '/t', 'REG_SZ', '/d', `wscript.exe "${vbs}"`, '/f']);
   deps.spawnDetached('wscript.exe', [vbs]);

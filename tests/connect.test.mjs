@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { startCloud, normalizeCode } from '../connect/src/cloud.mjs';
 import { install, uninstall, isInstalled, vbsFor, installDir, RUN_KEY } from '../connect/src/install.mjs';
 
 const env = { LOCALAPPDATA: 'C:\\Users\\Ana\\AppData\\Local' };
@@ -47,4 +48,36 @@ test('connect: desinstalar quita el arranque, para el programa y borra los archi
 test('connect: isInstalled lee el registro de Windows', () => {
   assert.equal(isInstalled({ exec: () => 'AEAConnect REG_SZ wscript.exe ...' }), true);
   assert.equal(isInstalled({ exec: () => { throw new Error('no existe'); } }), false);
+});
+
+test('connect: el código se acepta en minúsculas y sin guion, y se rechaza si está mal', () => {
+  assert.equal(normalizeCode('k7m2q-9xwpa'), 'K7M2Q-9XWPA');
+  assert.equal(normalizeCode(' K7M2Q 9XWPA '), 'K7M2Q-9XWPA');
+  assert.equal(normalizeCode('K7M2Q9XWPA'), 'K7M2Q-9XWPA');
+  assert.equal(normalizeCode('K7M2Q-9XWP'), null);
+  assert.equal(normalizeCode('K7M2Q-9XWP0'), null, 'el 0 y la O no existen en los códigos');
+  assert.equal(normalizeCode(''), null);
+});
+
+test('connect: instalar conserva el código de la EFB', () => {
+  const { files, deps } = fake();
+  install({ exePath: 'D:\\x\\AEA-Connect.exe', sim: 'both', code: 'K7M2Q-9XWPA', env, deps });
+  assert.ok(Object.values(files).some((c) => /"code": "K7M2Q-9XWPA"/.test(c)));
+});
+
+test('connect: envía a la nube la posición reciente con el código y avisa si no lo reconoce', async () => {
+  const sent = []; const logs = []; let status = 200;
+  const fetchFn = async (url, init) => { sent.push({ url, init }); return { ok: status === 200, status }; };
+  let data = { lat: 40.4, lon: -3.5, alt_ft: 1000 };
+  const c = startCloud({ code: 'K7M2Q-9XWPA', latest: () => data, log: (m) => logs.push(m), url: 'https://x.test', everyMs: 1e9, fetchFn });
+  await c.tick();
+  assert.equal(sent[0].url, 'https://x.test/live');
+  assert.equal(sent[0].init.method, 'PUT');
+  assert.equal(sent[0].init.headers['X-Pair'], 'K7M2Q-9XWPA');
+  assert.equal(JSON.parse(sent[0].init.body).lat, 40.4);
+  data = null; await c.tick();
+  assert.equal(sent.length, 1, 'sin datos recientes no envía');
+  data = { lat: 1, lon: 1 }; status = 403; await c.tick();
+  assert.ok(logs.some((m) => /no reconoce el código/.test(m)));
+  c.stop();
 });

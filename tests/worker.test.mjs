@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { clean } from '../worker/sync-worker.js';
+import worker, { clean, Live, makeCode, cleanLive } from '../worker/sync-worker.js';
 
-const kv = () => { const m = new Map(); return { get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); }, m }; };
+const kv = () => { const m = new Map(); return { get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); }, m }; };
 const env = (extra = {}) => ({ ALLOWED_ORIGIN: 'https://efb.example.com', PREFS: kv(), ...extra });
 const realFetch = globalThis.fetch;
 const asPilot = (id, airline = 7521) => { globalThis.fetch = async (url, init) => (/Bearer good-/.test(init.headers.Authorization) ? new Response(JSON.stringify({ data: { id, airline_id: airline } }), { status: 200 }) : new Response('{}', { status: 403 })); };
@@ -43,4 +43,73 @@ t('worker: limpia lo que no se espera y los archivos demasiado grandes', () => {
   const c = clean({ settings: { lang: 'fr', theme: 'day', evil: 'x', mapNight: 'yes' }, wallpaper: { kind: 'image', data: 'javascript:alert(1)' }, avatar: 'http://x/y.png', extra: 1 });
   assert.deepEqual(c.settings, { theme: 'day' }); assert.equal(c.wallpaper, undefined); assert.equal(c.avatar, '');
   assert.equal(clean({ avatar: `data:image/jpeg;base64,${'A'.repeat(400000)}` }).avatar, '');
+});
+
+// ---- Relé de telemetría ----
+const fakeLive = () => {
+  const objs = new Map();
+  return { idFromName: (n) => n, get: (id) => {
+    if (!objs.has(id)) { const st = new Map(); objs.set(id, new Live({ storage: { get: async (k) => st.get(k), put: async (k, v) => { st.set(k, v); } } })); }
+    const o = objs.get(id); return { fetch: (url, init) => o.fetch(new Request(url, init)) };
+  } };
+};
+const api = (path, method, token, extra = {}) => new Request(`https://sync.example.workers.dev${path}`, { method, headers: { Origin: 'https://efb.example.com', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra.headers }, body: extra.body });
+const push = (e, code, body) => worker.fetch(new Request('https://sync.example.workers.dev/live', { method: 'PUT', headers: { 'X-Pair': code }, body: JSON.stringify(body) }), e);
+
+t('relé: el código tiene el formato esperado y cambia', async () => {
+  const a = makeCode(), b = makeCode();
+  assert.match(a, /^[A-Z2-9]{5}-[A-Z2-9]{5}$/); assert.notEqual(a, b);
+});
+
+t('relé: AEA Connect envía con el código y la EFB lo recibe con su sesión', async () => {
+  const e = env({ LIVE: fakeLive() }); asPilot(1);
+  const { code } = await (await worker.fetch(api('/pair', 'GET', 'good-aaaaaaaaaa'), e)).json();
+  assert.match(code, /^[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+  assert.equal((await worker.fetch(api('/pair', 'GET', 'good-aaaaaaaaaa'), e).then((r) => r.json())).code, code, 'el código es estable');
+  assert.equal((await push(e, code, { lat: 40.47, lon: -3.56, alt_ft: 2100, gs_kt: 160, hdg_deg: 321, on_ground: false })).status, 200);
+  const got = await (await worker.fetch(api('/live?trail=1', 'GET', 'good-aaaaaaaaaa'), e)).json();
+  assert.equal(got.live, true); assert.equal(got.data.lat, 40.47); assert.equal(got.data.alt_ft, 2100); assert.equal(got.trail.length, 1);
+});
+
+t('relé: un código desconocido o mal formado no escribe', async () => {
+  const e = env({ LIVE: fakeLive() }); asPilot(1);
+  assert.equal((await push(e, 'ABCDE-FGHJK', { lat: 1, lon: 1 })).status, 403);
+  assert.equal((await push(e, 'nope', { lat: 1, lon: 1 })).status, 400);
+});
+
+t('relé: otro piloto no ve mi avión; sin emparejar no hay datos', async () => {
+  const e = env({ LIVE: fakeLive() }); asPilot(1);
+  const { code } = await (await worker.fetch(api('/pair', 'GET', 'good-aaaaaaaaaa'), e)).json();
+  await push(e, code, { lat: 10, lon: 10 });
+  asPilot(2);
+  assert.deepEqual(await (await worker.fetch(api('/live', 'GET', 'good-bbbbbbbbbb'), e)).json(), { paired: false, live: false });
+  assert.equal((await worker.fetch(api('/live', 'GET', null), e)).status, 401);
+});
+
+t('relé: un código nuevo invalida el anterior', async () => {
+  const e = env({ LIVE: fakeLive() }); asPilot(1);
+  const first = (await (await worker.fetch(api('/pair', 'GET', 'good-aaaaaaaaaa'), e)).json()).code;
+  const second = (await (await worker.fetch(api('/pair', 'POST', 'good-aaaaaaaaaa'), e)).json()).code;
+  assert.notEqual(first, second);
+  assert.equal((await push(e, first, { lat: 1, lon: 1 })).status, 403);
+  assert.equal((await push(e, second, { lat: 1, lon: 1 })).status, 200);
+});
+
+t('relé: limpia los datos y descarta posiciones imposibles', async () => {
+  assert.equal(cleanLive({ lat: 95, lon: 0 }), null);
+  assert.equal(cleanLive({ lat: 'x', lon: 0 }), null);
+  const c = cleanLive({ lat: 1, lon: 2, alt_ft: 'mucho', hack: 1, on_ground: 'si' });
+  assert.equal(c.alt_ft, null); assert.equal(c.on_ground, false); assert.equal('hack' in c, false);
+});
+
+t('relé: guarda el despegue para el tiempo de vuelo', async () => {
+  const e = env({ LIVE: fakeLive() }); asPilot(1);
+  const { code } = await (await worker.fetch(api('/pair', 'GET', 'good-aaaaaaaaaa'), e)).json();
+  await push(e, code, { lat: 40, lon: -3, gs_kt: 0, on_ground: true });
+  assert.equal((await (await worker.fetch(api('/live', 'GET', 'good-aaaaaaaaaa'), e)).json()).offAt, null);
+  await push(e, code, { lat: 40, lon: -3, gs_kt: 150, on_ground: false });
+  const a = await (await worker.fetch(api('/live', 'GET', 'good-aaaaaaaaaa'), e)).json();
+  assert.ok(a.offAt > 0); assert.equal(a.onAt, null);
+  await push(e, code, { lat: 41, lon: -3, gs_kt: 20, on_ground: true });
+  assert.ok((await (await worker.fetch(api('/live', 'GET', 'good-aaaaaaaaaa'), e)).json()).onAt >= a.offAt);
 });

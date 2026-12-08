@@ -4,7 +4,8 @@ import { h, icon, clear, toast } from '../util.js';
 import { PRESETS, getWallpaper, wallpaperCss, setPreset, setImage, clearWallpaper } from '../wallpaper.js';
 import { panel, field, textInput, numInput, seg, note, kvRows, confirmDialog } from '../ui.js';
 import { telemetry } from '../telemetry.js';
-import { redirectUri, isConfigured } from '../auth.js';
+import { redirectUri, isConfigured, getAccessToken } from '../auth.js';
+import { isDesktopDevice } from '../device.js';
 
 export function mount(root, ctx) {
   const { store, session } = ctx;
@@ -58,24 +59,62 @@ export function mount(root, ctx) {
       h('div', { class: 'row' }, test))));
 
     // Simulador
+    const desktop = isDesktopDevice();
     const bridge = textInput(s.bridgeUrl, { placeholder: CONFIG.telemetry.bridgeUrl, onInput: (e) => store.setSettings({ bridgeUrl: e.target.value.trim() }) });
     const statusTxt = { off: 'Desconectado', connecting: 'Conectando…', live: 'Recibiendo datos', lost: 'Sin señal' };
     const status = h('span', { class: 'pill' }, h('span', { class: `dot ${telemetry.status === 'off' ? '' : telemetry.status}` }), statusTxt[telemetry.status]);
     const hintBox = h('div', {});
-    const paintHint = (st) => { clear(hintBox); hintBox.append(st === 'live' ? note('AEA Connect está enviando datos del simulador. No tienes que tocar nada más.', 'ok') : note('No llega nada todavía. Comprueba que AEA Connect está abierto y el simulador en marcha: se conecta solo en cuanto hay datos.', 'warn')); };
+    const cloud = s.telemetryMode === 'cloud';
+    const paintHint = (st) => {
+      clear(hintBox);
+      if (st === 'live') hintBox.append(note('AEA Connect está enviando datos del simulador. No tienes que tocar nada más.', 'ok'));
+      else if (cloud && telemetry.paired === false) hintBox.append(note('Todavía no has emparejado AEA Connect. Sigue los pasos de arriba: se hace una sola vez.', 'warn'));
+      else hintBox.append(note(cloud ? 'No llega nada todavía. Comprueba que el simulador está en marcha y AEA Connect abierto en el ordenador donde vuelas: se conecta solo en cuanto hay datos.' : 'No llega nada todavía. Comprueba que AEA Connect está abierto y el simulador en marcha: se conecta solo en cuanto hay datos.', 'warn'));
+    };
     paintHint(telemetry.status);
     const offTel = telemetry.subscribe((_d, st) => { if (!status.isConnected) { offTel(); return; } clear(status); status.append(h('span', { class: `dot ${st === 'off' ? '' : st}` }), statusTxt[st]); paintHint(st); });
+
+    // Código de emparejamiento (solo con el modo de la nube): se pide al servicio con la sesión de vAMSYS.
+    const codeEl = h('code', { class: 'pair-code' }, '…');
+    const loadCode = async (renew) => {
+      try {
+        const token = await getAccessToken();
+        const res = await fetch(`${String(CONFIG.sync.url).replace(/\/$/, '')}/pair`, { method: renew ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) throw new Error(String(res.status));
+        codeEl.textContent = (await res.json()).code;
+      } catch { codeEl.textContent = '—'; toast('No se pudo obtener el código. Comprueba la conexión e inténtalo de nuevo.'); }
+    };
+    const cloudPanel = () => {
+      if (store.get().demo) return note('El modo demostración no tiene cuenta de vAMSYS, así que no puede emparejar el simulador. Entra con tu cuenta para usarlo.', 'warn');
+      loadCode(false);
+      return h('div', { class: 'stack' },
+        note(desktop
+          ? 'AEA Connect lleva la posición de tu simulador a la nube y la EFB la recibe en cualquier dispositivo. Se empareja una sola vez con este código.'
+          : 'El simulador no está en este dispositivo. AEA Connect, instalado en el ordenador donde vuelas, envía la posición a la nube y aquí la ves en el mapa. Se empareja una sola vez con este código.'),
+        h('div', { class: 'row' }, codeEl,
+          h('button', { class: 'btn', type: 'button', onClick: async () => { try { await navigator.clipboard.writeText(codeEl.textContent); toast('Código copiado'); } catch { /* sin portapapeles */ } } }, 'Copiar'),
+          h('button', { class: 'btn ghost', type: 'button', onClick: async () => { if (await confirmDialog({ title: 'Generar un código nuevo', text: 'El código actual dejará de valer y tendrás que escribir el nuevo en AEA Connect.', confirm: 'Generar' })) loadCode(true); } }, 'Generar uno nuevo')),
+        h('ol', { class: 'pair-steps' },
+          h('li', {}, desktop ? 'Descarga AEA Connect y ábrelo en el ordenador del simulador.' : 'En el ordenador del simulador, abre AEA Connect (se descarga desde Ajustes en la EFB de ese ordenador).'),
+          h('li', {}, 'Cuando te pida el código, escribe el de arriba.'),
+          h('li', {}, 'Listo. Desde ahí ya no tienes que hacer nada más en cada vuelo.')),
+        desktop ? h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'downloads/AEA-Connect-windows.zip', download: '' }, icon('flight', 18), 'Descargar AEA Connect para Windows')) : null,
+        hintBox);
+    };
+    const modes = [['off', 'Desconectado'], ['demo', 'Demostración'], ['cloud', desktop ? 'Simulador (nube)' : 'Simulador del PC']];
+    if (desktop) modes.push(['bridge', 'Directo (este ordenador)']);
     add('sim', panel('Simulador', h('div', { class: 'stack' },
-      h('div', { class: 'row between' }, seg([['off', 'Desconectado'], ['demo', 'Demostración'], ['bridge', 'Simulador (AEA Connect)']], s.telemetryMode, (v) => { store.setSettings({ telemetryMode: v }); render(); }, { label: 'Origen de los datos' }), status),
+      h('div', { class: 'row between' }, seg(modes, s.telemetryMode, (v) => { store.setSettings({ telemetryMode: v }); render(); }, { label: 'Origen de los datos' }), status),
       s.telemetryMode === 'demo' ? field('Velocidad de la simulación', seg([[1, '1×'], [10, '10×'], [20, '20×'], [60, '60×']], s.demoSpeed, (v) => store.setSettings({ demoSpeed: Number(v) }), { label: 'Velocidad' })) : null,
+      cloud ? cloudPanel() : null,
       s.telemetryMode === 'bridge' ? h('div', { class: 'stack' },
-        note('Un navegador no puede leer el simulador. Para eso hay un programa de Windows, AEA Connect: descárgalo, ábrelo una vez y elige X-Plane 12 o MSFS. Se instala y se conecta solo cada vez que abres el simulador.'),
+        note('Conexión directa: solo vale si el simulador y este navegador están en el mismo ordenador. Si quieres ver el vuelo también en el móvil o la tablet, usa «Simulador (nube)».'),
         h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'downloads/AEA-Connect-windows.zip', download: '' }, icon('flight', 18), 'Descargar AEA Connect para Windows')),
         hintBox,
         h('details', { class: 'adv' },
           h('summary', {}, 'Opciones avanzadas'),
           h('div', { class: 'stack', style: { marginTop: '10px' } },
-            field('Dirección de AEA Connect', bridge, { hint: 'No hace falta escribir nada: viene puesta (localhost) y vale si el simulador y este navegador están en el mismo ordenador. Solo cámbiala si abres la EFB en otro aparato (tablet o móvil): pon entonces la dirección IP del ordenador del simulador, por ejemplo ws://192.168.1.20:8765.' })))) : null,
+            field('Dirección de AEA Connect', bridge, { hint: 'No hace falta escribir nada: viene puesta (localhost).' })))) : null,
       s.telemetryMode === 'off' ? note('Sin simulador conectado verás el plan y las herramientas, pero no la posición del avión en el mapa.') : null)));
 
     // Unidades y apariencia

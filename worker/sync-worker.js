@@ -8,6 +8,7 @@
 //   AIRLINE_ID      (opcional) id de tu aerolínea en vAMSYS; si se pone, solo entran pilotos de ella
 //   VAMSYS_API      (opcional) por defecto https://vamsys.io/api/v3/pilot
 // Enlace KV: PREFS
+// Enlace Durable Object: LIVE → clase Live (SQLite, plan gratuito); migración v1 new_sqlite_classes ["Live"]
 
 const MAX_BODY = 6_000_000;      // bytes
 const MAX_WALLPAPER = 4_000_000; // caracteres del data URL
@@ -22,7 +23,7 @@ function corsFor(req, env) {
   const origin = req.headers.get('Origin') || '';
   const ok = (env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
   if (!ok.includes(origin)) return null;
-  return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+  return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
 }
 
 /** Deja solo lo esperado y con el formato esperado. */
@@ -39,24 +40,132 @@ export function clean(input) {
   return out;
 }
 
+// ---------- Telemetría en vivo (relé) ----------
+// AEA Connect (en el PC del simulador) envía la posición con un código de emparejamiento; la EFB de cualquier
+// dispositivo la recibe con el token de vAMSYS del piloto. El código solo permite ESCRIBIR la posición de ese piloto;
+// leerla exige su sesión de vAMSYS. La posición vive en un Durable Object (memoria), no en KV, para no gastar escrituras.
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_RE = /^[A-Z2-9]{5}-[A-Z2-9]{5}$/;
+const MAX_LIVE_BODY = 2000;
+const STALE_MS = 15000;      // sin datos desde hace más: la EFB marca "sin señal"
+const NEW_FLIGHT_GAP = 20 * 60 * 1000; // un hueco así sin datos empieza un rastro nuevo
+const TRAIL_MAX = 6000;
+
+export function makeCode(rand = (n) => crypto.getRandomValues(new Uint8Array(n))) {
+  const b = rand(10);
+  const ch = Array.from(b, (x) => CODE_ALPHABET[x % CODE_ALPHABET.length]);
+  return `${ch.slice(0, 5).join('')}-${ch.slice(5).join('')}`;
+}
+
+const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
+
+/** Deja solo los campos de telemetría esperados. Devuelve null si no hay posición válida. */
+export function cleanLive(m) {
+  const lat = num(m?.lat, -90, 90), lon = num(m?.lon, -180, 180);
+  if (lat === null || lon === null) return null;
+  return {
+    lat, lon,
+    alt_ft: num(m.alt_ft, -2000, 100000), gs_kt: num(m.gs_kt, 0, 3000), hdg_deg: num(m.hdg_deg, 0, 360),
+    vs_fpm: num(m.vs_fpm, -30000, 30000), fuel_kg: num(m.fuel_kg, 0, 1_000_000), on_ground: m.on_ground === true,
+  };
+}
+
+export class Live {
+  constructor(state) { this.state = state; this.last = null; this.at = 0; this.trail = null; this.savedAt = 0; this.offAt = null; this.onAt = null; }
+  async load() {
+    if (this.trail !== null) return;
+    this.trail = (await this.state.storage.get('trail')) || [];
+    const m = (await this.state.storage.get('meta')) || {};
+    this.offAt = m.offAt ?? null; this.onAt = m.onAt ?? null; this.at = m.at ?? 0;
+  }
+  async fetch(req) {
+    await this.load();
+    if (req.method === 'PUT') {
+      const now = Date.now();
+      const d = cleanLive(await req.json().catch(() => null));
+      if (!d) return new Response('bad', { status: 400 });
+      if (now - this.at > NEW_FLIGHT_GAP) { this.trail = []; this.offAt = null; this.onAt = null; }
+      this.last = d; this.at = now;
+      // Despegue y toma de tierra, para que el tiempo de vuelo sea correcto aunque abras la EFB a mitad de vuelo.
+      if (!d.on_ground && (d.gs_kt ?? 0) > 40) { if (this.offAt === null) this.offAt = now; this.onAt = null; }
+      else if (d.on_ground && this.offAt !== null && this.onAt === null) this.onAt = now;
+      const t = this.trail, p = t[t.length - 1], alt = d.alt_ft ?? 0;
+      const far = !p || Math.hypot((d.lat - p[0]) * 60, (d.lon - p[1]) * 60 * Math.cos((d.lat * Math.PI) / 180)) >= 0.15 || Math.abs(alt - p[2]) >= 150;
+      if (far) { t.push([Math.round(d.lat * 1e5) / 1e5, Math.round(d.lon * 1e5) / 1e5, Math.round(alt)]); if (t.length > TRAIL_MAX) this.trail = t.filter((_, i) => i % 2 === 0 || i === t.length - 1); }
+      if (now - this.savedAt > 60000) { this.savedAt = now; await this.state.storage.put('trail', this.trail); await this.state.storage.put('meta', { offAt: this.offAt, onAt: this.onAt, at: this.at }); }
+      return new Response('ok');
+    }
+    const age = this.last ? Date.now() - this.at : null;
+    const withTrail = new URL(req.url).searchParams.get('trail') === '1';
+    return new Response(JSON.stringify({ live: age !== null && age < STALE_MS, age, data: this.last, offAt: this.offAt, onAt: this.onAt, ...(withTrail ? { trail: this.trail } : {}) }), { headers: { 'Content-Type': 'application/json' } });
+  }
+}
+
+async function sha(text) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+const liveStub = async (env, code) => env.LIVE.get(env.LIVE.idFromName(await sha(code)));
+
+/** Quién es el piloto del token (vAMSYS). Devuelve { key } o { error, status }. */
+async function whoIs(req, env) {
+  const auth = req.headers.get('Authorization') || '';
+  if (!/^Bearer .{10,}/.test(auth)) return { error: 'auth', status: 401 };
+  let profile;
+  try {
+    const r = await fetch(`${env.VAMSYS_API || 'https://vamsys.io/api/v3/pilot'}/profile`, { headers: { Authorization: auth, Accept: 'application/json' } });
+    if (!r.ok) return { error: 'auth', status: 401 };
+    profile = (await r.json())?.data;
+  } catch { return { error: 'upstream', status: 502 }; }
+  if (!profile?.id) return { error: 'auth', status: 401 };
+  if (env.AIRLINE_ID && String(profile.airline_id) !== String(env.AIRLINE_ID)) return { error: 'airline', status: 403 };
+  return { key: `pilot:${profile.airline_id ?? 0}:${profile.id}` };
+}
+
 export default {
   async fetch(req, env) {
+    const path = new URL(req.url).pathname;
+    // AEA Connect (programa de Windows, sin origen web) envía su posición con el código de emparejamiento.
+    if (path === '/live' && req.method === 'PUT') {
+      const code = (req.headers.get('X-Pair') || '').toUpperCase();
+      if (!CODE_RE.test(code)) return json({ error: 'code' }, 400, {});
+      const text = await req.text();
+      if (text.length > MAX_LIVE_BODY) return json({ error: 'too_large' }, 413, {});
+      const owner = await env.PREFS.get(`code:${code}`, { cacheTtl: 60 });
+      if (!owner) return json({ error: 'unknown_code' }, 403, {});
+      const stub = await liveStub(env, code);
+      const r = await stub.fetch('https://live/', { method: 'PUT', body: text });
+      return json({ ok: r.ok }, r.ok ? 200 : 400, {});
+    }
+
     const cors = corsFor(req, env);
     if (req.method === 'OPTIONS') return new Response(null, { status: cors ? 204 : 403, headers: cors || {} });
     if (!cors) return json({ error: 'origin' }, 403, {});
-    if (new URL(req.url).pathname !== '/prefs') return json({ error: 'not_found' }, 404, cors);
+    if (!['/prefs', '/pair', '/live'].includes(path)) return json({ error: 'not_found' }, 404, cors);
 
-    const auth = req.headers.get('Authorization') || '';
-    if (!/^Bearer .{10,}/.test(auth)) return json({ error: 'auth' }, 401, cors);
-    let profile;
-    try {
-      const r = await fetch(`${env.VAMSYS_API || 'https://vamsys.io/api/v3/pilot'}/profile`, { headers: { Authorization: auth, Accept: 'application/json' } });
-      if (!r.ok) return json({ error: 'auth' }, 401, cors);
-      profile = (await r.json())?.data;
-    } catch { return json({ error: 'upstream' }, 502, cors); }
-    if (!profile?.id) return json({ error: 'auth' }, 401, cors);
-    if (env.AIRLINE_ID && String(profile.airline_id) !== String(env.AIRLINE_ID)) return json({ error: 'airline' }, 403, cors);
-    const key = `pilot:${profile.airline_id ?? 0}:${profile.id}`;
+    const who = await whoIs(req, env);
+    if (who.error) return json({ error: who.error }, who.status, cors);
+    const key = who.key;
+
+    if (path === '/pair') {
+      // GET: el código actual (se crea el primero si no hay). POST: genera uno nuevo e invalida el anterior.
+      let code = await env.PREFS.get(`pair:${key}`);
+      if (req.method === 'POST' || !code) {
+        if (code) await env.PREFS.delete(`code:${code}`);
+        code = makeCode();
+        await env.PREFS.put(`pair:${key}`, code);
+        await env.PREFS.put(`code:${code}`, key);
+      }
+      return json({ code }, 200, cors);
+    }
+
+    if (path === '/live') {
+      const code = await env.PREFS.get(`pair:${key}`, { cacheTtl: 60 });
+      if (!code) return json({ paired: false, live: false }, 200, cors);
+      const stub = await liveStub(env, code);
+      const r = await stub.fetch(`https://live/${new URL(req.url).search}`);
+      return new Response(await r.text(), { status: 200, headers: { 'Content-Type': 'application/json', ...cors } });
+    }
 
     if (req.method === 'GET') {
       const raw = await env.PREFS.get(key);

@@ -36,5 +36,6 @@ export function startServer({ port, log }) {
     for (const c of clients) c.write(msg);
   }, 1000);
 
-  return { ready, publish(state) { last = { ...(last || {}), ...state }; lastAt = Date.now(); }, clear() { last = null; } };
+  const latest = () => (last && Date.now() - lastAt <= 5000 && typeof last.lat === 'number' && typeof last.lon === 'number' ? { on_ground: false, ...last } : null);
+  return { ready, latest, publish(state) { last = { ...(last || {}), ...state }; lastAt = Date.now(); }, clear() { last = null; } };
 }

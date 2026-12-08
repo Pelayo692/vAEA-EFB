@@ -1,11 +1,15 @@
 // Telemetría del simulador. Un navegador no puede hablar con el simulador, así que hay dos orígenes:
 //  · demo   → simula el vuelo sobre la ruta del plan (para probar y para demostraciones)
+//  · cloud  → la posición llega por el servicio en la nube de la EFB (AEA Connect la envía desde el PC del simulador);
+//             sirve en cualquier dispositivo: móvil, tablet u otro ordenador.
 //  · bridge → WebSocket a un programa local que lee tu simulador (MSFS, X-Plane, P3D…).
 // Mensaje JSON esperado del puente (una vez por segundo, o más):
 //   { "lat": 40.47, "lon": -3.56, "alt_ft": 2100, "gs_kt": 160, "hdg_deg": 321, "vs_fpm": 0, "on_ground": false, "fuel_kg": 5400 }
 import { pick, num } from './util.js';
 import { buildRoute, pointAt } from './nav.js';
 import { todPlan } from './calc.js';
+import { CONFIG } from './config.js';
+import { getAccessToken } from './auth.js';
 
 export const telemetry = {
   mode: 'off',
@@ -19,7 +23,7 @@ export const telemetry = {
   _simT: 0,
 
   /** Un vuelo distinto empieza un rastro nuevo; el mismo vuelo conserva el suyo aunque cambie la conexión. */
-  setTrailKey(key) { if (key !== this._trailKey) { this._trailKey = key; this.trail = []; this._offAt = null; this._onAt = null; } },
+  setTrailKey(key) { if (key !== this._trailKey) { this._trailKey = key; this._needTrail = true; this.trail = []; this._offAt = null; this._onAt = null; } },
 
   /** Tiempo de vuelo en segundos (desde que despega hasta que toca tierra), o null si todavía no ha despegado. */
   flightTimeS(nowMs) {
@@ -91,6 +95,41 @@ export const telemetry = {
     this._watch = setInterval(() => {
       if (this.status === 'live' && Date.now() - this._lastMsg > 5000) { this.status = 'lost'; this._emit(); }
     }, 1000);
+  },
+
+  /** Recibe la posición que AEA Connect envía a la nube. Consulta cada 3 s con la sesión de vAMSYS del piloto. */
+  startCloud() {
+    this.stop();
+    this.mode = 'cloud'; this.status = 'connecting'; this.paired = null; this._emit();
+    const base = String(CONFIG.sync?.url || '').replace(/\/$/, '');
+    let busy = false; this._needTrail = true;
+    const poll = async () => {
+      if (busy || this.mode !== 'cloud') return;
+      busy = true;
+      try {
+        const token = await getAccessToken();
+        if (!token) throw new Error('sin sesión');
+        const res = await fetch(`${base}/live${this._needTrail ? '?trail=1' : ''}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) throw new Error(`live ${res.status}`);
+        const m = await res.json();
+        if (this.mode !== 'cloud') return;
+        this.paired = m.paired !== false;
+        if (m.live && m.data) {
+          const d = m.data;
+          if (this._needTrail && Array.isArray(m.trail) && m.trail.length > this.trail.length) this.trail = m.trail.map(([lat, lon, alt]) => ({ lat, lon, alt }));
+          this._needTrail = false;
+          const now = Date.now();
+          this.data = { lat: d.lat, lon: d.lon, altFt: d.alt_ft, gsKt: d.gs_kt, hdg: d.hdg_deg, vsFpm: d.vs_fpm, onGround: !!d.on_ground, fuelKg: d.fuel_kg, t: now - (m.age || 0) };
+          this._record(this.data);
+          if (m.offAt) { this._offAt = m.offAt; this._onAt = m.onAt || null; } else this._track(this.data, now);
+          this._lastMsg = now; this.status = 'live';
+        } else { this.status = this.paired ? 'lost' : 'off'; }
+      } catch { this.status = 'lost'; }
+      finally { busy = false; this._emit(); }
+    };
+    this._timer = setInterval(poll, 3000);
+    poll();
+    return true;
   },
 
   startDemo(flight, speed = 20) {

@@ -139,4 +139,10 @@ leer ni cambiar las preferencias de otro.
    opcional, `AIRLINE_ID` = `7521` para que solo entren pilotos de tu VA.
 5. Copia la URL del Worker (`https://…workers.dev`) en `js/config.js` → `sync: { url: '…' }` (ya puesta para el Worker `vaea-efb-sync`).
 
+**Simulador por la nube (móvil, tablet, otro PC).** El mismo Worker hace de relé: AEA Connect envía la posición con un
+código de emparejamiento (`PUT /live`, cabecera `X-Pair`) y la EFB la recibe con la sesión de vAMSYS (`GET /live`). El
+código lo da `GET /pair` (Ajustes → Simulador) y solo permite *escribir* la posición de ese piloto. La posición vive en un
+Durable Object (SQLite, plan gratuito), no en KV. Hace falta el enlace **`LIVE`** → clase `Live` y la migración
+`new_sqlite_classes: ["Live"]` (ya aplicados en `vaea-efb-sync`).
+
 Pruebas del servicio: `node --test tests/worker.test.mjs`.

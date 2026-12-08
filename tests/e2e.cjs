@@ -446,6 +446,30 @@ const watch = (page, errors) => {
     await ctx.close();
   }
 
+  // ── 6. Simulador por la nube (servicio simulado) ────────────────────────────
+  {
+    const { ctx, errors } = await newCtx(browser);
+    const page = await ctx.newPage(); watch(page, errors);
+    let hits = 0;
+    await page.route('**/vaea-efb-sync.vaea-efb.workers.dev/**', (route) => {
+      const u = route.request().url(), cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      if (/\/pair/.test(u)) return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: 'ABCDE-FGH23' }) });
+      if (/\/live/.test(u)) { hits++; return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ paired: true, live: true, age: 500, data: { lat: 40.4719, lon: -3.5626, alt_ft: 5200, gs_kt: 210, hdg_deg: 90, vs_fpm: 1500, on_ground: false }, trail: [[40.40, -3.70, 2000], [40.45, -3.60, 4000]], offAt: Date.now() - 600000, onAt: null }) }); }
+      return route.fulfill({ status: 404, headers: cors, body: '{}' });
+    });
+    await page.goto(BASE + '/#/vuelo'); await page.getByText('Probar en modo demostración').click(); await page.waitForSelector('.strip'); await page.waitForTimeout(500);
+    await page.evaluate(() => { localStorage.setItem('efb.vamsys.token', JSON.stringify({ access_token: 'x'.repeat(30), expires_at: Date.now() + 9e9 })); const k = 'efb.v1'; const s = JSON.parse(localStorage.getItem(k)); s.settings.telemetryMode = 'cloud'; localStorage.setItem(k, JSON.stringify(s)); });
+    await page.reload(); await page.waitForSelector('.strip'); await page.waitForTimeout(1500);
+    check('nube: pide la posición al servicio', hits >= 1);
+    check('nube: indicador en directo', (await page.locator('.flightchip .dot.live').count()) === 1);
+    check('nube: altitud recibida', /5.?200/.test(await page.locator('.stat', { hasText: 'Altitud' }).locator('b').innerText()));
+    await page.goto(BASE + '/#/ajustes'); await page.waitForTimeout(500);
+    await page.getByRole('button', { name: /Simulador/ }).first().click().catch(() => {});
+    check('nube: sin errores', errors.length === 0, errors.join(' || '));
+    await ctx.close();
+  }
+
   await browser.close(); server.close();
   console.log(failures ? `\n${failures} comprobaciones FALLARON` : '\nTodas las comprobaciones correctas');
   console.log('Capturas en', OUT);

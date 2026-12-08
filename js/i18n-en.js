@@ -1,6 +1,22 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  // Simulador en la nube
+  'Simulador del PC': 'PC simulator', 'Simulador (nube)': 'Simulator (cloud)', 'Directo (este ordenador)': 'Direct (this computer)',
+  'AEA Connect lleva la posición de tu simulador a la nube y la EFB la recibe en cualquier dispositivo. Se empareja una sola vez con este código.': 'AEA Connect sends your simulator position to the cloud and the EFB receives it on any device. You pair it once with this code.',
+  'El simulador no está en este dispositivo. AEA Connect, instalado en el ordenador donde vuelas, envía la posición a la nube y aquí la ves en el mapa. Se empareja una sola vez con este código.': 'The simulator is not on this device. AEA Connect, installed on the computer where you fly, sends the position to the cloud and you see it on the map here. You pair it once with this code.',
+  'Descarga AEA Connect y ábrelo en el ordenador del simulador.': 'Download AEA Connect and open it on the simulator computer.',
+  'En el ordenador del simulador, abre AEA Connect (se descarga desde Ajustes en la EFB de ese ordenador).': 'On the simulator computer, open AEA Connect (download it from Settings in the EFB on that computer).',
+  'Cuando te pida el código, escribe el de arriba.': 'When it asks for the code, type the one above.',
+  'Listo. Desde ahí ya no tienes que hacer nada más en cada vuelo.': 'Done. From then on you do not have to do anything else on each flight.',
+  'Copiar': 'Copy', 'Código copiado': 'Code copied', 'Generar uno nuevo': 'Generate a new one', 'Generar': 'Generate', 'Generar un código nuevo': 'Generate a new code',
+  'El código actual dejará de valer y tendrás que escribir el nuevo en AEA Connect.': 'The current code will stop working and you will have to type the new one in AEA Connect.',
+  'No se pudo obtener el código. Comprueba la conexión e inténtalo de nuevo.': 'Could not get the code. Check your connection and try again.',
+  'Todavía no has emparejado AEA Connect. Sigue los pasos de arriba: se hace una sola vez.': 'You have not paired AEA Connect yet. Follow the steps above: you only do it once.',
+  'No llega nada todavía. Comprueba que el simulador está en marcha y AEA Connect abierto en el ordenador donde vuelas: se conecta solo en cuanto hay datos.': 'Nothing is coming in yet. Check that the simulator is running and AEA Connect is open on the computer where you fly: it connects by itself as soon as there is data.',
+  'El modo demostración no tiene cuenta de vAMSYS, así que no puede emparejar el simulador. Entra con tu cuenta para usarlo.': 'Demo mode has no vAMSYS account, so it cannot pair the simulator. Sign in with your account to use it.',
+  'Conexión directa: solo vale si el simulador y este navegador están en el mismo ordenador. Si quieres ver el vuelo también en el móvil o la tablet, usa «Simulador (nube)».': 'Direct connection: it only works if the simulator and this browser are on the same computer. To see the flight on your phone or tablet too, use "Simulator (cloud)".',
+  'No hace falta escribir nada: viene puesta (localhost).': 'You do not need to type anything: it is already set (localhost).',
   // Aplicación y sesión
   'Inicio': 'Home', 'Iniciar sesión con vAMSYS': 'Sign in with vAMSYS',
   'Cabina de Virtual Air Europa': 'Virtual Air Europa flight deck', 'Cabina de': 'Flight deck of',

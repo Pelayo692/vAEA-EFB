@@ -9,26 +9,31 @@ INSTALAR (una sola vez)
    - Si Windows avisa "Windows protegió tu PC": pulsa "Más información" y luego "Ejecutar de todos modos".
      Es normal en programas pequeños sin firma digital.
 2. Elige tu simulador (1, 2 o 3) y pulsa Enter.
-3. Cuando pregunte si quieres que se inicie solo con Windows, elige 1 (Sí, instalar).
-4. Listo. Puedes cerrar la ventana y borrar la carpeta que descargaste.
+3. Escribe el código de la EFB (Ajustes > Simulador, tiene este aspecto: K7M2Q-9XWPA). Con él la posición
+   llega también a tu móvil o tablet. Si no lo tienes a mano, pulsa Enter y ponlo más tarde.
+4. Cuando pregunte si quieres que se inicie solo con Windows, elige 1 (Sí, instalar).
+5. Listo. Puedes cerrar la ventana y borrar la carpeta que descargaste.
 
 A partir de ahí funciona solo en segundo plano: cuando abras X-Plane o MSFS, se conecta.
 No tienes que abrir nada antes de volar.
 
 EN LA EFB
-Ajustes > Simulador > Origen de los datos > "Puente al simulador". La dirección ya viene puesta.
-Después, el avión aparece en el Mapa cuando estés en un vuelo.
+Ajustes > Simulador > "Simulador (nube)" (en móvil y tablet: "Simulador del PC"). Ahí está tu código.
+Después, el avión aparece en el Mapa cuando estés en un vuelo, en cualquier dispositivo con la EFB abierta.
+Solo en este mismo ordenador también vale "Directo (este ordenador)", sin nube.
 
-CAMBIAR DE SIMULADOR O QUITARLO
+CAMBIAR EL CÓDIGO, CAMBIAR DE SIMULADOR O QUITARLO
 Vuelve a abrir AEA-Connect.exe (o el acceso que dejó en %LOCALAPPDATA%\AEA Connect) y elige
-"Cambiar de simulador" o "Desinstalar". Desinstalar quita el inicio con Windows y borra sus archivos.
+"Poner o cambiar el código de la EFB", "Cambiar de simulador" o "Desinstalar". Desinstalar quita el inicio con Windows y borra sus archivos.
 
 SI ALGO FALLA
 - X-Plane: versión 12.1.1 o posterior, con un vuelo cargado. En Settings > Network no marques
   "Disable Incoming Traffic".
 - MSFS: debes estar dentro de un vuelo (no en el menú principal).
-- Usa Chrome, Edge o Firefox. Safari no permite esta conexión. Si Chrome pregunta por acceder a
-  dispositivos de la red local, pulsa "Permitir".
+- Con la nube no hace falta nada especial en el navegador (vale Safari en iPhone o iPad). Solo la conexión
+  directa exige Chrome, Edge o Firefox.
+- Si la EFB dice que no llega nada: comprueba que el código es el de Ajustes > Simulador (si generaste uno nuevo,
+  hay que escribirlo otra vez) y que el ordenador tiene internet.
 - Registro de lo que hace en segundo plano: %LOCALAPPDATA%\AEA Connect\aea-connect.log
   (pégalo a tu staff si necesitas ayuda).
 - Si no quieres que se instale: en la pregunta de instalación elige 2 y abre el programa cada vez que vueles.
