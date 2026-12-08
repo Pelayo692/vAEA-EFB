@@ -6,6 +6,7 @@ import { parseMetar, decodeWx, coverText, splitTaf, CATEGORY_LABEL } from '../me
 import { windComponents, runwayHeading } from '../calc.js';
 import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
 import { sameRwy } from '../atis.js';
+import { lang } from '../i18n.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -68,10 +69,10 @@ export function mount(root, ctx) {
   const rwyInfo = (ap) => atisRunwayInfo(live?.net?.[ap.icao], ap.role === 'dep' ? 'dep' : 'arr');
   const windTxt = (m) => (m?.wind ? `${m.wind.vrb ? 'VRB' : String(m.wind.dir).padStart(3, '0')}/${String(m.wind.spd).padStart(2, '0')}${m.wind.gust ? `G${m.wind.gust}` : ''} kt` : '–');
   const visTxt = (m) => (m.vis_m === null ? '–' : m.vis_m >= 9999 ? '≥ 10 km' : m.vis_m >= 5000 ? `${fmtNum(m.vis_m / 1000, 1)} km` : `${fmtNum(m.vis_m)} m`);
-  const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'ahora' : m < 90 ? `hace ${m} min` : `hace ${Math.floor(m / 60)} h`; };
+  const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); const en = lang === 'en'; return m < 1 ? 'ahora' : m < 90 ? (en ? `${m} min ago` : `hace ${m} min`) : (en ? `${Math.floor(m / 60)} h ago` : `hace ${Math.floor(m / 60)} h`); };
   const relMin = (ms) => {
     const m = Math.round((ms - Date.now()) / 60000), a = Math.abs(m), t = a >= 60 ? `${Math.floor(a / 60)} h ${a % 60} min` : `${a} min`;
-    return m >= 0 ? `en ${t}` : `hace ${t}`;
+    return lang === 'en' ? (m >= 0 ? `in ${t}` : `${t} ago`) : (m >= 0 ? `en ${t}` : `hace ${t}`);
   };
 
   /** Componentes de viento (cara / cruzado) de un METAR sobre una pista. null si no se pueden calcular. */
@@ -229,7 +230,7 @@ export function mount(root, ctx) {
   function tipEl(i) {
     if (i.tip) return h('span', { class: 'fl-tip', role: 'tooltip' }, h('b', {}, i.call || 'ATIS'), i.tip);
     const c = i.atcTip || {};
-    const rows = [['Indicativo', c.call], ['Frecuencia', c.freq], ['Controlador', [c.name, c.rating && `(${c.rating})`].filter(Boolean).join(' ')], ['Conectado', c.since ? `desde las ${fmtZ(c.since)} · ${ago(c.since).replace('hace ', '')}` : '']].filter((r) => r[1]);
+    const rows = [['Indicativo', c.call], ['Frecuencia', c.freq], ['Controlador', [c.name, c.rating && `(${c.rating})`].filter(Boolean).join(' ')], ['Conectado', c.since ? `desde las ${fmtZ(c.since)} · ${ago(c.since).replace(/^hace | ago$/, '')}` : '']].filter((r) => r[1]);
     return h('span', { class: 'fl-tip', role: 'tooltip' }, h('b', {}, atcName(c.kind || '') || 'ATC'),
       ...rows.map((r) => h('span', { class: 'fl-tip-r' }, h('i', {}, r[0]), r[1])), c.info ? h('span', { class: 'fl-tip-i' }, c.info) : null);
   }
