@@ -1,6 +1,4 @@
-// Nombres de estaciones ATC en el idioma de la app. Las de España van solo en español (en español);
-// las de otros países, además, en inglés, que es el idioma en el que se habla allí.
-// Fila de ciudades: [inglés, español, ...nombres locales]
+// Nombres de estaciones ATC, siempre en inglés. Fila de ciudades: [nombre en inglés, ...otros nombres (español, local)]
 const CITIES = [
   ['Copenhagen', 'Copenhague', 'København'], ['Rome', 'Roma'], ['Lisbon', 'Lisboa'], ['London', 'Londres'], ['Paris', 'París'],
   ['Brussels', 'Bruselas', 'Bruxelles', 'Brussel'], ['Vienna', 'Viena', 'Wien'], ['Prague', 'Praga', 'Praha'], ['Warsaw', 'Varsovia', 'Warszawa'],
@@ -28,18 +26,21 @@ const ROLES = {
   Final: ['Final', 'Final'], Arrival: ['Arrival', 'Llegadas'], Arrivals: ['Arrivals', 'Llegadas'], Radar: ['Radar', 'Radar'], Control: ['Control', 'Control'],
 };
 
-export const isSpanishStation = (icaoOrCall) => /^(LE|GC|GE)/i.test(String(icaoOrCall || ''));
 export const cityEn = (c) => IDX.get(norm(c))?.[0] || c;
-export const cityEs = (c) => IDX.get(norm(c))?.[1] || c;
 
-/** Nombres a mostrar: ['Madrid Torre'] (España, en español), ['Copenhague Torre', 'Copenhagen Tower'] (fuera, en español) o ['Copenhagen Tower'] (en inglés). */
-export function stationNames({ city, role, qual = '', spain = false, lang = 'es' }) {
-  const r = ROLES[role] || [role, role];
-  const q = qual ? `${qual} ` : '';
-  const en = `${cityEn(city)} ${q}${r[0]}`.replace(/\s+/g, ' ').trim();
-  const es = `${cityEs(city)} ${q}${r[1]}`.replace(/\s+/g, ' ').trim();
-  if (lang === 'en') return [en];
-  return spain || es === en ? [es] : [es, en];
+/** Nombre de la estación, siempre en inglés (es lo que se habla por radio): "Vitoria Tower", "Madrid N Tower". */
+export function stationNames({ city, role, qual = '' }) {
+  const r = ROLES[role] || [role];
+  return [`${cityEn(city)} ${qual ? `${qual} ` : ''}${r[0]}`.replace(/\s+/g, ' ').trim()];
+}
+
+/** Ciudad de un aeropuerto: la del municipio si aparece en el nombre del aeropuerto (Madrid en "…Madrid-Barajas");
+ *  si no (p. ej. municipio "Álava" para el aeropuerto "Vitoria"), la primera parte del nombre. */
+export function airportCity(icao, name, municipality) {
+  const nm = norm(name);
+  if (municipality && nm.includes(norm(municipality))) return municipality;
+  const first = String(name || '').split(/\s*[-–]\s*/)[0].trim();
+  return first || municipality || icao;
 }
 
 /** "Madrid Approach" / "Madrid Departures" → { city: 'Madrid', role: 'Approach' }. */
