@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeOfp, flightFromOfp, mergeOfp, ofpMatches } from '../js/simbrief.js';
-import { normalizeBooking, normalizePilot, findHours } from '../js/vamsys.js';
+import { normalizeBooking, normalizePilot, findHours, rankFor, rankProgress } from '../js/vamsys.js';
 import { parseMetarBlock, parseTafBlock } from '../js/wx.js';
 import { buildRoute, progress, pointAt, findTod, windProfile } from '../js/nav.js';
 
@@ -21,6 +21,13 @@ t('vAMSYS: el staff tiene rango honorífico y el de piloto se resuelve aparte', 
   const p = normalizePilot({ data: { pilot: { id: 1, rank_id: 30896 } } }, { data: { username: 'AEA0001', rank: { id: 30894, name: 'Staff', abbreviation: 'Staff', honorary_rank: true } } });
   assert.equal(p.rank, ''); assert.equal(p.honoraryRank, 'Staff'); assert.equal(p.rankId, 30896);
   assert.equal(normalizePilot(null, { data: { rank: { name: 'Captain', honorary_rank: false } } }).rank, 'Captain');
+});
+
+t('Rangos: escala por horas y progreso al siguiente', () => {
+  assert.equal(rankFor(0), 'Cadet'); assert.equal(rankFor(49.9), 'Cadet'); assert.equal(rankFor(50), 'Junior Officer'); assert.equal(rankFor(5000), 'Commander');
+  const p = rankProgress(87.5);
+  assert.equal(p.current, 'Junior Officer'); assert.equal(p.next, 'Second Officer'); assert.equal(p.remaining, 37.5); assert.equal(Math.round(p.pct), 50);
+  assert.equal(rankProgress(9999).next, null);
 });
 
 t('OFP: campos básicos y números desde texto', () => {

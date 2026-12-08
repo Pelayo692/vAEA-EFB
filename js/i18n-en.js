@@ -126,7 +126,7 @@ export const EN = {
   'Consumo medio': 'Average fuel flow', 'Peso': 'Weight', 'Combustible: litros y masa': 'Fuel: litres and mass', 'Litros': 'Litres', 'Kilos': 'Kilos',
   'Presión': 'Pressure', 'Velocidad verdadera': 'True airspeed', 'Temperatura exterior': 'Outside temperature',
   // Perfil
-  'Horas de vuelo': 'Flight hours', 'Vuelos': 'Flights', 'Reservas activas': 'Active bookings', 'Conexiones': 'Connections', 'Conectado': 'Connected', 'Guardado': 'Saved', 'Sin configurar': 'Not set up', 'Perfil': 'Profile',
+  'Horas de vuelo': 'Flight hours', 'Vuelos': 'Flights', 'PIREPs completados': 'PIREPs completed', 'Puntos': 'Points', 'Mejor aterrizaje': 'Best landing', 'Rango actual': 'Current rank', 'Siguiente rango': 'Next rank', 'Máximo rango': 'Top rank', 'Progreso hacia el siguiente rango': 'Progress to the next rank', 'Te faltan': 'You need', 'h para': 'h to reach', 'Has alcanzado el rango más alto de la escala.': 'You have reached the highest rank.', 'Reservas activas': 'Active bookings', 'Conexiones': 'Connections', 'Conectado': 'Connected', 'Guardado': 'Saved', 'Sin configurar': 'Not set up', 'Perfil': 'Profile',
   'Cambiar foto de perfil': 'Change profile photo', 'Quitar foto': 'Remove photo', 'Foto de perfil cambiada': 'Profile photo changed',
   // Ajustes
   'Cuenta': 'Account', 'Usuario': 'User', 'Rango': 'Rank', 'Aerolínea': 'Airline', 'Origen de la sesión': 'Session source',

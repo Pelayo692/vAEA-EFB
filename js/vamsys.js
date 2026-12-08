@@ -27,6 +27,17 @@ export function rankFor(hours) {
   return cur.name;
 }
 
+/** Rango actual, siguiente y progreso hacia él según las horas. */
+export function rankProgress(hours) {
+  const ladder = CONFIG.va.ranks || [];
+  if (!ladder.length || !Number.isFinite(hours)) return null;
+  let i = 0;
+  ladder.forEach((r, k) => { if (hours >= r.hours) i = k; });
+  const cur = ladder[i], next = ladder[i + 1] || null;
+  if (!next) return { current: cur.name, next: null, remaining: 0, pct: 100 };
+  return { current: cur.name, next: next.name, remaining: Math.max(0, next.hours - hours), pct: Math.min(100, Math.max(0, ((hours - cur.hours) / (next.hours - cur.hours)) * 100)) };
+}
+
 /** Busca las horas de vuelo en el perfil: acepta horas, minutos o segundos según el nombre del campo. */
 export function findHours(obj, depth = 0) {
   if (!obj || typeof obj !== 'object' || depth > 3) return null;
@@ -125,16 +136,19 @@ export async function loadPilot() {
 
 /** Horas y vuelos: suma los PIREPs aceptados del piloto (flight_time está en minutos). */
 export async function loadPilotStats(maxPages = 40) {
-  let minutes = 0, flights = 0, path = '/pireps';
+  let minutes = 0, flights = 0, points = 0, distance = 0, path = '/pireps';
+  const landings = [];
   for (let i = 0; i < maxPages && path; i++) {
     const j = await api(path);
     for (const r of arr(pick(j, ['data'], []))) {
-      if (r && r.status === 'accepted' && !r.deleted_at) { minutes += Number(r.flight_time) || 0; flights++; }
+      if (r && r.status === 'accepted' && !r.deleted_at) { minutes += Number(r.flight_time) || 0; flights++; points += Number(r.points) || 0; distance += Number(r.distance) || 0; if (Number.isFinite(Number(r.landing_rate)) && r.landing_rate !== null) landings.push(Number(r.landing_rate)); }
     }
     const next = j?.meta?.next_cursor;
     path = next ? `/pireps?page%5Bcursor%5D=${encodeURIComponent(next)}` : '';
   }
-  return { hours: Math.round(minutes / 6) / 10, flights };
+  // Mejor aterrizaje: el régimen de descenso más suave (el más cercano a 0).
+  const best = landings.length ? landings.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) : null;
+  return { hours: Math.round(minutes / 6) / 10, flights, points: Math.round(points), distance: Math.round(distance), bestLanding: best };
 }
 
 /** Nombre del rango por su id, si la API lo permite (si no, se usa la escala de CONFIG.va.ranks). */

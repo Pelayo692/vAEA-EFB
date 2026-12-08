@@ -389,3 +389,11 @@ main.opening { animation: app-open .22s var(--ease); }
 .pf-photo { position: relative; flex: none; }
 .pf-photo-btn { position: absolute; right: -4px; bottom: -4px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #1d4cb8; background: #fff; border: 0; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
 .pf-photo-btn.rm { right: auto; left: -4px; color: #c0392b; }
+
+.pf-rank-top { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.pf-rank-top small { display: block; color: var(--muted); font-size: 13.5px; margin-bottom: 2px; }
+.pf-rank-top b { font-size: 22px; }
+.pf-rank-top .r { text-align: right; }
+.pf-bar { height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--line); }
+.pf-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2d69e1, #6aa0ff); transition: width .6s var(--ease); }
+.pf-rank p { margin: 10px 0 0; font-size: 15px; }

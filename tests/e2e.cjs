@@ -280,7 +280,8 @@ const watch = (page, errors) => {
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       const p = new URL(r.request().url()).pathname; const j = (o) => r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
       if (p.endsWith('/user')) return j({ data: { id: 1, pilot: { airline_id: 7521 } } });
-      if (p.endsWith('/profile')) return j({ data: { id: 2, username: 'AEA0001', airline_id: 7521, rank: { name: 'Capitán' } } });
+      if (p.endsWith('/profile')) return j({ data: { id: 2, username: 'AEA0001', airline_id: 7521, rank: { name: 'Staff', abbreviation: 'Staff', honorary_rank: true } } });
+      if (p.includes('/pireps')) return /cursor/.test(r.request().url()) ? j({ data: [{ id: 3, status: 'accepted', flight_time: 53, points: 260, landing_rate: -43 }, { id: 4, status: 'rejected', flight_time: 999, points: 999, landing_rate: -1 }], meta: { next_cursor: null } }) : j({ data: [{ id: 1, status: 'accepted', flight_time: 120, points: 180, landing_rate: null }], meta: { next_cursor: 'abc' } });
       if (p.endsWith('/bookings')) return j({ data: [{ id: 4985214, departure_id: 908725, arrival_id: 908848, fleet_id: 1, aircraft_id: 2, callsign: scenario === 'coincide' ? 'MAV1234' : 'AEA45CG', flight_number: scenario === 'coincide' ? 'MAV1234' : 'UX7401', user_route: 'DCT', altitude: 30000, departure_time: '2030-01-01T10:00:00+00:00', passengers: 171, type: 'scheduled' }] });
       return r.fulfill({ status: 404, headers: cors, body: '{}' });
     });
@@ -299,6 +300,14 @@ const watch = (page, errors) => {
       check('simbrief: el usuario se recuerda tras recargar', (await page.evaluate(() => JSON.parse(localStorage.getItem('efb.v1')).settings.simbriefUser)) === 'ana_mav' && (await page.locator('input[name="simbrief-user"]').count()) === 0);
       await page.locator('button[aria-label="Actualizar reservas"]').click(); await page.waitForTimeout(800);
       check('simbrief: al refrescar reservas se conservan origen y destino', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
+      await page.locator('.top .profile-btn').click(); await page.waitForSelector('.profile .pf-stats');
+      await page.waitForFunction(() => /2[,.]9/.test(document.querySelector('.pf-stats')?.innerText || ''), null, { timeout: 8000 });
+      const pf = await page.locator('.profile').innerText();
+      check('perfil: horas y PIREPs sumados de vAMSYS (solo los aceptados)', /2[,.]9/.test(pf) && /PIREPs completados\s+2\b/.test(pf));
+      check('perfil: puntos y mejor aterrizaje', /\b440\b/.test(pf) && /-43/.test(pf));
+      check('perfil: el staff tiene rango de piloto y el honorífico aparte', (await page.locator('.pf-tag.rank').innerText()).includes('Cadet') && /Staff/.test(await page.locator('.pf-tags').innerText()));
+      check('perfil: progreso hacia el siguiente rango', /Junior Officer/.test(pf) && /Te faltan 47[,.]1 h/.test(pf));
+      await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/20-perfil-real.png` });
     } else {
       await page.waitForSelector('text=otro vuelo', { timeout: 8000 });
       check('simbrief: avisa si el plan es de otro vuelo y no lo carga', (await page.locator('.strip .ends b').allInnerTexts()).join() !== 'LEMD,LEBL');
