@@ -46,13 +46,17 @@ export function mount(root, ctx) {
   function bookingsPanel() {
     const { bookings, flight } = store.get();
     if (!bookings.length && store.get().demo) return null;
-    const refresh = h('button', { class: 'btn icon small ghost', type: 'button', 'aria-label': 'Actualizar reservas', onClick: async () => { await session.refreshBookings(); } }, icon('refresh', 18));
-    const body = bookings.length
-      ? bookings.map((b) => h('button', { class: 'booking', type: 'button', 'aria-current': String(flight?.id === b.id && flight?.source === 'vamsys'), onClick: async () => { await session.selectBooking(b); } },
-        h('b', {}, b.callsign || b.flightNumber || 'Reserva'), h('small', {}, b.aircraft.type || ''),
-        h('small', {}, b.dep.icao || b.arr.icao ? `${b.dep.icao || '—'} → ${b.arr.icao || '—'}` : (b.flightNumber ? `Vuelo ${b.flightNumber}` : '')), h('small', {}, b.depTimeMs ? `Salida ${fmtZ(b.depTimeMs)}` : (b.aircraft.reg || ''))))
-      : [h('div', { class: 'panel-b muted' }, 'No hay reservas activas. Reserva un vuelo en vAMSYS y pulsa actualizar.')];
-    return panel('Mis reservas', body, { actions: refresh, flush: true });
+    const refresh = h('button', { class: 'btn small', type: 'button', 'aria-label': 'Actualizar reservas', onClick: async () => { await session.refreshBookings(); } }, icon('refresh', 16), 'Actualizar');
+    const cur = (b) => flight?.id === b.id && flight?.source === 'vamsys';
+    const card = (b) => h('button', { class: `booking${cur(b) ? ' on' : ''}`, type: 'button', 'aria-current': String(cur(b)), onClick: async () => { await session.selectBooking(b); } },
+      h('div', { class: 'bk-top' }, h('b', {}, b.callsign || b.flightNumber || 'Reserva'), cur(b) ? h('span', { class: 'bk-on' }, 'En la EFB') : h('span', { class: 'bk-go' }, 'Cargar')),
+      b.dep.icao || b.arr.icao ? h('div', { class: 'bk-route' }, h('i', {}, b.dep.icao || '—'), h('span', { class: 'bk-line' }, planeSvg()), h('i', {}, b.arr.icao || '—'))
+        : h('div', { class: 'bk-route' }, h('small', {}, b.flightNumber ? `Vuelo ${b.flightNumber}` : '')),
+      h('div', { class: 'bk-meta' }, b.aircraft.type ? h('span', {}, b.aircraft.type) : null, b.aircraft.reg ? h('span', {}, b.aircraft.reg) : null, b.depTimeMs ? h('span', {}, `Salida ${fmtZ(b.depTimeMs)}`) : null));
+    return h('section', { class: 'fl-books' },
+      h('div', { class: 'fl-sec-h' }, h('b', {}, 'Mis reservas'), refresh),
+      bookings.length ? h('div', { class: 'bk-grid' }, ...bookings.map(card))
+        : h('div', { class: 'bk-empty' }, planeSvg(), h('b', {}, 'No hay reservas activas'), h('small', {}, 'Reserva un vuelo en vAMSYS y pulsa Actualizar.')));
   }
 
   // ── Datos de apoyo ─────────────────────────────────────────────────────────
@@ -383,7 +387,7 @@ export function mount(root, ctx) {
     const draw = () => {
       clear(body); clear(nav);
       subs.forEach(([k, l]) => nav.append(h('button', { type: 'button', class: k === planSub ? 'on' : '', 'aria-pressed': String(k === planSub), onClick: () => { planSub = k; draw(); } }, l)));
-      body.append(planSub === 'navlog' ? navlogPanel(flight) : planSub === 'fuel' ? fuelTab(flight) : h('div', { class: 'grid side' }, h('div', { class: 'stack' }, planPanel(flight)), h('div', { class: 'stack' }, bookingsPanel(), !flight.ofp ? sbStatus() : null)));
+      body.append(planSub === 'navlog' ? navlogPanel(flight) : planSub === 'fuel' ? fuelTab(flight) : h('div', { class: 'stack' }, planPanel(flight), bookingsPanel(), !flight.ofp ? sbStatus() : null));
     };
     draw();
     return h('div', { class: 'stack' }, subs.length > 1 ? nav : null, body);
@@ -461,53 +465,54 @@ export function mount(root, ctx) {
     return h('div', { class: 'stack' }, top, wts, fuelChart(o, v, unit));
   }
 
-  /** Combustible a bordo previsto y mínimo a lo largo de la ruta, con el margen sombreado, las fases y lectura al pasar el ratón. */
+  /** Combustible a bordo como el nivel de un depósito: lo que queda a lo largo de la ruta, la franja intocable (mínimo con desvío) y lo que cuesta cada fase. */
   function fuelChart(o, v, unit) {
     const pts = []; let cum = 0;
-    for (const f of o.navlog) { cum += f.distLeg || 0; if (f.fuelRem !== null && f.fuelRem !== undefined) pts.push({ x: cum, ident: f.ident, pln: f.fuelRem, min: f.fuelMin }); }
+    for (const f of o.navlog) { cum += f.distLeg || 0; if (f.fuelRem !== null && f.fuelRem !== undefined) pts.push({ x: cum, ident: f.ident, pln: f.fuelRem, min: f.fuelMin, ete: f.eteTotS }); }
     if (pts.length < 3 || !cum) return null;
-    const W = 800, H = 270, padL = 46, padR = 18, padT = 30, padB = 26;
+    const flat = (o.fuel.alternate || 0) + (o.fuel.reserve || 0);
+    pts.forEach((p) => { p.floor = p.min && p.min > 0 ? p.min : flat; });
+    const W = 800, H = 280, padL = 46, padR = 18, padT = 30, padB = 26;
     const max = Math.max(...pts.map((p) => p.pln)), step = max > 20000 ? 5000 : max > 8000 ? 2500 : 1000, top = Math.ceil(max / step) * step;
-    const X = (x) => padL + (x / cum) * (W - padL - padR), Y = (y) => padT + (1 - y / top) * (H - padT - padB);
-    const withMin = pts.filter((p) => p.min !== null && p.min !== undefined && p.min > 0);
-    const line = (arr, key) => arr.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join(' ');
-    const gap = withMin.length > 1 ? `${line(withMin, 'pln')} ${[...withMin].reverse().map((p) => `L${X(p.x).toFixed(1)} ${Y(p.min).toFixed(1)}`).join(' ')} Z` : '';
+    const X = (x) => padL + (x / cum) * (W - padL - padR), Y = (y) => padT + (1 - y / top) * (H - padT - padB), base = Y(0);
+    const pl = (arr, key) => arr.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join(' ');
+    const first = pts[0], last = pts[pts.length - 1];
+    const area = `${pl(pts, 'pln')} L${X(last.x)} ${base} L${X(first.x)} ${base} Z`;
+    const zone = flat || pts.some((p) => p.min) ? `${pl(pts, 'floor')} L${X(last.x)} ${base} L${X(first.x)} ${base} Z` : '';
     const grid = []; for (let y = 0; y <= top; y += step) grid.push(svg('g', {}, svg('line', { x1: padL, x2: W - padR, y1: Y(y), y2: Y(y), stroke: 'var(--line)' }), svg('text', { x: padL - 8, y: Y(y) + 4, 'text-anchor': 'end' }, v(y))));
-    // Fases por el TOC y el TOD.
     const toc = pts.find((p) => /^TOC$/i.test(p.ident)), tod = pts.find((p) => /^TOD$/i.test(p.ident));
-    const cuts = [0, ...(toc ? [toc.x] : []), ...(tod ? [tod.x] : []), cum];
-    const names = toc && tod ? ['Ascenso', 'Crucero', 'Descenso'] : toc ? ['Ascenso', 'Resto'] : tod ? ['Hasta el descenso', 'Descenso'] : [];
-    const bands = names.map((n, i) => svg('g', {}, svg('rect', { x: X(cuts[i]), y: padT - 8, width: X(cuts[i + 1]) - X(cuts[i]), height: H - padT - padB + 8, fill: i % 2 ? 'rgba(255,255,255,.035)' : 'transparent' }),
-      svg('text', { x: (X(cuts[i]) + X(cuts[i + 1])) / 2, y: 16, 'text-anchor': 'middle', class: 'ph' }, n)));
-    const last = pts[pts.length - 1], first = pts[0];
-    const cursor = svg('g', { style: 'display:none' }, svg('line', { y1: padT - 8, y2: H - padB, stroke: 'var(--text)', 'stroke-opacity': .5 }), svg('circle', { r: 5, fill: 'var(--accent)', stroke: 'var(--surface)', 'stroke-width': 2, class: 'c-pln' }), svg('circle', { r: 4, fill: 'var(--bad)', stroke: 'var(--surface)', 'stroke-width': 2, class: 'c-min' }));
-    const chart = svg('svg', { class: 'fl-prof fl-fchart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Combustible a bordo previsto y mínimo a lo largo de la ruta' },
-      ...bands, ...grid,
-      ...(gap ? [svg('path', { d: gap, fill: 'var(--ok)', 'fill-opacity': .13 })] : []),
-      ...(withMin.length > 1 ? [svg('path', { d: line(withMin, 'min'), fill: 'none', stroke: 'var(--bad)', 'stroke-width': 2, 'stroke-dasharray': '5 4' })] : []),
-      svg('path', { d: line(pts, 'pln'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-linejoin': 'round' }),
-      svg('circle', { cx: X(first.x), cy: Y(first.pln), r: 4.5, fill: 'var(--accent)' }), svg('circle', { cx: X(last.x), cy: Y(last.pln), r: 4.5, fill: 'var(--accent)' }),
-      svg('text', { x: X(first.x) + 10, y: Y(first.pln) - 10, class: 'ends' }, `${v(first.pln)}`), svg('text', { x: X(last.x) - 10, y: Y(last.pln) - 10, 'text-anchor': 'end', class: 'ends' }, `${v(last.pln)}`),
-      cursor);
+    const marks = [toc && ['TOC', toc], tod && ['TOD', tod]].filter(Boolean).map(([n, p]) => svg('g', {}, svg('line', { x1: X(p.x), x2: X(p.x), y1: padT - 6, y2: base, stroke: 'var(--text)', 'stroke-opacity': .25, 'stroke-dasharray': '2 4' }), svg('text', { x: X(p.x), y: 16, 'text-anchor': 'middle', class: 'ph' }, n)));
+    const defs = svg('defs', {},
+      svg('linearGradient', { id: 'fgrad', x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0%', 'stop-color': 'var(--accent)', 'stop-opacity': .55 }), svg('stop', { offset: '100%', 'stop-color': 'var(--accent)', 'stop-opacity': .08 })),
+      svg('pattern', { id: 'fhatch', width: 8, height: 8, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, svg('rect', { width: 8, height: 8, fill: 'rgba(229,72,77,.16)' }), svg('line', { x1: 0, y1: 0, x2: 0, y2: 8, stroke: 'rgba(229,72,77,.55)', 'stroke-width': 2 })));
+    const cursor = svg('g', { style: 'display:none' }, svg('line', { y1: padT - 8, y2: base, stroke: 'var(--text)', 'stroke-opacity': .5 }), svg('circle', { r: 5.5, fill: 'var(--text)', stroke: 'var(--accent)', 'stroke-width': 3, class: 'c-pln' }));
+    const chart = svg('svg', { class: 'fl-prof fl-fchart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Nivel de combustible a bordo a lo largo de la ruta' },
+      defs, ...grid, svg('path', { d: area, fill: 'url(#fgrad)' }),
+      ...(zone ? [svg('path', { d: zone, fill: 'url(#fhatch)' }), svg('path', { d: pl(pts, 'floor'), fill: 'none', stroke: 'var(--bad)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' })] : []),
+      svg('path', { d: pl(pts, 'pln'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-linejoin': 'round' }), ...marks,
+      svg('text', { x: X(first.x) + 8, y: Y(first.pln) - 10, class: 'ends' }, v(first.pln)), svg('text', { x: X(last.x) - 8, y: Y(last.pln) - 10, 'text-anchor': 'end', class: 'ends' }, v(last.pln)),
+      ...(zone ? [svg('text', { x: padL + 8, y: base - 8, class: 'zl' }, 'Intocable: alternativa + reserva final')] : []), cursor);
     const read = h('div', { class: 'fl-fread' });
-    const idle = () => { cursor.style.display = 'none'; clear(read); read.append(h('span', { class: 'muted' }, 'Pasa el ratón o el dedo por el gráfico para ver el combustible en cada punto.')); };
+    const idle = () => { cursor.style.display = 'none'; clear(read); read.append(h('span', { class: 'muted' }, 'Pasa el ratón o el dedo por el depósito para ver cuánto queda en cada punto.')); };
     const show = (p) => {
-      cursor.style.display = ''; cursor.querySelector('line').setAttribute('x1', X(p.x)); cursor.querySelector('line').setAttribute('x2', X(p.x));
+      cursor.style.display = ''; const ln = cursor.querySelector('line'); ln.setAttribute('x1', X(p.x)); ln.setAttribute('x2', X(p.x));
       const cp = cursor.querySelector('.c-pln'); cp.setAttribute('cx', X(p.x)); cp.setAttribute('cy', Y(p.pln));
-      const cm = cursor.querySelector('.c-min'); if (p.min) { cm.style.display = ''; cm.setAttribute('cx', X(p.x)); cm.setAttribute('cy', Y(p.min)); } else cm.style.display = 'none';
       clear(read);
-      read.append(...[h('b', {}, p.ident || '–'), h('span', {}, `${fmtNum(Math.round(cum - p.x))} NM por recorrer`), h('span', {}, 'Previsto ', h('b', { class: 'a' }, `${v(p.pln)} ${unit}`)),
-        p.min ? h('span', {}, 'Mínimo ', h('b', { class: 'r' }, `${v(p.min)} ${unit}`)) : null, p.min ? h('span', {}, 'Margen ', h('b', { class: 'g' }, `${v(p.pln - p.min)} ${unit}`)) : null].filter(Boolean));
+      read.append(...[h('b', {}, p.ident || '–'), h('span', {}, `${fmtNum(Math.round(cum - p.x))} NM por recorrer`), h('span', {}, 'Queda ', h('b', { class: 'a' }, `${v(p.pln)} ${unit}`)),
+        h('span', {}, 'Libre ', h('b', { class: 'g' }, `${v(Math.max(0, p.pln - p.floor))} ${unit}`)), h('span', {}, 'Intocable ', h('b', { class: 'r' }, `${v(p.floor)} ${unit}`))]);
     };
-    const at = (e) => {
-      const r = chart.getBoundingClientRect(), xv = ((e.clientX - r.left) / r.width) * W;
-      let best = pts[0], d = Infinity; for (const p of pts) { const dd = Math.abs(X(p.x) - xv); if (dd < d) { d = dd; best = p; } }
-      show(best);
-    };
+    const at = (e) => { const r = chart.getBoundingClientRect(), xv = ((e.clientX - r.left) / r.width) * W; let best = pts[0], d = Infinity; for (const p of pts) { const dd = Math.abs(X(p.x) - xv); if (dd < d) { d = dd; best = p; } } show(best); };
     chart.addEventListener('pointermove', at); chart.addEventListener('pointerdown', at); chart.addEventListener('pointerleave', idle);
     idle();
-    return panel(`Combustible a bordo (${unit})`, h('div', { class: 'stack' }, read, chart,
-      h('div', { class: 'fl-fleg' }, h('span', {}, h('i', { class: 'ln' }), 'Previsto'), ...(withMin.length > 1 ? [h('span', {}, h('i', { class: 'ln dash' }), 'Mínimo'), h('span', {}, h('i', { class: 'fs gap' }), 'Margen')] : []))));
+    // Lo que cuesta cada fase.
+    const idx = (p) => pts.indexOf(p), cutsP = [first, ...(toc ? [toc] : []), ...(tod ? [tod] : []), last].filter((p, i, a) => a.indexOf(p) === i);
+    const names = toc && tod ? ['Ascenso', 'Crucero', 'Descenso'] : toc ? ['Ascenso', 'Resto'] : tod ? ['Hasta el descenso', 'Descenso'] : ['Vuelo'];
+    const colors = ['#4aa8ff', '#3fdc8a', '#ff9a2e'];
+    const tripBurn = Math.max(1, first.pln - last.pln);
+    const phases = names.map((n, i) => { const a = cutsP[i], b = cutsP[i + 1]; if (!a || !b) return null; const burn = a.pln - b.pln, t = a.ete !== null && b.ete !== null && a.ete !== undefined ? b.ete - a.ete : null;
+      return h('div', { class: 'fp', style: `--pc:${colors[i % 3]}` }, h('small', {}, n), h('b', {}, `${v(burn)} ${unit}`), h('em', {}, `${Math.round((burn / tripBurn) * 100)} % del consumo${t ? ` · ${fmtDur(t)}` : ''}`)); }).filter(Boolean);
+    void idx;
+    return panel(`Nivel de combustible (${unit})`, h('div', { class: 'stack' }, read, chart, h('div', { class: 'fl-fphases' }, ...phases)));
   }
 
   // ── Pistas ─────────────────────────────────────────────────────────────────
@@ -578,16 +583,27 @@ export function mount(root, ctx) {
   }
 
   function planPanel(flight) {
-    const ofp = flight.ofp;
-    const route_ = flight.route || ofp?.route || '';
+    const ofp = flight.ofp, route_ = flight.route || ofp?.route || '';
     const copy = h('button', { class: 'btn small', type: 'button', onClick: async () => {
-      try { await navigator.clipboard.writeText(route_); toast('Ruta copiada', 'ok'); } catch { toast('No se pudo copiar; selecciona el texto manualmente', 'error'); }
-    } }, icon('copy', 16), 'Copiar');
-    const body = [h('div', { class: 'stack' },
-      h('div', { class: 'row between' }, h('span', { class: 'muted' }, 'Ruta'), route_ ? copy : null),
-      h('div', { class: 'route-text' }, route_ ? `${flight.dep.icao} ${route_} ${flight.arr.icao}` : 'Sin ruta todavía. Aparecerá cuando llegue el plan de SimBrief.'),
-      ofp?.steps ? h('div', { class: 'muted' }, `Escalones: ${ofp.steps}`) : null)];
-    return panel('Plan', body);
+      try { await navigator.clipboard.writeText(`${flight.dep.icao} ${route_} ${flight.arr.icao}`.trim()); toast('Ruta copiada', 'ok'); } catch { toast('No se pudo copiar; selecciona el texto manualmente', 'error'); }
+    } }, icon('copy', 16), 'Copiar ruta');
+    const kind = (t) => (t === 'DCT' ? 'dct' : /^[A-Z]{1,2}[1-9]\d{0,2}$/.test(t) ? 'awy' : /^[NKM]\d{3,4}[FASM]\d{3,4}/.test(t) ? 'sa' : 'fix');
+    const toks = route_ ? route_.split(/\s+/).filter(Boolean) : [];
+    const stat = (l, v) => (v ? h('div', {}, h('small', {}, l), h('b', {}, v)) : null);
+    const eteS = ofp?.times?.eteS, nm = route?.total ? Math.round(route.total) : null;
+    const steps = ofp?.steps ? String(ofp.steps).split(/\s+/).filter(Boolean) : [];
+    return h('section', { class: 'fl-route' },
+      h('div', { class: 'rt-head' },
+        h('div', {}, h('b', { class: 'rt-icao' }, flight.dep.icao || '—'), h('small', {}, flight.dep.name || '')),
+        h('div', { class: 'rt-arrow' }, h('span', {}), planeSvg(), h('span', {})),
+        h('div', { class: 'rt-r' }, h('b', { class: 'rt-icao' }, flight.arr.icao || '—'), h('small', {}, flight.arr.name || ''))),
+      h('div', { class: 'rt-stats' }, stat('Distancia', nm ? `${fmtNum(nm)} NM` : null), stat('Crucero', (ofp?.cruiseAlt ?? flight.cruiseAlt) ? fmtAlt(ofp?.cruiseAlt ?? flight.cruiseAlt) : null),
+        stat('Tiempo en el aire', eteS ? fmtDur(eteS) : null), stat('Puntos', ofp?.navlog?.length ? String(ofp.navlog.length) : null)),
+      toks.length
+        ? h('div', { class: 'rt-chips', role: 'list', 'aria-label': 'Ruta' }, h('span', { class: 'rt-c end', role: 'listitem' }, flight.dep.icao), ...toks.map((t) => h('span', { class: `rt-c ${kind(t)}`, role: 'listitem' }, t)), h('span', { class: 'rt-c end', role: 'listitem' }, flight.arr.icao))
+        : h('div', { class: 'muted' }, 'Sin ruta todavía. Aparecerá cuando llegue el plan de SimBrief.'),
+      steps.length ? h('div', { class: 'rt-steps' }, h('small', {}, 'Escalones'), ...steps.map((t) => h('span', { class: 'rt-c sa' }, t))) : null,
+      toks.length ? h('div', { class: 'row' }, copy) : null);
   }
 
   function fuelPanel(ofp) {
