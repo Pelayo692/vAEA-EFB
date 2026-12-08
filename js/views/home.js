@@ -4,6 +4,7 @@ import { h, icon, clear, fmtClock } from '../util.js';
 import { APPS } from '../apps.js';
 import { avatarEl } from '../avatar.js';
 import { appArt } from '../appicons.js';
+import { appLogo } from '../applogos.js';
 import { wallpaperCss, getWallpaper, onWallpaper } from '../wallpaper.js';
 
 export function mount(root, ctx) {
@@ -45,7 +46,7 @@ export function mount(root, ctx) {
 
   const grid = h('nav', { class: 'app-grid', 'aria-label': 'Aplicaciones' }, APPS.map((a) =>
     h('a', { class: 'app-icon', href: `#/${a.id}` },
-      h('span', { class: 'tile', style: { background: `linear-gradient(160deg, ${a.tint[0]}, ${a.tint[1]})` } }, appArt(a.id, a.tint)),
+      (() => { const logo = appLogo(a.id); return logo ? h('span', { class: 'tile logo-tile' }, logo) : h('span', { class: 'tile', style: { background: `linear-gradient(160deg, ${a.tint[0]}, ${a.tint[1]})` } }, appArt(a.id, a.tint)); })(),
       h('span', { class: 'lbl' }, a.label))));
 
   home.append(status, grid);
