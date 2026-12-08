@@ -6,6 +6,7 @@ import { loadPilot, loadBookings, checkVa, loadPilotStats, loadRankName, rankFor
 import { fetchOfp, normalizeOfp, flightFromOfp, mergeOfp, ofpMatches } from './simbrief.js';
 import { fetchAirportPos } from './wx.js';
 import { telemetry } from './telemetry.js';
+import { loadAirports } from './airports.js';
 import { startCloudSync, stopCloudSync } from './cloud.js';
 import { toast } from './util.js';
 
@@ -19,6 +20,7 @@ export async function bootSession() {
   }
   store.set({ pilot: { ...pilot, vaVerified: va.verified } });
   if (!store.get().settings.simbriefUser && pilot.simbriefUser) store.setSettings({ simbriefUser: pilot.simbriefUser });
+  await loadAirports();
   await refreshBookings({ silent: true });
   startAutoSimbrief();
   startCloudSync(); // en segundo plano: preferencias del piloto
@@ -122,7 +124,7 @@ export async function syncSimbrief({ force = false } = {}) {
 export function usePendingOfp() {
   const cur = store.get().flight;
   if (!pendingOfp || !cur) return false;
-  store.set({ flight: mergeOfp(cur, pendingOfp) });
+  store.set({ flight: { ...mergeOfp(cur, pendingOfp, { override: true }), posDep: null, posArr: null } });
   pendingOfp = null;
   setSb({ state: 'ok' });
   applyTelemetry();

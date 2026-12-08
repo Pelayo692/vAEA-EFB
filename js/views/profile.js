@@ -79,16 +79,7 @@ function landingsChart(list, avg) {
     data.map((d, i) => svg('circle', { class: `dot ${quality(d.fpm)[0]}`, cx: x(i), cy: y(Math.abs(d.fpm)), r: 5 }, svg('title', {}, `${d.fpm} fpm`))));
 }
 
-const ACHIEVEMENTS = [
-  ['first', 'flight', 'Primer vuelo', 'Completa tu primer PIREP', (p) => (p.flights || 0) >= 1],
-  ['p10', 'check', '10 PIREPs', 'Diez vuelos aceptados', (p) => (p.flights || 0) >= 10],
-  ['p100', 'check', '100 PIREPs', 'Cien vuelos aceptados', (p) => (p.flights || 0) >= 100],
-  ['h10', 'clock', '10 horas', 'Diez horas de vuelo', (p) => (p.hours || 0) >= 10],
-  ['h100', 'clock', '100 horas', 'Cien horas de vuelo', (p) => (p.hours || 0) >= 100],
-  ['butter', 'star', 'Mantequilla', 'Un aterrizaje de 100 fpm o menos', (p) => (p.landings || []).some((l) => Math.abs(l.fpm) <= 100)],
-  ['smooth', 'star', 'Mano suave', 'Media de 200 fpm o menos en tus últimos 10', (p) => { const a = avgLanding(p.landings, 10); return a.count >= 5 && Math.abs(a.avg) <= 200; }],
-  ['pts10k', 'bolt', '10 000 puntos', 'Suma diez mil puntos', (p) => (p.points || 0) >= 10000],
-];
+
 
 export function mount(root, ctx) {
   const { store, session } = ctx;
@@ -175,18 +166,9 @@ export function mount(root, ctx) {
         const [c] = has(r.landing) ? quality(r.landing) : [''];
         const d = r.when ? dateFmt.format(new Date(r.when)) : '';
         return h('li', {},
-          h('div', {}, h('b', {}, r.callsign || r.flight || 'Vuelo'), h('small', {}, [d, `${fmtN(r.minutes / 60, 1)} h`].filter(Boolean).join(' · '))),
+          h('div', {}, h('b', {}, r.callsign || r.flight || 'Vuelo'), h('span', { class: 'pf-leg' }, r.dep || '—', icon('flight', 14), r.arr || '—'), h('small', {}, [d, `${fmtN(r.minutes / 60, 1)} h`].filter(Boolean).join(' · '))),
           h('div', { class: 'pf-list-r' }, has(r.landing) ? h('span', { class: `chip ${c}` }, `${r.landing} fpm`) : null, h('span', { class: `chip st-${r.status}` }, r.status === 'accepted' ? `${fmtN(r.points)} pts` : r.status || '—')));
       })) : h('p', { class: 'muted' }, 'Todavía no hay vuelos.'));
-
-    // ── Logros ──
-    const done = ACHIEVEMENTS.filter((a) => a[4](pilot || {}));
-    const ach = h('section', { class: 'pf-card pf-wide' },
-      h('div', { class: 'pf-card-h' }, h('h2', {}, 'Logros'), h('small', { class: 'muted' }, `${done.length} / ${ACHIEVEMENTS.length}`)),
-      h('div', { class: 'pf-ach' }, ACHIEVEMENTS.map(([id, ic, name, desc, test]) => {
-        const ok = test(pilot || {});
-        return h('div', { class: `pf-badge${ok ? ' on' : ''}`, title: desc }, h('span', { class: 'pf-badge-i' }, icon(ic, 22)), h('b', {}, name), h('small', {}, desc));
-      })));
 
     // ── Vuelo y conexiones ──
     const conn = (label, ok, text) => h('div', { class: 'pf-conn' }, h('span', { class: `dot ${ok ? 'live' : ''}` }), h('span', {}, label), h('b', { class: ok ? 'ok-t' : 'muted' }, text));
@@ -203,7 +185,7 @@ export function mount(root, ctx) {
       conn('Simulador', st === 'live', simTxt));
 
     const out = h('div', { class: 'row' }, h('button', { class: 'btn danger', type: 'button', onClick: () => { session.endSession(); location.hash = ''; location.reload(); } }, demo ? 'Salir de la demostración' : 'Cerrar sesión'));
-    view.append(picker, hero, stats, rank, h('div', { class: 'pf-grid' }, hoursCard, flightsCard), landCard, ach, h('div', { class: 'pf-grid' }, fl, connections), out);
+    view.append(picker, hero, stats, rank, h('div', { class: 'pf-grid' }, hoursCard, flightsCard), landCard, h('div', { class: 'pf-grid' }, fl, connections), out);
   }
   draw();
   const off = store.subscribe((_s, keys) => { if (keys.some((k) => ['pilot', 'flight', 'bookings'].includes(k))) draw(); });

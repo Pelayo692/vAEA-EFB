@@ -4,6 +4,7 @@
 import { CONFIG } from './config.js';
 import { netFetch } from './net.js';
 import { getAccessToken, logout } from './auth.js';
+import { airportById } from './airports.js';
 import { pick, num, arr, toMs } from './util.js';
 
 async function api(path) {
@@ -100,6 +101,7 @@ const icaoOf = (v) => {
 
 export function normalizeBooking(raw) {
   const b = raw || {};
+  const depAp = airportById(b.departure_id), arrAp = airportById(b.arrival_id);
   const dep = pick(b, ['departure', 'departure_airport', 'dep', 'route.departure', 'route.departure_airport', 'origin']);
   const arr_ = pick(b, ['arrival', 'arrival_airport', 'arr', 'route.arrival', 'route.arrival_airport', 'destination']);
   const ac = pick(b, ['aircraft', 'airframe']);
@@ -109,8 +111,8 @@ export function normalizeBooking(raw) {
     id: String(pick(b, ['id', 'booking_id', 'uuid'], '')),
     callsign: String(pick(b, ['callsign', 'route.callsign', 'flight.callsign'], '')).toUpperCase(),
     flightNumber: String(pick(b, ['flight_number', 'route.flight_number', 'flightNumber'], '')),
-    dep: { icao: icaoOf(dep), name: String(pick(dep || {}, ['name', 'airport_name'], '')) },
-    arr: { icao: icaoOf(arr_), name: String(pick(arr_ || {}, ['name', 'airport_name'], '')) },
+    dep: { icao: icaoOf(dep) || depAp?.icao || '', name: String(pick(dep || {}, ['name', 'airport_name'], depAp?.name || '')) },
+    arr: { icao: icaoOf(arr_) || arrAp?.icao || '', name: String(pick(arr_ || {}, ['name', 'airport_name'], arrAp?.name || '')) },
     aircraft: {
       reg: String(pick(acObj, ['registration', 'reg'], typeof ac === 'string' ? ac : '')).toUpperCase(),
       type: String(pick(acObj, ['type_code', 'icao', 'icao_code', 'fleet.type_code', 'fleet.icao'], pick(b, ['fleet.type_code', 'fleet.icao', 'aircraft_type'], ''))).toUpperCase(),
@@ -158,7 +160,7 @@ export async function loadPilotStats(maxPages = 40) {
         if (lr !== null && lr !== undefined && lr !== '' && Number.isFinite(Number(lr))) landings.push({ fpm: Number(lr), when });
         if (/^\d{4}-\d{2}/.test(when)) byMonth[when.slice(0, 7)] = (byMonth[when.slice(0, 7)] || 0) + ft;
       }
-      if (recent.length < 12) recent.push({ id: r.id, callsign: r.callsign || '', flight: r.flight_number || '', when, minutes: ft, points: Number(r.points) || 0, score: Number(r.score) || 0, landing: r.landing_rate === null || r.landing_rate === undefined ? null : Number(r.landing_rate), status: r.status || '' });
+      if (recent.length < 12) recent.push({ id: r.id, dep: airportById(r.departure_id ?? r.departure_airport_id)?.icao || '', arr: airportById(r.arrival_id ?? r.arrival_airport_id)?.icao || '', callsign: r.callsign || '', flight: r.flight_number || '', when, minutes: ft, points: Number(r.points) || 0, score: Number(r.score) || 0, landing: r.landing_rate === null || r.landing_rate === undefined ? null : Number(r.landing_rate), status: r.status || '' });
     }
     const next = j?.meta?.next_cursor;
     path = next ? `/pireps?page%5Bcursor%5D=${encodeURIComponent(next)}` : '';

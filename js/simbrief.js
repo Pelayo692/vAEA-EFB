@@ -148,12 +148,13 @@ export function flightFromOfp(ofp) {
 }
 
 /** Une una reserva de vAMSYS con un OFP (lo que haya en la reserva manda sobre el OFP, salvo huecos). */
-export function mergeOfp(booking, ofp) {
+export function mergeOfp(booking, ofp, { override = false } = {}) {
+  const take = (mine, theirs) => (override ? theirs || mine : mine || theirs);
   return {
     ...booking,
     callsign: booking.callsign || ofp.callsign,
-    dep: { icao: booking.dep.icao || ofp.origin.icao, name: booking.dep.name || ofp.origin.name },
-    arr: { icao: booking.arr.icao || ofp.destination.icao, name: booking.arr.name || ofp.destination.name },
+    dep: { icao: take(booking.dep.icao, ofp.origin.icao), name: take(booking.dep.name, ofp.origin.name) },
+    arr: { icao: take(booking.arr.icao, ofp.destination.icao), name: take(booking.arr.name, ofp.destination.name) },
     aircraft: { reg: booking.aircraft.reg || ofp.aircraft.reg, type: booking.aircraft.type || ofp.aircraft.type, name: booking.aircraft.name || ofp.aircraft.name },
     route: booking.route || ofp.route,
     cruiseAlt: booking.cruiseAlt ?? ofp.cruiseAlt,
