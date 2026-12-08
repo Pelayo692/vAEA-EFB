@@ -82,7 +82,7 @@ export const EN = {
   'Cartas de': 'Charts for', 'Los sitios de cartas se abren en una pestaña nueva. Para tenerlas en la EFB, descarga el PDF y ábrelo aquí.': 'Chart sites open in a new tab. To have them in the EFB, download the PDF and open it here.',
   // Checklists
   'No se pudieron cargar las checklists': 'Could not load the checklists', 'Falta el archivo data/checklists.json.': 'The file data/checklists.json is missing.',
-  'Opcional': 'Optional', 'opcional': 'optional', 'de': 'of', 'Siguiente checklist': 'Next checklist', 'Reiniciar checklist': 'Reset checklist', 'Marcar todo': 'Check all', 'Desmarcar todo': 'Uncheck all',
+  'Opcional': 'Optional', 'opcional': 'optional', 'de': 'of', 'Siguiente checklist': 'Next checklist', 'Reiniciar checklist': 'Reset checklist', 'Marcar siguiente': 'Check next', 'Marcar todo': 'Check all', 'Desmarcar todo': 'Uncheck all',
   'Sin vuelo: el progreso se guarda igualmente': 'No flight: progress is saved anyway', 'Checklists': 'Checklists',
   'Checklists editables en': 'Checklists editable in', 'Completada': 'Completed', 'completada': 'completed',
   // Rendimiento
