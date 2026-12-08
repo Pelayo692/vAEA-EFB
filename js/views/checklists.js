@@ -90,8 +90,7 @@ export function mount(root, ctx) {
         h('div', { class: 'row between' }, h('div', { style: { minWidth: '240px', flex: '0 1 340px' } }, sel), h('div', { class: 'row' }, h('span', { class: 'muted' }, flight ? `${flight.callsign || ''} ${flight.dep.icao || ''}→${flight.arr.icao || ''}` : 'Sin vuelo: el progreso se guarda igualmente'), resetAll)),
         h('div', { class: 'cl-layout' },
           panel('Checklists', phases, { flush: true }),
-          panel(P.optional ? `${P.name} (opcional)` : P.name, h('div', {}, items), { flush: true, actions: [h('span', { class: 'muted' }, prog), resetPhase, markNext, markAll, nextBtn] })),
-        h('div', { class: 'muted', style: { fontSize: '13.5px' } }, 'Checklists editables en data/checklists.json.')));
+          panel(P.optional ? `${P.name} (opcional)` : P.name, h('div', {}, items), { flush: true, actions: [h('span', { class: 'muted' }, prog), resetPhase, markNext, markAll, nextBtn] })),));
     }
     draw();
     view.append(host);
