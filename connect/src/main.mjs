@@ -6,8 +6,8 @@ import readline from 'node:readline/promises';
 import { startServer } from './server.mjs';
 import { runXPlane } from './xplane.mjs';
 import { runMsfs } from './msfs.mjs';
-import { install, uninstall, isInstalled } from './install.mjs';
-import { startCloud, normalizeCode } from './cloud.mjs';
+import { install, uninstall, isInstalled, installDir } from './install.mjs';
+import { startCloud, normalizeCode, codesOf } from './cloud.mjs';
 
 const PORT = Number(process.env.AEA_PORT) || 8765;
 const CONFIG = path.join(path.dirname(process.execPath.match(/node(\.exe)?$/i) ? process.argv[1] || '.' : process.execPath), 'aea-connect.json');
@@ -17,12 +17,13 @@ const stamp = () => new Date().toLocaleTimeString('es-ES');
 const log = (m) => console.log(`[${stamp()}] ${m}`);
 /** Un registro por simulador que no repite el mismo aviso una y otra vez mientras reintenta. */
 const quiet = (sink = log) => { let last = ''; return (m) => { if (m !== last) { last = m; sink(m); } }; };
-const readCfg = () => { try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch { return {}; } };
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
+const readCfg = () => readJson(CONFIG);
 const writeCfg = (c) => { try { fs.writeFileSync(CONFIG, JSON.stringify(c, null, 2)); } catch { /* sin permiso: se preguntará la próxima vez */ } };
 
 const ON_WIN = process.platform === 'win32';
 const auto = process.argv.includes('--auto');
-const argCode = (() => { const i = process.argv.indexOf('--codigo'); return i > 0 ? normalizeCode(process.argv[i + 1]) : null; })();
+const argCodes = process.argv.flatMap((a, i, all) => (a === '--codigo' ? [normalizeCode(all[i + 1])] : [])).filter(Boolean);
 
 /** Registro a archivo cuando va en segundo plano (no hay ventana donde verlo). */
 function fileLogger() {
@@ -42,10 +43,10 @@ async function run(sim, say, background = false) {
     say(e.code === 'EADDRINUSE' ? `El puerto ${PORT} ya está en uso: AEA Connect ya está funcionando.` : e.message);
     return false;
   }
-  say(`Listo. En la EFB: Ajustes → Simulador → Puente al simulador (ws://localhost:${PORT}).`);
-  const code = normalizeCode(readCfg().code);
-  if (code) { startCloud({ code, latest: server.latest, log: quiet(say) }); say('Emparejado con la EFB: la posición también se envía a la nube.'); }
-  else say('Sin código de la EFB: solo funciona la conexión directa. Para ver el vuelo en otros dispositivos, pon el código (abre AEA Connect y elige "Poner el código de la EFB").');
+  say(`Listo. Conexión directa para este ordenador: ws://localhost:${PORT}.`);
+  startCloud({ getCodes: () => codesOf(readCfg()), latest: server.latest, log: say });
+  const n = codesOf(readCfg()).length;
+  say(n ? `${n === 1 ? 'Hay 1 código' : `Hay ${n} códigos`} de la EFB: la posición también se envía a la nube.` : 'Sin código de la EFB: solo funciona la conexión directa. Para ver el vuelo en otros dispositivos, añade un código (abre AEA Connect y elige "Añadir un código").');
   const publish = (s) => server.publish(s);
   const mk = () => quiet(say);
   const jobs = [];
@@ -55,7 +56,7 @@ async function run(sim, say, background = false) {
 }
 
 async function main() {
-  if (argCode) writeCfg({ ...readCfg(), code: argCode });
+  if (argCodes.length) writeCfg({ ...readCfg(), codes: [...new Set([...codesOf(readCfg()), ...argCodes])], code: undefined });
   // Modo silencioso: lo lanza Windows al iniciar sesión. Detecta X-Plane o MSFS y se conecta cuando se abren.
   if (auto) { const sim = readCfg().sim; await run(LABEL[sim] ? sim : 'both', fileLogger(), true); return; }
 
@@ -65,26 +66,41 @@ async function main() {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
   if (ON_WIN && isInstalled() && !process.argv.includes('--cambiar')) {
-    console.log(`\nAEA Connect ya está instalado y funciona solo en segundo plano (${LABEL[readCfg().sim] || 'automático'}).`);
+    // La configuración que vale es la de la copia instalada, no la de la carpeta desde la que se ha abierto este programa.
+    const cfgNow = readJson(path.join(installDir(), 'aea-connect.json'));
+    console.log(`\nAEA Connect ya está instalado y funciona solo en segundo plano (${LABEL[cfgNow.sim] || 'automático'}).`);
     console.log('No tienes que abrirlo antes de volar: se conecta cuando abres tu simulador.');
-    console.log(readCfg().code ? `Código de la EFB: ${readCfg().code} (la posición se envía también a la nube).` : 'Todavía no has puesto el código de la EFB: sin él el vuelo solo se ve en este ordenador.');
-    const a = await menu(rl, '\n  1) Poner o cambiar el código de la EFB\n  2) Cambiar de simulador\n  3) Desinstalar\n  4) Salir\n', ['1', '2', '3', '4']);
-    if (a === '3') { uninstall(); console.log('\nDesinstalado. Ya no se inicia con Windows.'); }
-    else if (a === '2') { const sim = await chooseSim(rl); install({ sim, code: readCfg().code }); console.log('\nListo: simulador cambiado.'); }
-    else if (a === '1') { const code = await chooseCode(rl); if (code) { install({ sim: readCfg().sim || 'both', code }); console.log('\nListo: código guardado. Ya envía la posición a la nube.'); } }
+    const list = codesOf(cfgNow);
+    console.log(list.length ? `Códigos de la EFB: ${list.join(', ')} (la posición se envía a la nube con todos).` : 'Todavía no has puesto ningún código de la EFB: sin él el vuelo solo se ve en este ordenador.');
+    const a = await menu(rl, '\n  1) Añadir un código de la EFB\n  2) Quitar un código\n  3) Cambiar de simulador\n  4) Desinstalar\n  5) Salir\n', ['1', '2', '3', '4', '5']);
+    const save = (codes, sim = cfgNow.sim || 'both') => install({ sim, codes });
+    if (a === '4') { uninstall(); console.log('\nDesinstalado. Ya no se inicia con Windows.'); }
+    else if (a === '3') { const sim = await chooseSim(rl); save(list, sim); console.log('\nListo: simulador cambiado.'); }
+    else if (a === '1') { const code = await chooseCode(rl); if (code) { save([...new Set([...list, code])]); console.log('\nListo: código añadido. Ya envía la posición a la nube con él.'); } }
+    else if (a === '2') {
+      if (!list.length) console.log('\nNo hay ningún código que quitar.');
+      else {
+        const pick = await menu(rl, `\n¿Cuál quieres quitar?\n${list.map((c, i) => `  ${i + 1}) ${c}`).join('\n')}\n  0) Ninguno\n`, ['0', ...list.map((_, i) => String(i + 1))]);
+        if (pick !== '0') { save(list.filter((_, i) => i !== Number(pick) - 1)); console.log('\nListo: código quitado.'); }
+      }
+    }
     rl.close(); return;
   }
 
   let sim = readCfg().sim;
   if (!LABEL[sim] || process.argv.includes('--cambiar')) { sim = await chooseSim(rl); writeCfg({ ...readCfg(), sim }); }
-  if (!normalizeCode(readCfg().code)) { const code = await chooseCode(rl); if (code) writeCfg({ ...readCfg(), code }); }
+  if (!codesOf(readCfg()).length) {
+    const codes = [];
+    for (;;) { const c = await chooseCode(rl, codes.length > 0); if (!c) break; if (!codes.includes(c)) codes.push(c); console.log(`Código añadido: ${c}`); }
+    if (codes.length) writeCfg({ ...readCfg(), codes, code: undefined });
+  }
   console.log(`\nSimulador: ${LABEL[sim]}`);
 
   if (ON_WIN && !process.argv.includes('--sin-instalar')) {
     const a = await menu(rl, '\n¿Quieres que AEA Connect se inicie solo con Windows y funcione en segundo plano?\nAsí no tendrás que abrirlo antes de cada vuelo.\n  1) Sí, instalar (recomendado)\n  2) No, lo abriré yo cuando vuele\n', ['1', '2']);
     if (a === '1') {
       try {
-        const r = install({ sim, code: normalizeCode(readCfg().code) || undefined });
+        const r = install({ sim, codes: codesOf(readCfg()) });
         console.log(`\nInstalado en ${r.dir}. Ya está funcionando.\nPuedes cerrar esta ventana y borrar la carpeta que has descargado.`);
         console.log('En la EFB: Ajustes → Simulador → Puente al simulador. Si algún día lo quieres quitar, abre AEA Connect y elige Desinstalar.');
         rl.close(); return;
@@ -97,9 +113,11 @@ async function main() {
 }
 
 /** Pide el código que muestra la EFB (Ajustes → Simulador). Enter lo omite: se puede poner más tarde. */
-async function chooseCode(rl) {
-  console.log('\nCódigo de la EFB (para ver el vuelo en el móvil o la tablet).');
-  console.log('Lo ves en la EFB: Ajustes → Simulador. Tiene este aspecto: K7M2Q-9XWPA. Pulsa Enter para omitirlo.');
+async function chooseCode(rl, more = false) {
+  if (!more) {
+    console.log('\nCódigo de la EFB (para ver el vuelo en el móvil o la tablet).');
+    console.log('Lo ves en la EFB: Ajustes → Simulador. Tiene este aspecto: K7M2Q-9XWPA. Puedes poner más de uno (por ejemplo, de otros pilotos que vuelen en este ordenador). Pulsa Enter para omitirlo.');
+  } else console.log('\n¿Otro código? Escríbelo, o pulsa Enter para terminar.');
   for (;;) {
     const a = (await rl.question('> ')).trim();
     if (!a) return null;

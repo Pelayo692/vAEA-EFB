@@ -1,6 +1,17 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  // AEA Connect
+  'AEA Connect': 'AEA Connect',
+  'Programa de Windows que lleva la posición de X-Plane 12 o MSFS a la EFB. Se instala una vez y se conecta solo cada vez que abres el simulador.': 'Windows program that brings the position from X-Plane 12 or MSFS to the EFB. You install it once and it connects by itself every time you open the simulator.',
+  'Tu código de emparejamiento': 'Your pairing code', 'Con este código AEA Connect sabe que la posición es tuya.': 'With this code AEA Connect knows the position is yours.',
+  'Descarga AEA Connect y ábrelo en el ordenador del simulador.': 'Download AEA Connect and open it on the simulator computer.',
+  'Cuando te pida el código, escribe el de arriba. Si lo prefieres, puedes añadirlo después: vuelve a abrir AEA Connect y elige «Añadir un código».': 'When it asks for the code, type the one above. If you prefer, you can add it later: open AEA Connect again and choose "Add a code".',
+  'Puedes añadir más de un código, por ejemplo si varios pilotos vuelan en el mismo ordenador.': 'You can add more than one code, for example if several pilots fly on the same computer.',
+  'Entra con tu cuenta de vAMSYS para ver tu código de emparejamiento.': 'Sign in with your vAMSYS account to see your pairing code.',
+  'La EFB recibe la posición que AEA Connect envía a la nube, en cualquier dispositivo. Para emparejarlo (una sola vez), mira el panel «AEA Connect» de abajo.': 'The EFB receives the position that AEA Connect sends to the cloud, on any device. To pair it (once), see the "AEA Connect" panel below.',
+  'El simulador no está en este dispositivo: la EFB recibe la posición que AEA Connect, instalado en el ordenador donde vuelas, envía a la nube. Para emparejarlo (una sola vez), mira el panel «AEA Connect» de abajo.': 'The simulator is not on this device: the EFB receives the position that AEA Connect, installed on the computer where you fly, sends to the cloud. To pair it (once), see the "AEA Connect" panel below.',
+  'El modo demostración no tiene cuenta de vAMSYS, así que no puede recibir el simulador. Entra con tu cuenta para usarlo.': 'Demo mode has no vAMSYS account, so it cannot receive the simulator. Sign in with your account to use it.',
   // Simulador en la nube
   'Simulador del PC': 'PC simulator', 'Simulador (nube)': 'Simulator (cloud)', 'Directo (este ordenador)': 'Direct (this computer)',
   'AEA Connect lleva la posición de tu simulador a la nube y la EFB la recibe en cualquier dispositivo. Se empareja una sola vez con este código.': 'AEA Connect sends your simulator position to the cloud and the EFB receives it on any device. You pair it once with this code.',

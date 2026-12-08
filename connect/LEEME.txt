@@ -10,7 +10,8 @@ INSTALAR (una sola vez)
      Es normal en programas pequeños sin firma digital.
 2. Elige tu simulador (1, 2 o 3) y pulsa Enter.
 3. Escribe el código de la EFB (Ajustes > Simulador, tiene este aspecto: K7M2Q-9XWPA). Con él la posición
-   llega también a tu móvil o tablet. Si no lo tienes a mano, pulsa Enter y ponlo más tarde.
+   llega también a tu móvil o tablet. Puedes poner más de uno (por ejemplo, de otros pilotos que vuelen en este
+   ordenador). Si no lo tienes a mano, pulsa Enter y ponlo más tarde.
 4. Cuando pregunte si quieres que se inicie solo con Windows, elige 1 (Sí, instalar).
 5. Listo. Puedes cerrar la ventana y borrar la carpeta que descargaste.
 
@@ -22,9 +23,10 @@ Ajustes > Simulador > "Simulador (nube)" (en móvil y tablet: "Simulador del PC"
 Después, el avión aparece en el Mapa cuando estés en un vuelo, en cualquier dispositivo con la EFB abierta.
 Solo en este mismo ordenador también vale "Directo (este ordenador)", sin nube.
 
-CAMBIAR EL CÓDIGO, CAMBIAR DE SIMULADOR O QUITARLO
+AÑADIR O QUITAR CÓDIGOS, CAMBIAR DE SIMULADOR O DESINSTALAR
 Vuelve a abrir AEA-Connect.exe (o el acceso que dejó en %LOCALAPPDATA%\AEA Connect) y elige
-"Poner o cambiar el código de la EFB", "Cambiar de simulador" o "Desinstalar". Desinstalar quita el inicio con Windows y borra sus archivos.
+"Añadir un código", "Quitar un código", "Cambiar de simulador" o "Desinstalar". Los cambios de códigos
+valen al momento, sin reiniciar nada. Desinstalar quita el inicio con Windows y borra sus archivos.
 
 SI ALGO FALLA
 - X-Plane: versión 12.1.1 o posterior, con un vuelo cargado. En Settings > Network no marques

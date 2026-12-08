@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { startCloud, normalizeCode } from '../connect/src/cloud.mjs';
+import { startCloud, normalizeCode, codesOf } from '../connect/src/cloud.mjs';
 import { install, uninstall, isInstalled, vbsFor, installDir, RUN_KEY } from '../connect/src/install.mjs';
 
 const env = { LOCALAPPDATA: 'C:\\Users\\Ana\\AppData\\Local' };
@@ -61,23 +61,28 @@ test('connect: el código se acepta en minúsculas y sin guion, y se rechaza si 
 
 test('connect: instalar conserva el código de la EFB', () => {
   const { files, deps } = fake();
-  install({ exePath: 'D:\\x\\AEA-Connect.exe', sim: 'both', code: 'K7M2Q-9XWPA', env, deps });
-  assert.ok(Object.values(files).some((c) => /"code": "K7M2Q-9XWPA"/.test(c)));
+  install({ exePath: 'D:\\x\\AEA-Connect.exe', sim: 'both', codes: ['K7M2Q-9XWPA', 'ABCDE-FGH23'], env, deps });
+  const cfg = JSON.parse(Object.values(files).find((c) => /"codes"/.test(c)));
+  assert.deepEqual(cfg.codes, ['K7M2Q-9XWPA', 'ABCDE-FGH23']);
 });
 
-test('connect: envía a la nube la posición reciente con el código y avisa si no lo reconoce', async () => {
-  const sent = []; const logs = []; let status = 200;
-  const fetchFn = async (url, init) => { sent.push({ url, init }); return { ok: status === 200, status }; };
-  let data = { lat: 40.4, lon: -3.5, alt_ft: 1000 };
-  const c = startCloud({ code: 'K7M2Q-9XWPA', latest: () => data, log: (m) => logs.push(m), url: 'https://x.test', everyMs: 1e9, fetchFn });
+test('connect: lee varios códigos, también el campo antiguo, sin repetir ni inválidos', () => {
+  assert.deepEqual(codesOf({ codes: ['k7m2q-9xwpa', 'mal', 'ABCDE-FGH23'], code: 'K7M2Q-9XWPA' }), ['K7M2Q-9XWPA', 'ABCDE-FGH23']);
+  assert.deepEqual(codesOf({ code: 'ABCDE-FGH23' }), ['ABCDE-FGH23']);
+  assert.deepEqual(codesOf({}), []);
+});
+
+test('connect: envía a la nube con cada código, relee los códigos y avisa si uno no vale', async () => {
+  const sent = []; const logs = []; const status = { 'ABCDE-FGH23': 403 };
+  const fetchFn = async (url, init) => { const code = init.headers['X-Pair']; sent.push({ url, code, body: init.body }); const st = status[code] || 200; return { ok: st === 200, status: st }; };
+  let data = { lat: 40.4, lon: -3.5, alt_ft: 1000 }; let codes = ['K7M2Q-9XWPA'];
+  const c = startCloud({ getCodes: () => codes, latest: () => data, log: (m) => logs.push(m), url: 'https://x.test', everyMs: 1e9, fetchFn });
   await c.tick();
-  assert.equal(sent[0].url, 'https://x.test/live');
-  assert.equal(sent[0].init.method, 'PUT');
-  assert.equal(sent[0].init.headers['X-Pair'], 'K7M2Q-9XWPA');
-  assert.equal(JSON.parse(sent[0].init.body).lat, 40.4);
+  assert.equal(sent.length, 1); assert.equal(sent[0].url, 'https://x.test/live'); assert.equal(JSON.parse(sent[0].body).lat, 40.4);
+  codes = ['K7M2Q-9XWPA', 'ABCDE-FGH23']; await c.tick();
+  assert.deepEqual(sent.slice(1).map((x) => x.code).sort(), ['ABCDE-FGH23', 'K7M2Q-9XWPA'], 'un código añadido se usa sin reiniciar');
+  assert.ok(logs.some((m) => /ABCDE-FGH23: la nube no reconoce/.test(m)));
   data = null; await c.tick();
-  assert.equal(sent.length, 1, 'sin datos recientes no envía');
-  data = { lat: 1, lon: 1 }; status = 403; await c.tick();
-  assert.ok(logs.some((m) => /no reconoce el código/.test(m)));
+  assert.equal(sent.length, 3, 'sin datos recientes no envía');
   c.stop();
 });

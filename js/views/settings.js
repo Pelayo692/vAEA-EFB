@@ -84,22 +84,29 @@ export function mount(root, ctx) {
         codeEl.textContent = (await res.json()).code;
       } catch { codeEl.textContent = '—'; toast('No se pudo obtener el código. Comprueba la conexión e inténtalo de nuevo.'); }
     };
-    const cloudPanel = () => {
-      if (store.get().demo) return note('El modo demostración no tiene cuenta de vAMSYS, así que no puede emparejar el simulador. Entra con tu cuenta para usarlo.', 'warn');
-      loadCode(false);
-      return h('div', { class: 'stack' },
-        note(desktop
-          ? 'AEA Connect lleva la posición de tu simulador a la nube y la EFB la recibe en cualquier dispositivo. Se empareja una sola vez con este código.'
-          : 'El simulador no está en este dispositivo. AEA Connect, instalado en el ordenador donde vuelas, envía la posición a la nube y aquí la ves en el mapa. Se empareja una sola vez con este código.'),
-        h('div', { class: 'row' }, codeEl,
-          h('button', { class: 'btn', type: 'button', onClick: async () => { try { await navigator.clipboard.writeText(codeEl.textContent); toast('Código copiado'); } catch { /* sin portapapeles */ } } }, 'Copiar'),
-          h('button', { class: 'btn ghost', type: 'button', onClick: async () => { if (await confirmDialog({ title: 'Generar un código nuevo', text: 'El código actual dejará de valer y tendrás que escribir el nuevo en AEA Connect.', confirm: 'Generar' })) loadCode(true); } }, 'Generar uno nuevo')),
-        h('ol', { class: 'pair-steps' },
-          h('li', {}, desktop ? 'Descarga AEA Connect y ábrelo en el ordenador del simulador.' : 'En el ordenador del simulador, abre AEA Connect (se descarga desde Ajustes en la EFB de ese ordenador).'),
-          h('li', {}, 'Cuando te pida el código, escribe el de arriba.'),
-          h('li', {}, 'Listo. Desde ahí ya no tienes que hacer nada más en cada vuelo.')),
-        desktop ? h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'downloads/AEA-Connect-windows.zip', download: '' }, icon('flight', 18), 'Descargar AEA Connect para Windows')) : null,
-        hintBox);
+    const cloudPanel = () => (store.get().demo
+      ? note('El modo demostración no tiene cuenta de vAMSYS, así que no puede recibir el simulador. Entra con tu cuenta para usarlo.', 'warn')
+      : h('div', { class: 'stack' }, note(desktop
+        ? 'La EFB recibe la posición que AEA Connect envía a la nube, en cualquier dispositivo. Para emparejarlo (una sola vez), mira el panel «AEA Connect» de abajo.'
+        : 'El simulador no está en este dispositivo: la EFB recibe la posición que AEA Connect, instalado en el ordenador donde vuelas, envía a la nube. Para emparejarlo (una sola vez), mira el panel «AEA Connect» de abajo.'), hintBox));
+
+    // AEA Connect: descarga y código de emparejamiento, siempre a mano
+    const connectPanel = () => {
+      const logged = !store.get().demo;
+      if (logged) loadCode(false);
+      return panel('AEA Connect', h('div', { class: 'stack' },
+        note('Programa de Windows que lleva la posición de X-Plane 12 o MSFS a la EFB. Se instala una vez y se conecta solo cada vez que abres el simulador.'),
+        h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'downloads/AEA-Connect-windows.zip', download: '' }, icon('flight', 18), 'Descargar AEA Connect para Windows')),
+        logged ? h('div', { class: 'stack' },
+          field('Tu código de emparejamiento', h('div', { class: 'row' }, codeEl,
+            h('button', { class: 'btn', type: 'button', onClick: async () => { try { await navigator.clipboard.writeText(codeEl.textContent); toast('Código copiado'); } catch { /* sin portapapeles */ } } }, 'Copiar'),
+            h('button', { class: 'btn ghost', type: 'button', onClick: async () => { if (await confirmDialog({ title: 'Generar un código nuevo', text: 'El código actual dejará de valer y tendrás que escribir el nuevo en AEA Connect.', confirm: 'Generar' })) loadCode(true); } }, 'Generar uno nuevo')),
+          { hint: 'Con este código AEA Connect sabe que la posición es tuya.' }),
+          h('ol', { class: 'pair-steps' },
+            h('li', {}, 'Descarga AEA Connect y ábrelo en el ordenador del simulador.'),
+            h('li', {}, 'Cuando te pida el código, escribe el de arriba. Si lo prefieres, puedes añadirlo después: vuelve a abrir AEA Connect y elige «Añadir un código».'),
+            h('li', {}, 'Puedes añadir más de un código, por ejemplo si varios pilotos vuelan en el mismo ordenador.'),
+            h('li', {}, 'Listo. Desde ahí no tienes que hacer nada más en cada vuelo.'))) : note('Entra con tu cuenta de vAMSYS para ver tu código de emparejamiento.', 'warn')));
     };
     const modes = [['off', 'Desconectado'], ['demo', 'Demostración'], ['cloud', desktop ? 'Simulador (nube)' : 'Simulador del PC']];
     if (desktop) modes.push(['bridge', 'Directo (este ordenador)']);
@@ -109,13 +116,13 @@ export function mount(root, ctx) {
       cloud ? cloudPanel() : null,
       s.telemetryMode === 'bridge' ? h('div', { class: 'stack' },
         note('Conexión directa: solo vale si el simulador y este navegador están en el mismo ordenador. Si quieres ver el vuelo también en el móvil o la tablet, usa «Simulador (nube)».'),
-        h('div', { class: 'row' }, h('a', { class: 'btn primary', href: 'downloads/AEA-Connect-windows.zip', download: '' }, icon('flight', 18), 'Descargar AEA Connect para Windows')),
         hintBox,
         h('details', { class: 'adv' },
           h('summary', {}, 'Opciones avanzadas'),
           h('div', { class: 'stack', style: { marginTop: '10px' } },
             field('Dirección de AEA Connect', bridge, { hint: 'No hace falta escribir nada: viene puesta (localhost).' })))) : null,
       s.telemetryMode === 'off' ? note('Sin simulador conectado verás el plan y las herramientas, pero no la posición del avión en el mapa.') : null)));
+    add('sim', connectPanel());
 
     // Unidades y apariencia
     add('general', panel('Unidades y apariencia', h('div', { class: 'stack' },
