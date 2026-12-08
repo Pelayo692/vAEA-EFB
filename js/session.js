@@ -210,7 +210,7 @@ export async function loadSimbrief() {
 export function applyOfp(ofp, { silent = false, force = false } = {}) {
   const cur = store.get().flight;
   if (cur && !force && !ofpMatches(cur, ofp)) {
-    if (!silent) toast(`El último OFP es ${ofp.origin.icao}→${ofp.destination.icao}, no ${cur.dep.icao}→${cur.arr.icao}.`, 'error');
+    if (!silent) toast(`El último OFP es ${ofp.origin.icao}→${ofp.destination.icao}; tu vuelo es ${cur.dep.icao}→${cur.arr.icao}.`, 'error');
     return false;
   }
   const flight = cur && !force ? mergeOfp(cur, ofp) : flightFromOfp(ofp);
