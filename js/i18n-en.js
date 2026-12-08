@@ -11,7 +11,7 @@ export const EN = {
   'Combustible del vuelo': 'Flight fuel',
   'Cómo se reparte desde la rampa hasta el aterrizaje': 'How it is split from the ramp to landing',
   'Al aterrizar': 'At landing',
-  'Mínimo con desvío': 'Minimum with diversion',
+  'Combustible mínimo de desvío': 'Minimum diversion fuel',
   'alternativa + reserva final': 'alternate + final reserve',
   'Capacidad de los tanques': 'Tank capacity',
   'sales con el': 'you leave with',

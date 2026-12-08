@@ -456,7 +456,7 @@ export function mount(root, ctx) {
     const bar = h('div', { class: 'fl-fbar', role: 'img', 'aria-label': 'Reparto del combustible' },
       h('div', { class: 'fl-fb' }, ...segs.map(([c, l, x]) => h('i', { class: `fs ${c}`, style: { flexGrow: String(x) }, title: `${l} ${v(x)} ${unit}` }, h('span', {}, x / sum > 0.07 ? v(x) : '')))),
       left > 0 ? h('div', { class: 'fl-br top', style: { left: pct(used), right: '0' } }, h('em', {}, `Al aterrizar ${v(landing)} ${unit}`)) : null,
-      minDiv > 0 ? h('div', { class: 'fl-br bot', style: { left: pct(sum - minDiv), right: '0' } }, h('em', {}, `Mínimo con desvío ${v(minDiv)} ${unit}`)) : null);
+      minDiv > 0 ? h('div', { class: 'fl-br bot', style: { left: pct(sum - minDiv), right: '0' } }, h('em', {}, `Combustible mínimo de desvío ${v(minDiv)} ${unit}`)) : null);
     const legend = h('div', { class: 'fl-fleg' }, ...segs.map(([c, l, x]) => h('span', {}, h('i', { class: `fs ${c}` }), `${l} `, h('b', {}, v(x)))));
     const toggle = h('div', { class: 'seg fl-ut', role: 'group', 'aria-label': 'Unidad' },
       ...[[true, u === 'lb' ? 'k lb' : 't'], [false, u === 'lb' ? 'lb' : 'kg']].map(([val, l]) => h('button', { type: 'button', 'aria-pressed': String(k === val), onClick: () => { fuelUnitK = val; planSub = 'fuel'; paintTab(); } }, l)));
@@ -467,7 +467,7 @@ export function mount(root, ctx) {
       bar, legend,
       h('div', { class: 'fl-ftiles' },
         tile('En rampa', `${v(f.ramp)} ${unit}`), tile('Al despegue', `${v(f.takeoff)} ${unit}`),
-        tile('Al aterrizar', `${v(landing)} ${unit}`, 'previsto', 'ok'), tile('Mínimo con desvío', `${v(minDiv)} ${unit}`, 'alternativa + reserva final', 'warn'),
+        tile('Al aterrizar', `${v(landing)} ${unit}`, 'previsto', 'ok'), tile('Combustible mínimo de desvío', `${v(minDiv)} ${unit}`, 'alternativa + reserva final', 'warn'),
         tile('Capacidad de los tanques', `${v(f.maxTanks)} ${unit}`, full !== null ? `sales con el ${full} % lleno` : 'máximo del avión'),
         tile('Consumo medio', f.avgFlow ? `${fmtNum(f.avgFlow)} ${u}/h` : '–')));
     // Pesos: valor, límite y margen (sin barras).
