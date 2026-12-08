@@ -182,7 +182,7 @@ export function mount(root, ctx) {
     refs = {}; lastNext = -1;
     const { flight, pilot, demo } = store.get();
     route = flight ? buildRoute(flight) : null;
-    tod = route?.pts?.length > 1 ? findTod(route, flight) : null;
+    tod = route?.pts?.length > 1 ? findTod(route) : null;
 
     if (demo) view.append(note(h('span', {}, h('b', {}, 'Modo demostración. '), 'Vuelo ficticio Madrid–Barcelona con avión simulado. Cambia la velocidad en Ajustes.')));
 

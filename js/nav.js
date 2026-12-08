@@ -60,17 +60,10 @@ export function progress(route, lat, lon) {
   return { along, dtg: Math.max(0, total - along), xtkNm: best.xtk, nextIdx: best.t >= 1 ? Math.min(best.seg + 1, pts.length - 1) : best.seg, pct: total > 0 ? Math.min(1, along / total) : 0 };
 }
 
-/** Punto de descenso: el del plan (fix "TOD") o, si no hay, el calculado con regla de 3°. */
-export function findTod(route, flight, gsKt = 430) {
-  const pts = route.pts;
-  const fix = pts.find((p) => /^TOD$/i.test(p.ident));
-  if (fix) return { along: fix.cum, source: 'plan' };
-  const alt = flight?.ofp?.cruiseAlt || flight?.cruiseAlt;
-  if (!alt || !route.total) return null;
-  const elev = flight?.ofp?.destination?.elevFt ?? 0;
-  const { distNm } = todPlan({ altFrom: alt, altTo: elev + 1500, gsKt, angleDeg: 3 });
-  const along = Math.max(0, route.total - distNm);
-  return along > 0 ? { along, source: 'calculado' } : null;
+/** Punto de descenso: solo el que trae el plan (fix "TOD"). No se calcula ni se inventa ninguno. */
+export function findTod(route) {
+  const fix = route.pts.find((p) => /^TOD$/i.test(p.ident));
+  return fix ? { along: fix.cum, source: 'plan' } : null;
 }
 
 /** Componente de viento (positivo = cola) en cada waypoint, a partir del rumbo del tramo siguiente. */

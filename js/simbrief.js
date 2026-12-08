@@ -5,7 +5,7 @@ import { getJson } from './net.js';
 import { pick, num, arr, toMs } from './util.js';
 
 /** Sube cuando cambia cómo se interpreta el plan: así los planes guardados con una versión antigua se vuelven a leer. */
-export const OFP_VERSION = 3;
+export const OFP_VERSION = 4;
 
 export async function fetchOfp(username) {
   const user = String(username || '').trim();
@@ -63,14 +63,14 @@ export function normalizeOfp(j) {
   const o = j?.OFP || j || {};
   const units = String(pick(o, ['params.units'], 'KGS')).toUpperCase().startsWith('L') ? 'lb' : 'kg';
   const g = o.general || {};
-  const navlog = arr(pick(o, ['navlog.fix'], [])).map((f) => ({
+  const navlog = arr(pick(o, ['navlog.fix', 'navlog.fixes', 'navlog'], [])).filter((f) => f && typeof f === 'object' && !Array.isArray(f)).map((f) => ({
     ident: String(pick(f, ['ident'], '')),
     name: String(pick(f, ['name'], '')),
     type: String(pick(f, ['type'], '')),
     via: String(pick(f, ['via_airway'], '')),
     sidstar: String(pick(f, ['is_sid_star'], '')) === '1',
     altFt: num(pick(f, ['altitude_feet'])),
-    lat: num(pick(f, ['pos_lat'])), lon: num(pick(f, ['pos_long'])),
+    lat: num(pick(f, ['pos_lat', 'lat', 'latitude'])), lon: num(pick(f, ['pos_long', 'pos_lon', 'lon', 'lng', 'longitude'])),
     stage: String(pick(f, ['stage'], '')),
     distLeg: num(pick(f, ['distance'])),
     eteLegS: num(pick(f, ['time_leg'])), eteTotS: num(pick(f, ['time_total'])),

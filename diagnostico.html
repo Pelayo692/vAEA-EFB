@@ -74,6 +74,10 @@ document.getElementById('run').onclick = async () => {
       lines.push('HTTP ' + r.status, 'claves de primer nivel: ' + Object.keys(o).join(', '));
       if (o.fetch) lines.push('fetch: ' + JSON.stringify(o.fetch));
       for (const k of ['origin', 'destination', 'times', 'aircraft', 'atc']) lines.push(k + ': ' + short(o[k]));
+      const nl = o.navlog, fixes = Array.isArray(nl) ? nl : (nl && (nl.fix || nl.fixes));
+      lines.push('navlog: tipo=' + (Array.isArray(nl) ? 'lista' : typeof nl) + (nl && !Array.isArray(nl) ? ', claves=' + Object.keys(nl).join('/') : '') + ', puntos=' + (Array.isArray(fixes) ? fixes.length : (fixes ? 1 : 0)));
+      const f0 = Array.isArray(fixes) ? fixes : (fixes ? [fixes] : []);
+      for (const f of [f0[0], f0[1], f0[Math.floor(f0.length / 2)], f0[f0.length - 1]]) if (f) lines.push('  punto: ' + short(f));
       lines.push('general: ' + short(o.general), 'fuel: ' + short(o.fuel), '');
     }
   } catch (e) { lines.push('SimBrief: ' + e.name + ': ' + e.message + '\n'); }

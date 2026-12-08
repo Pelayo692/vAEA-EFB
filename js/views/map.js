@@ -24,7 +24,7 @@ export function mount(root, ctx) {
     return null;
   }
 
-  const tod = findTod(route, flight);
+  const tod = findTod(route);
   const mapEl = h('div', { id: 'map', role: 'application', 'aria-label': 'Mapa de la ruta' });
   wrap.append(mapEl);
   const map = L.map(mapEl, { zoomControl: false, attributionControl: true, preferCanvas: true, worldCopyJump: true });
