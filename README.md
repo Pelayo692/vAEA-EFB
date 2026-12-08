@@ -64,9 +64,19 @@ Puente al simulador, por defecto `ws://localhost:8765`) que envíe este JSON al 
 ```
 
 - Para probarlo ya: `node bridge/mock-bridge.mjs` (vuelo simulado, sin dependencias).
-- Para un simulador real hace falta un programa pequeño por simulador (SimConnect en MSFS/P3D, UDP o API web en
-  X-Plane) que envíe ese JSON. Está fuera de esta entrega; el formato es la interfaz.
+- **X-Plane 12** (12.1.1 o posterior): `node bridge/xplane-bridge.mjs`. Lee la API web de X-Plane (puerto 8086, sin
+  plugins) y reenvía la posición a la EFB. Necesita Node 22 o posterior. Pasos detallados abajo.
+- MSFS/P3D necesitarían otro puente con SimConnect (aún no incluido); el formato JSON de arriba es la interfaz.
 - Sin puente, la EFB funciona igual salvo el avión en vivo y el progreso del vuelo.
+
+### Conectar X-Plane 12, paso a paso
+1. Instala Node 22 o posterior (https://nodejs.org, versión LTS) y descarga la carpeta `bridge/` de este repositorio.
+2. Abre X-Plane y carga un vuelo (con el avión en pista). En *Settings → Network* no marques "Disable Incoming Traffic".
+3. En una terminal, dentro de la carpeta que contiene `bridge/`: `node bridge/xplane-bridge.mjs`. Debe poner
+   "X-Plane conectado: enviando posición a la EFB". Déjala abierta mientras vuelas.
+4. En la EFB: *Ajustes → Simulador → Origen de los datos → Puente al simulador* (dirección `ws://localhost:8765`).
+5. Abre *Mapa*: el avión aparece y se mueve. Usa Chrome, Edge o Firefox; Safari bloquea `localhost` desde páginas https.
+   Si Chrome pregunta por acceder a dispositivos de la red local, pulsa *Permitir*.
 
 ## Personalizar
 | Qué | Dónde |
