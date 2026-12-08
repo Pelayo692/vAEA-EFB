@@ -500,3 +500,16 @@ main.opening { animation: app-open .22s var(--ease); }
 .net-atc.above { transform: translate(-50%, calc(-100% - 4px)); }
 .net-pilot { overflow: visible; }
 .np-call { position: absolute; left: 50%; top: 19px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); pointer-events: none; }
+
+/* Ajustes: secciones (general + los propios de cada app) */
+.set-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.set-nav { display: grid; gap: 4px; position: sticky; top: 12px; }
+.set-nav button { text-align: left; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.set-nav button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
+.set-nav button[aria-current='true'] { background: var(--accent); color: #fff; }
+.set-body { min-width: 0; }
+@media (max-width: 760px) {
+  .set-layout { grid-template-columns: 1fr; gap: 12px; }
+  .set-nav { display: flex; overflow-x: auto; position: static; gap: 6px; padding-bottom: 4px; }
+  .set-nav button { white-space: nowrap; }
+}

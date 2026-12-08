@@ -11,14 +11,17 @@ export function mount(root, ctx) {
   const view = h('div', { class: 'view stack' });
   root.append(view);
   const S = () => store.get().settings;
+  let section = 'general';
 
   function render() {
     clear(view);
     const { pilot, demo } = store.get();
     const s = S();
+    const buckets = {};
+    const add = (sec, node) => (buckets[sec] ||= []).push(node);
 
     // Cuenta
-    view.append(panel('Cuenta', h('div', { class: 'stack' },
+    add('cuenta', panel('Cuenta', h('div', { class: 'stack' },
       kvRows([['Piloto', pilot?.name || '–'], pilot?.username ? ['Usuario', pilot.username] : null, pilot?.rank ? ['Rango', pilot.rank] : null, ['Aerolínea', CONFIG.va.name],
         ['Origen de la sesión', demo ? 'Modo demostración' : 'vAMSYS', demo ? 'warn-t' : 'ok-t'],
         !demo && CONFIG.va.vamsysId ? ['Verificación de aerolínea', pilot?.vaVerified ? 'Verificada' : 'La API no indica la aerolínea; el acceso queda limitado por el cliente OAuth de tu VA'] : null]),
@@ -36,7 +39,7 @@ export function mount(root, ctx) {
       } catch (err) { toast(err.message, 'error'); }
       render();
     } });
-    view.append(panel('Fondo de pantalla', h('div', { class: 'stack' },
+    add('general', panel('Fondo de pantalla', h('div', { class: 'stack' },
       h('div', { class: 'wp-row' }, prev, h('div', { class: 'stack' },
         h('div', { class: 'row' },
           h('button', { class: 'btn primary', type: 'button', onClick: () => file.click() }, icon('image', 20), 'Elegir foto'),
@@ -50,7 +53,7 @@ export function mount(root, ctx) {
     // SimBrief
     const sb = textInput(s.simbriefUser, { placeholder: 'Usuario o ID numérico', onInput: (e) => store.setSettings({ simbriefUser: e.target.value.trim() }) });
     const test = h('button', { class: 'btn', type: 'button', onClick: async () => { test.disabled = true; await session.loadSimbrief(); test.disabled = false; } }, 'Comprobar conexión con SimBrief');
-    view.append(panel('SimBrief', h('div', { class: 'stack' },
+    add('vuelo', panel('SimBrief', h('div', { class: 'stack' },
       field('Usuario de SimBrief', sb, { hint: 'Es el alias de Navigraph o el ID numérico que ves en SimBrief → Ajustes de la cuenta. Se recuerda en este dispositivo y el plan se carga solo al despachar en vAMSYS.' }),
       h('div', { class: 'row' }, test))));
 
@@ -62,7 +65,7 @@ export function mount(root, ctx) {
     const paintHint = (st) => { clear(hintBox); hintBox.append(st === 'live' ? note('AEA Connect está enviando datos del simulador. No tienes que tocar nada más.', 'ok') : note('No llega nada todavía. Comprueba que AEA Connect está abierto y el simulador en marcha: se conecta solo en cuanto hay datos.', 'warn')); };
     paintHint(telemetry.status);
     const offTel = telemetry.subscribe((_d, st) => { if (!status.isConnected) { offTel(); return; } clear(status); status.append(h('span', { class: `dot ${st === 'off' ? '' : st}` }), statusTxt[st]); paintHint(st); });
-    view.append(panel('Simulador', h('div', { class: 'stack' },
+    add('sim', panel('Simulador', h('div', { class: 'stack' },
       h('div', { class: 'row between' }, seg([['off', 'Desconectado'], ['demo', 'Demostración'], ['bridge', 'Simulador (AEA Connect)']], s.telemetryMode, (v) => { store.setSettings({ telemetryMode: v }); render(); }, { label: 'Origen de los datos' }), status),
       s.telemetryMode === 'demo' ? field('Velocidad de la simulación', seg([[1, '1×'], [10, '10×'], [20, '20×'], [60, '60×']], s.demoSpeed, (v) => store.setSettings({ demoSpeed: Number(v) }), { label: 'Velocidad' })) : null,
       s.telemetryMode === 'bridge' ? h('div', { class: 'stack' },
@@ -76,7 +79,7 @@ export function mount(root, ctx) {
       s.telemetryMode === 'off' ? note('Sin simulador conectado verás el plan y las herramientas, pero no la posición del avión en el mapa.') : null)));
 
     // Unidades y apariencia
-    view.append(panel('Unidades y apariencia', h('div', { class: 'stack' },
+    add('general', panel('Unidades y apariencia', h('div', { class: 'stack' },
       h('div', { class: 'fields' },
         field('Peso', seg([['kg', 'kg'], ['lb', 'lb']], s.weight, (v) => store.setSettings({ weight: v }), { label: 'Peso' })),
         field('Presión', seg([['hpa', 'hPa'], ['inhg', 'inHg']], s.pressure, (v) => store.setSettings({ pressure: v }), { label: 'Presión' })),
@@ -84,14 +87,31 @@ export function mount(root, ctx) {
         field('Tema', seg([['auto', 'Automático'], ['night', 'Noche'], ['day', 'Día']], s.theme, (v) => store.setSettings({ theme: v }), { label: 'Tema' }))))));
 
     // Conexión con vAMSYS (diagnóstico)
-    view.append(panel('Conexión con vAMSYS', h('div', { class: 'stack' },
+    add('cuenta', panel('Conexión con vAMSYS', h('div', { class: 'stack' },
       kvRows([['Cliente OAuth', isConfigured() ? 'Configurado' : 'Falta el Client ID', isConfigured() ? 'ok-t' : 'bad-t'], ['Redirect URI a registrar', redirectUri()], ['Permisos solicitados', CONFIG.vamsys.scopes], ['Proxy CORS', CONFIG.proxy.url ? 'Configurado' : 'No configurado']]),
       h('p', { class: 'muted' }, 'Estos valores se cambian en js/config.js. El Redirect URI debe coincidir exactamente con el registrado en Orwell → Settings → API.'))));
 
     // Datos
-    view.append(panel('Datos del dispositivo', h('div', { class: 'row' },
+    add('cuenta', panel('Datos del dispositivo', h('div', { class: 'row' },
       h('button', { class: 'btn danger', type: 'button', onClick: async () => { if (await confirmDialog({ title: '¿Borrar los datos locales?', text: 'Se borrarán ajustes, vuelo actual y progreso de checklists de este dispositivo.', confirm: 'Sí, borrar', danger: true })) { store.clearAll(); session.endSession(); location.hash = ''; location.reload(); } } }, 'Borrar datos locales'),
       h('span', { class: 'muted' }, `Versión ${APP_VERSION}`))));
+
+    // Mapa
+    const onOff = (key, label) => field(label, seg([[true, 'Sí'], [false, 'No']], !!s[key], (v) => store.setSettings({ [key]: v === true || v === 'true' }), { label }));
+    const net = s.netLayers || {};
+    const netChk = (key, label) => { const i = h('input', { type: 'checkbox', checked: !!net[key], onChange: () => store.setSettings({ netLayers: { ...(S().netLayers || {}), [key]: i.checked } }) }); return h('label', { class: 'net-opt' }, i, h('span', {}, label)); };
+    add('mapa', panel('Mapa', h('div', { class: 'stack' },
+      h('div', { class: 'fields' }, onOff('mapFollow', 'Seguir al avión al abrir el mapa'), onOff('mapNight', 'Mapa oscuro')),
+      h('p', { class: 'muted' }, 'También se cambian desde los botones del propio mapa.'))));
+    add('mapa', panel('Red online (VATSIM)', h('div', { class: 'stack' },
+      h('p', { class: 'muted' }, 'Qué se ve al abrir el mapa. Desde el botón del globo del mapa puedes cambiarlo en cualquier momento. IVAO: en desarrollo.'),
+      netChk('atc', 'Aeropuertos (Delivery, Ground, Torre, ATIS)'), netChk('app', 'Aproximación (área)'), netChk('ctr', 'Control / centros (área)'), netChk('pilots', 'Otros pilotos'))));
+
+    // Navegación por secciones: ajustes generales y los propios de cada app
+    const SECTIONS = [['general', 'General'], ['cuenta', 'Cuenta'], ['vuelo', 'Vuelo y SimBrief'], ['mapa', 'Mapa'], ['sim', 'Simulador']];
+    const nav = h('nav', { class: 'set-nav', 'aria-label': 'Secciones de ajustes' }, SECTIONS.map(([id, label]) =>
+      h('button', { type: 'button', 'aria-current': String(id === section), onClick: () => { section = id; render(); } }, label)));
+    view.append(h('div', { class: 'set-layout' }, nav, h('div', { class: 'stack set-body' }, buckets[section] || [])));
   }
   render();
   return null;

@@ -195,4 +195,8 @@ export const EN = {
   'AEA Connect está enviando datos del simulador. No tienes que tocar nada más.': 'AEA Connect is sending simulator data. Nothing else to do.',
   'No llega nada todavía. Comprueba que AEA Connect está abierto y el simulador en marcha: se conecta solo en cuanto hay datos.': 'Nothing is arriving yet. Check that AEA Connect is open and the simulator is running: it connects by itself as soon as there is data.',
   'No hace falta escribir nada: viene puesta (localhost) y vale si el simulador y este navegador están en el mismo ordenador. Solo cámbiala si abres la EFB en otro aparato (tablet o móvil): pon entonces la dirección IP del ordenador del simulador, por ejemplo ws://192.168.1.20:8765.': 'Nothing to type: it is already filled in (localhost) and works if the simulator and this browser are on the same computer. Only change it if you open the EFB on another device (tablet or phone): then enter the IP address of the simulator computer, e.g. ws://192.168.1.20:8765.',
+  'General': 'General', 'Cuenta': 'Account', 'Vuelo y SimBrief': 'Flight and SimBrief', 'Mapa': 'Map', 'Simulador': 'Simulator', 'Secciones de ajustes': 'Settings sections',
+  'Red online (VATSIM)': 'Online network (VATSIM)', 'Seguir al avión al abrir el mapa': 'Follow the aircraft when opening the map', 'Mapa oscuro': 'Dark map',
+  'También se cambian desde los botones del propio mapa.': 'You can also change these from the buttons on the map itself.',
+  'Qué se ve al abrir el mapa. Desde el botón del globo del mapa puedes cambiarlo en cualquier momento. IVAO: en desarrollo.': 'What is shown when the map opens. You can change it any time from the globe button on the map. IVAO: in development.',
 };
