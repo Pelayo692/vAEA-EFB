@@ -617,7 +617,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-atc-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .fl-st { --c: var(--accent); display: inline-flex; align-items: baseline; gap: 8px; padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 14px; background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); }
 .fl-st em { font-style: normal; font-family: var(--mono); font-weight: 600; font-size: 13px; color: var(--text); }
-.fl-st.DEL { --c: #4aa8ff; } .fl-st.GND { --c: #3fdc8a; } .fl-st.TWR { --c: #ff5d5d; } .fl-st.APP { --c: #ff9a2e; } .fl-st.ATIS { --c: #ffd23f; }
+.fl-st.DEL { --c: #4aa8ff; } .fl-st.GND { --c: #3fdc8a; } .fl-st.TWR { --c: #ff5d5d; } .fl-st.APP { --c: #ff9a2e; } .fl-st.ATIS { --c: #ffd23f; } .fl-st.CTR { --c: #b583ff; }
 
 .fl-timeline { list-style: none; margin: 0; padding: 4px 0 4px 6px; display: grid; gap: 0; }
 .fl-timeline li { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 16px 16px 16px 0; }

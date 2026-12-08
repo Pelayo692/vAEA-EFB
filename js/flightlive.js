@@ -2,13 +2,14 @@
 import { fetchFeed, FACILITY } from './network.js';
 import { fetchMetars, fetchTafs } from './wx.js';
 import { atisRunways, textOfAtis } from './atis.js';
+import { loadFirTable, ctrPrefixes } from './fir.js';
 
-const ORDER = ['DEL', 'GND', 'TWR', 'APP', 'ATIS'];
-const NAME = { DEL: 'Delivery', GND: 'Ground', TWR: 'Torre', APP: 'Aproximación', ATIS: 'ATIS' };
+const ORDER = ['DEL', 'GND', 'TWR', 'APP', 'CTR', 'ATIS'];
+const NAME = { DEL: 'Delivery', GND: 'Ground', TWR: 'Torre', APP: 'Aproximación', ATIS: 'ATIS', CTR: 'Centro' };
 export const atcName = (k) => NAME[k] || k;
 
 /** Del feed de VATSIM: por aeropuerto, el ATIS (con sus pistas) y los controladores conectados. */
-export function netForAirports(feed, icaos) {
+export function netForAirports(feed, icaos, fir = null) {
   const out = {};
   for (const icao of icaos) {
     const atis = (feed?.atis || []).filter((a) => String(a.callsign || '').toUpperCase().startsWith(`${icao}_`) || String(a.callsign || '').toUpperCase() === icao)
@@ -25,6 +26,12 @@ export function netForAirports(feed, icaos) {
       const kind = FACILITY[c.facility];
       return ['DEL', 'GND', 'TWR', 'APP'].includes(kind) && String(c.callsign || '').toUpperCase().startsWith(`${icao}_`) && !/_OBS$/i.test(c.callsign);
     }).map((c) => ({ kind: FACILITY[c.facility], call: c.callsign, freq: String(c.frequency || '') }));
+    // Centro de control (_CTR) de la FIR que cubre el aeropuerto: su indicativo empieza por el código de la FIR.
+    const pre = ctrPrefixes(fir, icao);
+    for (const c of feed?.controllers || []) {
+      const call = String(c.callsign || '').toUpperCase();
+      if (FACILITY[c.facility] === 'CTR' && pre.has(call.split('_')[0])) atc.push({ kind: 'CTR', call, freq: String(c.frequency || '') });
+    }
     atc.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
     out[icao] = { atis, atc };
   }
@@ -51,7 +58,7 @@ export async function loadFlightLive(icaos, force = false) {
   const ids = [...new Set(icaos.filter(Boolean))];
   const res = { at: Date.now(), metars: {}, tafs: {}, net: {}, netOk: false, wxOk: false };
   await Promise.all([
-    fetchFeed().then((f) => { res.net = netForAirports(f, ids); res.netOk = true; }).catch(() => {}),
+    Promise.all([fetchFeed(), loadFirTable().catch(() => null)]).then(([f, fir]) => { res.net = netForAirports(f, ids, fir); res.netOk = true; }).catch(() => {}),
     fetchMetars(ids, force).then((m) => { res.metars = m; res.wxOk = true; }).catch(() => {}),
     fetchTafs(ids, force).then((t) => { res.tafs = t; }).catch(() => {}),
   ]);
