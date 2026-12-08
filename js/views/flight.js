@@ -180,7 +180,7 @@ export function mount(root, ctx) {
     const f = (l, v) => (v === null || v === undefined || v === '' ? null : h('div', {}, h('small', {}, l), h('b', {}, v)));
     const pair = (a, b) => (a ? `${fmtWeight(a, u).replace(/ (kg|lb)$/, '')} / ${b ? fmtWeight(b, u) : '–'}` : null);
     return h('section', { class: 'fl-facts', 'aria-label': 'Aeronave y pesos' },
-      f('Tipo', flight.aircraft.type || o?.aircraft?.type), f('Matrícula', flight.aircraft.reg || o?.aircraft?.reg),
+      f('Tipo', flight.aircraft.type || o?.aircraft?.type),
       f('Pasajeros', w?.pax ? fmtNum(w.pax) : (flight.pax ? fmtNum(flight.pax) : null)),
       f('ZFW / MZFW', pair(w?.zfw, w?.maxZfw)), f('TOW / MTOW', pair(w?.tow, w?.maxTow)), f('LDW / MLW', pair(w?.ldw, w?.maxLdw)),
       f('Índice de coste', o?.costIndex), f('Crucero', o?.cruiseAlt || flight.cruiseAlt ? `${fmtAlt(o?.cruiseAlt ?? flight.cruiseAlt)}${o?.cruiseMach ? ` · M.${String(Math.round(o.cruiseMach * 1000)).padStart(3, '0')}` : ''}` : null),
