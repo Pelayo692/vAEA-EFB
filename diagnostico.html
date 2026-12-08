@@ -55,6 +55,14 @@ document.getElementById('run').onclick = async () => {
     const extra = [`/airports/${bk.departure_id}`, `/airports/${bk.arrival_id}`, `/airports`, `/fleet/${bk.fleet_id}`, `/fleet`, `/aircraft/${bk.aircraft_id}`, `/routes/${bk.route_id}`, `/bookings/${bk.id}`, `/bookings?include=departure,arrival,aircraft,fleet`];
     for (const p of extra) lines.push((await probe(p, t)).text);
   }
+  lines.push('--- Vuelo en curso: ¿expone vAMSYS la posición? ---\n');
+  const cands = ['/flights', '/flights/active', '/flights/current', '/flight', '/pireps', '/pireps/active', '/pirep', '/pireps/current', '/logbook', '/tracking', '/tracking/active', '/live', '/positions', '/acars', '/bookings/active'];
+  if (bk && bk.pirep_id) cands.push('/pireps/' + bk.pirep_id, '/pireps/' + bk.pirep_id + '/positions', '/pireps/' + bk.pirep_id + '/track');
+  for (const p of cands) {
+    const r = await probe(p, t);
+    const head = r.text.split('\n')[0];
+    lines.push(head.startsWith('✔') ? r.text : head + '\n');
+  }
   lines.push('--- SimBrief: estructura del último plan ---\n');
   try {
     const user = document.getElementById('sbuser').value.trim() || JSON.parse(localStorage.getItem('efb.v1') || '{}').settings?.simbriefUser;
