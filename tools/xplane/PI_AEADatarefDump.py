@@ -45,9 +45,11 @@ def _value(ref, typ):
             xp.getDatavi(ref, vals, 0, min(n, 16))
             return f'[{n}] ' + ' '.join(str(v) for v in vals)
         if typ & xp.Type_Data:
-            n = xp.getDatab(ref, None, 0, 0)
+            n = xp.getDatab(ref)  # sin más argumentos devuelve el tamaño
+            if not n:
+                return '[0]'
             buf = []
-            xp.getDatab(ref, buf, 0, min(n, 48))
+            xp.getDatab(ref, buf, 0, min(n, 64))
             return f'[{n}] ' + bytes(buf).split(b'\0')[0].decode('latin-1', 'replace')
     except Exception as e:  # un dataref raro no debe parar el volcado
         return f'<error {e}>'
@@ -118,4 +120,26 @@ class PythonInterface:
                 except Exception:
                     continue
         _log(f'{PLUGIN_NAME}: {written} de {total} datarefs volcados')
+        if n == 1:
+            self.probe_commands(out_dir)
         return path
+
+    def probe_commands(self, out_dir):
+        """X-Plane no permite listar comandos, así que se comprueba si existen unos nombres candidatos (solo busca, no ejecuta nada)."""
+        names = []
+        keys = [str(i) for i in range(10)] + [chr(c) for c in range(65, 91)] + [f'{i}{s}' for i in range(1, 7) for s in 'LR'] + [
+            'exec', 'clr', 'del', 'init_ref', 'rte', 'dep_arr', 'altn', 'vnav', 'fix', 'legs', 'hold', 'prog', 'menu', 'n1_limit', 'prev_page', 'next_page',
+            'plus_minus', 'period', 'slash', 'space', 'delete', 'clear', 'dot', 'minus', 'fmc_com', 'atc', 'brt', 'brt_up', 'brt_dn', 'msg', 'mcdu_menu']
+        for side in ('fmc1', 'fmc2'):
+            names += [f'laminar/B738/button/{side}_{k}' for k in keys]
+        names += ['BetterPushback/start', 'BetterPushback/stop', 'BetterPushback/connect_first', 'BetterPushback/disconnect', 'BetterPushback/toggle_ui', 'BetterPushback/start_pb']
+        names += ['laminar/B738/tab/gpu', 'laminar/B738/tab/chocks', 'laminar/B738/tab/doors', 'laminar/B738/toggle_switch/gpu', 'laminar/B738/toggle_switch/chocks']
+        found = []
+        for nm in names:
+            try:
+                if xp.findCommand(nm):
+                    found.append(nm)
+            except Exception:
+                pass
+        with open(os.path.join(out_dir, 'commands_probe.txt'), 'w', encoding='utf-8') as f:
+            f.write(f'# {len(found)} de {len(names)} comandos candidatos existen\n' + '\n'.join(found) + '\n')
