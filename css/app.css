@@ -1257,3 +1257,15 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-proc { display: block; min-height: 78px; }
 .opt-proc small { color: #8b95a6; }
 .opt-o b i { display: block; font-style: normal; font-size: 12px; color: #8b95a6; font-weight: 500; }
+
+/* OPT: columna central con la etiqueta a la derecha, panel lateral con peso, procedimiento y NADP */
+.opt-row.rev { grid-template-columns: 1fr 52px; }
+.opt-row.rev .opt-l { order: 2; }
+.opt-side { gap: 12px; }
+.opt-two { display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; }
+.opt-fld small { display: block; color: #aeb7c6; font-size: 13px; margin-bottom: 3px; }
+.opt-box2 { background: #121720; border: 1px solid #263044; border-radius: 6px; padding: 8px 10px; display: grid; gap: 6px; }
+.opt-box2 > small { color: #8b95a6; font-size: 11.5px; letter-spacing: .04em; }
+.opt-box2 > b { color: #fff; font-size: 15px; }
+.opt-eosid { background: transparent; color: #cdd5e2; border: 0; outline: 0; resize: vertical; font: 13px/1.4 inherit; font-family: inherit; min-height: 80px; width: 100%; box-sizing: border-box; }
+.opt-eosid:focus { outline: 2px solid #3d86ff; outline-offset: 2px; }
