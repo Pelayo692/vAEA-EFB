@@ -4,6 +4,8 @@ import * as C from '../calc.js';
 import { wUnit, pUnit, weightOut, fmtNum } from '../fmt.js';
 import { fetchMetars } from '../wx.js';
 import { parseMetar } from '../metar.js';
+import { lang } from '../i18n.js';
+const T = (es, en) => (lang === 'en' ? en : es);
 import { computeTakeoff, computeLanding, AUTOBRAKES, vref40, FLAPS, THRUST } from '../opt.js';
 
 // Pistas e intersecciones: data/runways.json (cuando llegue la base de datos). Forma: { LEMD: { '18L': { lengthM: 3500, intx: [{ id: 'A5', toraM: 3100 }] } } }
@@ -118,10 +120,10 @@ async function takeoffTab(store) {
         h('div', {}, h('small', {}, intxSel.value === 'full' ? 'Pista disponible' : 'Desde la intersección'), h('b', {}, `${fmt(runway)} m`)),
         h('div', {}, h('small', {}, 'Pista necesaria'), h('b', { class: r.margin < 0 ? 'bad-t' : '' }, `${fmt(r.reqM)} m`)),
         h('div', {}, h('small', {}, 'Altura de aceleración'), h('b', {}, `${fmt(r.accelFt)} ft MSL`)))));
-    if (r.overweight) out.append(note(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmt(weightOut(r.limitKg, 'kg'))} ${u}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, 'bad'));
-    else out.append(note(`Margen de pista con empuje pleno: ${fmt(r.margin)} m. ${r.derate === 'TO' && !r.sel ? 'No hay margen para reducir empuje.' : 'Con el empuje reducido la carrera sube, pero sigue cabiendo con un 2 % de margen.'}`));
-    if (pr && pr.v1 && pr.vr && pr.v2) out.append(note(`SimBrief TLR para ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. Si tu OPT o el TLR dicen otra cosa, mandan ellos.`));
-    out.append(h('p', { class: 'muted' }, 'Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.'));
+    if (r.overweight) out.append(note(T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmt(weightOut(r.limitKg, 'kg'))} ${u}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmt(weightOut(r.limitKg, 'kg'))} ${u}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`), 'bad'));
+    else out.append(note(T(`Margen de pista con empuje pleno: ${fmt(r.margin)} m. ${r.derate === 'TO' && !r.sel ? 'No hay margen para reducir empuje.' : 'Con el empuje reducido la carrera sube, pero sigue cabiendo con un 2 % de margen.'}`, `Runway margin at full thrust: ${fmt(r.margin)} m. ${r.derate === 'TO' && !r.sel ? 'There is no margin to reduce thrust.' : 'With reduced thrust the roll gets longer, but it still fits with a 2 % margin.'}`)));
+    if (pr && pr.v1 && pr.vr && pr.v2) out.append(note(`SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
+    out.append(h('p', { class: 'muted' }, T('Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 (CFM56-7B26) calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   }
 
   Object.values(I).forEach((el) => el.addEventListener('input', bugCard));
@@ -136,18 +138,18 @@ async function takeoffTab(store) {
     metarBtn.disabled = true;
     try {
       const raw = (await fetchMetars([icao], true))[icao];
-      if (!raw) { toast(`Sin METAR de ${icao}`, 'error'); return; }
+      if (!raw) { toast(T(`Sin METAR de ${icao}`, `No METAR for ${icao}`), 'error'); return; }
       const m = parseMetar(raw);
       if (m.wind && !m.wind.vrb) { I.wd.value = m.wind.dir ?? ''; I.ws.value = m.wind.spd; } else if (m.wind) { I.wd.value = ''; I.ws.value = m.wind.spd; }
       if (m.qnh_hpa !== null) I.qnh.value = round(q(m.qnh_hpa), pUnit() === 'inhg' ? 2 : 0);
       if (m.temp !== null) I.oat.value = m.temp;
-      bugCard(); toast(`Datos del METAR de ${icao} aplicados`, 'ok');
+      bugCard(); toast(T(`Datos del METAR de ${icao} aplicados`, `${icao} METAR data applied`), 'ok');
     } catch { toast('No se pudo descargar el METAR', 'error'); } finally { metarBtn.disabled = false; }
   } }, 'Rellenar con el METAR');
   const f = (l, el, unit, hint) => field(l, el, { unit, hint });
   bugCard();
   return h('div', { class: 'stack' },
-    o ? note(`Peso, pista y flap vienen del plan de SimBrief (${flight.callsign}). Cámbialos para probar otros escenarios.`) : note('Sin plan de SimBrief: introduce los datos a mano.', 'warn'),
+    o ? note(T(`Peso, pista y flap vienen del plan de SimBrief (${flight.callsign}). Cámbialos para probar otros escenarios.`, `Weight, runway and flap come from the SimBrief plan (${flight.callsign}). Change them to try other scenarios.`)) : note('Sin plan de SimBrief: introduce los datos a mano.', 'warn'),
     h('div', { class: 'row between' }, h('span'), metarBtn),
     h('div', { class: 'grid two' },
       h('div', { class: 'stack' },
@@ -196,11 +198,11 @@ async function landingTab(store) {
         h('div', {}, h('small', {}, 'Distancia real'), h('b', {}, `${fmt(r.real)} m`)),
         h('div', {}, h('small', {}, 'Distancia con margen'), h('b', { class: r.fits ? '' : 'bad-t' }, `${fmt(r.req)} m`)))));
     out.append(r.fits
-      ? note(`Cabe con margen: sobran ${fmt(r.margin)} m con autofreno ${r.ab}.`)
-      : note(`No cabe ni con autofreno MAX: faltan ${fmt(-r.margin)} m. Cambia de pista, espera mejor viento o aterriza con menos peso.`, 'bad'));
+      ? note(T(`Cabe con margen: sobran ${fmt(r.margin)} m con autofreno ${r.ab}.`, `Fits with margin: ${fmt(r.margin)} m to spare with autobrake ${r.ab}.`))
+      : note(T(`No cabe ni con autofreno MAX: faltan ${fmt(-r.margin)} m. Cambia de pista, espera mejor viento o aterriza con menos peso.`, `It does not fit even with autobrake MAX: ${fmt(-r.margin)} m short. Change runway, wait for better wind or land at a lower weight.`), 'bad'));
     out.append(panel('Distancia por autofreno', h('div', { class: 'results' }, r.list.map((x) => result(`Autofreno ${x.ab}`, fmt(x.req), 'm', x.req > lda ? 'bad-t' : x.ab === r.ab ? 'ok-t' : '')))));
-    if (pr && pr.maxWeight) out.append(note(`SimBrief TLR para ${lr.planned || pr.ident}: peso máximo de aterrizaje ${fmt(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (mojada ${fmt(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
-    out.append(h('p', { class: 'muted' }, 'Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.'));
+    if (pr && pr.maxWeight) out.append(note(`SimBrief TLR ${T('para', 'for')} ${lr.planned || pr.ident}: ${T('peso máximo de aterrizaje', 'maximum landing weight')} ${fmt(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (${T('mojada', 'wet')} ${fmt(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
+    out.append(h('p', { class: 'muted' }, T('Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   }
 
   Object.values(I).forEach((el) => el.addEventListener('input', card));
@@ -213,18 +215,18 @@ async function landingTab(store) {
     metarBtn.disabled = true;
     try {
       const raw = (await fetchMetars([icao], true))[icao];
-      if (!raw) { toast(`Sin METAR de ${icao}`, 'error'); return; }
+      if (!raw) { toast(T(`Sin METAR de ${icao}`, `No METAR for ${icao}`), 'error'); return; }
       const m = parseMetar(raw);
       if (m.wind && !m.wind.vrb) { I.wd.value = m.wind.dir ?? ''; I.ws.value = m.wind.spd; I.wg.value = m.wind.gust ?? ''; } else if (m.wind) { I.wd.value = ''; I.ws.value = m.wind.spd; }
       if (m.qnh_hpa !== null) I.qnh.value = round(q(m.qnh_hpa), pUnit() === 'inhg' ? 2 : 0);
       if (m.temp !== null) I.oat.value = m.temp;
-      card(); toast(`Datos del METAR de ${icao} aplicados`, 'ok');
+      card(); toast(T(`Datos del METAR de ${icao} aplicados`, `${icao} METAR data applied`), 'ok');
     } catch { toast('No se pudo descargar el METAR', 'error'); } finally { metarBtn.disabled = false; }
   } }, 'Rellenar con el METAR');
   const f = (l, el, unit, hint) => field(l, el, { unit, hint });
   card();
   return h('div', { class: 'stack' },
-    o ? note(`Peso, pista y longitud vienen del plan de SimBrief (${flight.callsign}). Cámbialos para probar otros escenarios.`) : note('Sin plan de SimBrief: introduce los datos a mano.', 'warn'),
+    o ? note(T(`Peso, pista y longitud vienen del plan de SimBrief (${flight.callsign}). Cámbialos para probar otros escenarios.`, `Weight, runway and length come from the SimBrief plan (${flight.callsign}). Change them to try other scenarios.`)) : note('Sin plan de SimBrief: introduce los datos a mano.', 'warn'),
     h('div', { class: 'row between' }, h('span'), metarBtn),
     h('div', { class: 'grid two' },
       h('div', { class: 'stack' },
