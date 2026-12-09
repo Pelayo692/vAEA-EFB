@@ -15,13 +15,16 @@ from XPPython3 import xp
 NAME = 'AEA Ground test'
 Z = 'laminar/B738/'
 WING_MAX = 3897.8     # kg por depósito de ala en el Zibo (según el volcado)
+U_DOORS = ['L1', 'R1', 'L2', 'R2', 'Fwd_Cargo', 'aft_Cargo']
+WATCH_U = ['737u/doors/' + d for d in U_DOORS]
 FUEL = 'sim/flightmodel/weight/m_fuel'
 DOORS = Z + 'doors/status'
 
 # datarefs que se leen antes/después de cada acción
-WATCH = [
+WATCH = WATCH_U + [
     Z + 'gpu_hide', Z + 'gpu_available', Z + 'fmod/gpu_deployed', 'sim/cockpit/electrical/gpu_on',
     Z + 'fms/chock_status', Z + 'fms/cones_hide', DOORS, Z + 'doors/lock',
+    'sim/flightmodel2/misc/door_open_ratio', 'sim/cockpit2/switches/door_open_ratio',
     FUEL, 'sim/flightmodel/weight/m_fuel_total', Z + 'fueltruck/shift_z', 'sim/flightmodel/weight/m_total',
 ]
 
@@ -105,6 +108,9 @@ class PythonInterface:
             ('Puertas: abrir todas (0-11)', lambda: self.doors(2)),
             ('Puerta 0: cerrar (probar índice)', lambda: self.door1(0, 0)),
             ('Puerta 0: abrir', lambda: self.door1(0, 2)),
+            ('Puertas 737u (L1 R1 L2 R2 cargas): a 1', lambda: self.udoors(1)),
+            ('Puertas 737u: a 0', lambda: self.udoors(0)),
+            ('Puertas 737u: solo L1 a 1', lambda: self.udoors(1, ['L1'])),
             ('Combustible: ir a 6000 kg (de golpe)', lambda: self.fuel_now(6000)),
             ('Combustible: ir a 9000 kg (de golpe)', lambda: self.fuel_now(9000)),
             ('Combustible: subir a 12000 kg, gradual', lambda: self.fuel_gradual(12000)),
@@ -147,6 +153,10 @@ class PythonInterface:
     def doors(self, value):
         for i in range(12):
             set_door(i, value)
+
+    def udoors(self, value, only=None):
+        for d in (only or U_DOORS):
+            set_int('737u/doors/' + d, value)
 
     def door1(self, idx, value):
         set_door(idx, value)
