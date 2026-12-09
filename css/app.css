@@ -1048,7 +1048,7 @@ main.opening { animation: app-open .22s var(--ease); }
 
 /* Briefing en papel: marca de agua y ajustes */
 .paper { position: relative; isolation: isolate; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.paper::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(../icons/watermark.png) center 52% / 78% auto no-repeat; opacity: .1; pointer-events: none; }
+.paper::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #1b2f7a; -webkit-mask: url(../icons/watermark.png) center 52% / 78% auto no-repeat; mask: url(../icons/watermark.png) center 52% / 78% auto no-repeat; opacity: .07; pointer-events: none; }
 .pp-warn { gap: 4px; } .pp-warn div { padding-left: 10px; border-left: 3px solid #b3261e; }
 .pp-sec h3 { gap: 0; }
 .fl-sign { font: inherit; font-weight: 700; font-size: 13px; padding: 4px 12px; border-radius: 999px; border: 1px solid; cursor: pointer; background: transparent; }
