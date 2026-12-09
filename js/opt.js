@@ -2,7 +2,7 @@
 // no es certificable ni sustituye al OPT, a SimBrief TLR o al FCOM. Pesos en kg, distancias en m, velocidades en kt.
 import { densityAlt, isaTempC, windComponents, runwayHeading } from './calc.js';
 
-export const FLAPS = [1, 5, 15];
+export const FLAPS = [1, 5, 10, 15, 25]; // flaps de despegue seleccionables; el óptimo se busca entre 1, 5 y 15
 export const THRUST = { TO: { label: 'TO (26K)', f: 1 }, 'TO-1': { label: 'TO-1 (24K)', f: 0.923 }, 'TO-2': { label: 'TO-2 (22K)', f: 0.846 } };
 
 const MTOW_REF = 79015;
@@ -29,7 +29,7 @@ export function thrustFactor(tempC, paFt) {
 
 /** Distancia de despegue necesaria (m) con las condiciones dadas. */
 export function takeoffDistance({ wKg, flap, paFt, oat, head, cf = 1, thr = 1, slope = 0 }) {
-  const flapK = { 1: 1.09, 5: 1, 15: 0.93 }[flap] ?? 1;
+  const flapK = { 1: 1.09, 5: 1, 10: 0.96, 15: 0.93, 25: 0.9 }[flap] ?? 1;
   const isaDev = oat - isaTempC(paFt);
   let d = 2250 * Math.pow(wKg / MTOW_REF, 2.1) * flapK * (1 + 0.075 * (paFt / 1000)) * (1 + 0.004 * Math.max(0, isaDev));
   d *= 1 + (slope >= 0 ? 0.04 : 0.02) * clamp(slope, -2, 2); // cuesta arriba alarga la carrera, abajo la acorta
@@ -95,12 +95,12 @@ export function computeTakeoff(i) {
 
   // Velocidades: calibradas con el OPT real del 737-800 (66 400 kg, flap 5 → 145/146/149; 77 500 kg → 151/153/157)
   const k = (wKg - 66400) / 11100;
-  const v2 = Math.round(clamp(149 + 8 * k + ({ 1: 4, 5: 0, 15: -7 }[flap] ?? 0), 118, 175));
-  const vr = v2 - Math.round(clamp(3 + k, 3, 5)) - (flap === 15 ? 1 : 0);
+  const v2 = Math.round(clamp(149 + 8 * k + ({ 1: 4, 5: 0, 10: -4, 15: -7, 25: -11 }[flap] ?? 0), 118, 175));
+  const vr = v2 - Math.round(clamp(3 + k, 3, 5)) - (flap >= 15 ? 1 : 0);
   let v1 = vr - Math.round(clamp(1 + k, 1, 3));
   v1 -= cc.v1;
   v1 = Math.round(clamp(v1, 105, vr));
-  const trim = Math.round(clamp(6.9 - (cg - 14) * 0.1167 - (flap === 15 ? 0.3 : 0), 2.5, 8.5) * 2) / 2;
+  const trim = Math.round(clamp(6.9 - (cg - 14) * 0.1167 - ({ 10: 0.15, 15: 0.3, 25: 0.5 }[flap] ?? 0), 2.5, 8.5) * 2) / 2;
   return {
     v1, vr, v2, fullForced, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
     reqM: Math.round(full), margin: Math.round(runwayM - full), limitKg: Math.round(limFull), overweight,

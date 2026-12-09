@@ -56,3 +56,10 @@ test('código de pista RWYCC: 6 seca … 1 mala; mala = más distancia, V1 menor
   assert.equal(r['2'].derate, 'TO'); assert.equal(r['2'].fullForced, true);
   assert.ok(computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 4000, cond: '2' }).real > computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 4000, cond: 'dry' }).real);
 });
+
+test('flaps de despegue 1, 5, 10, 15 y 25: más flap = menos distancia y velocidades menores', () => {
+  const r = {};
+  for (const f of [1, 5, 10, 15, 25]) r[f] = computeTakeoff({ ...base, flap: f, thrust: 'FULL' });
+  const fl = [1, 5, 10, 15, 25];
+  for (let i = 1; i < fl.length; i++) { assert.ok(r[fl[i]].reqM < r[fl[i - 1]].reqM, `dist ${fl[i]}`); assert.ok(r[fl[i]].v2 < r[fl[i - 1]].v2, `v2 ${fl[i]}`); assert.equal(r[fl[i]].flap, fl[i]); }
+});
