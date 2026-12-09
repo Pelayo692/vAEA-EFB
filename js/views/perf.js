@@ -200,7 +200,7 @@ function takeoffScreen(flight, settings) {
     flap: sel([['OPT', 'OPTIMUM'], [1, 'FLAP 1'], [5, 'FLAP 5'], [10, 'FLAP 10'], [15, 'FLAP 15'], [25, 'FLAP 25']], 'OPT'),
     ac: sel([['AUTO', 'AUTO'], ['ON', 'BLEEDS ON'], ['OFF', 'BLEEDS OFF']], 'AUTO'),
     atm: h('div', { class: 'opt-in opt-static', 'aria-disabled': 'true', title: T('Valor por defecto, no se puede cambiar', 'Default value, cannot be changed') }, 'MAX'), // ATM máximo: fijo, en blanco
-    ic: sel([['OFF', 'NONE'], ['BAL', 'BALANCED'], ['MAX', 'MAX']], 'OFF'),
+    ic: sel([['OFF', 'NONE'], ['BAL', 'BALANCED'], ['MAX', 'MAX']], 'BAL'),
     rev: sel([['ON', 'ALL OP'], ['OFF', 'INOP']], 'ON'),
     ai: sel([['OFF', 'OFF'], ['ENG', 'ENGINE'], ['ENGWING', 'ENGINE + WING']], 'OFF'),
   };
