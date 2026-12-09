@@ -559,4 +559,9 @@ export const EN = {
   "No hay aeropuerto de llegada en el vuelo actual": "There is no arrival airport in the current flight",
   "Peso": "Weight",
   "Cabe con margen": "Fits with margin",
+  "Despegue": "Takeoff",
+  "Aterrizaje": "Landing",
+  "Antideslizante": "Skid resistant",
+  "Optimum": "Optimum",
+  "Flap (optimum)": "Flap (optimum)",
 };

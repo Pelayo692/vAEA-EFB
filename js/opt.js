@@ -16,13 +16,13 @@ export function thrustFactor(tempC, paFt) {
 }
 
 /** Distancia de despegue necesaria (m) con las condiciones dadas. */
-export function takeoffDistance({ wKg, flap, paFt, oat, head, wet, thr = 1 }) {
+export function takeoffDistance({ wKg, flap, paFt, oat, head, wet, skid = false, thr = 1 }) {
   const flapK = { 1: 1.09, 5: 1, 15: 0.93 }[flap] ?? 1;
   const isaDev = oat - isaTempC(paFt);
   let d = 2250 * Math.pow(wKg / MTOW_REF, 2.1) * flapK * (1 + 0.075 * (paFt / 1000)) * (1 + 0.004 * Math.max(0, isaDev));
   d *= 1 + 1.7 * (1 - clamp(thr, 0.5, 1)); // menos empuje, más carrera
   d *= head >= 0 ? 1 - Math.min(0.012 * head, 0.12) : 1 + Math.min(0.03 * -head, 0.3);
-  if (wet) d *= 1.12;
+  if (wet) d *= 1.12; else if (skid) d *= 1.05; // mojada / mojada con firme antideslizante (ranurado o PFC)
   return d;
 }
 
@@ -36,14 +36,24 @@ export function limitWeight(p) {
 
 export const n1Full = (tempC) => Math.min(104, 96.4 * Math.sqrt((tempC + 273.15) / 288.15));
 
+/** Flap óptimo: el 5 si la pista da; si no, el que más peso admita. */
+function optimumFlap(args) {
+  const fits = (f) => takeoffDistance({ ...args, flap: f }) <= args.runwayM * 0.98;
+  if (fits(5)) return 5;
+  if (fits(15)) return 15;
+  return [1, 5, 15].map((f) => [f, limitWeight({ ...args, flap: f })]).sort((a, b) => b[1] - a[1])[0][0];
+}
+
 export function computeTakeoff(i) {
-  const { wKg, flap, oat, qnh, elevFt, runwayM, wet = false, cg = 26, thrust = 'AUTO', rwy = '', wd = NaN, ws = NaN, mtow = 79015 } = i;
+  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015 } = i;
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
   const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
   const headEff = wind.head >= 0 ? wind.head * 0.5 : wind.head * 1.5; // cara al 50 %, cola al 150 %
-  const base = { flap, paFt: dd.pa, oat, head: headEff, wet };
+  const wet = cond === 'wet', skid = cond === 'skid';
   const thrFull = thrustFactor(oat, dd.pa);
+  const flap = flapIn === 'OPT' || !flapIn ? optimumFlap({ wKg, paFt: dd.pa, oat, head: headEff, wet, skid, thr: thrFull, runwayM }) : flapIn;
+  const base = { flap, paFt: dd.pa, oat, head: headEff, wet, skid };
   const full = takeoffDistance({ ...base, wKg, thr: thrFull });
   const limFull = limitWeight({ ...base, thr: thrFull, runwayM });
   const overweight = wKg > Math.min(limFull, mtow);
@@ -51,7 +61,7 @@ export function computeTakeoff(i) {
   // Empuje reducido: derate fijo (TO-1/TO-2) y/o temperatura asumida (flex): el menor empuje con el que sigue cabiendo
   let derate = 'TO', sel = null, thr = thrFull, nominal = 1;
   if (!overweight && thrust !== 'FULL') {
-    const options = thrust === 'AUTO' ? ['TO-2', 'TO-1', 'TO'] : [thrust];
+    const options = thrust === 'OPT' ? ['TO-2', 'TO-1', 'TO'] : [thrust];
     for (const d of options) {
       const f = THRUST[d].f;
       let best = null;
@@ -72,12 +82,12 @@ export function computeTakeoff(i) {
   const v2 = Math.round(clamp(157 * Math.sqrt(wKg / 77500) + ({ 1: 4, 5: 0, 15: -7 }[flap] ?? 0), 118, 175));
   const vr = v2 - 4 - (flap === 15 ? 1 : 0);
   let v1 = vr - 2;
-  if (wet) v1 -= 4;
+  if (wet) v1 -= 4; else if (skid) v1 -= 2;
   if (effThr < 0.92) v1 -= 1; // empuje reducido: V1 algo menor por Vmcg
   v1 = Math.round(clamp(v1, 105, vr));
   const trim = Math.round(clamp(6.9 - (cg - 14) * 0.1167 - (flap === 15 ? 0.3 : 0), 2.5, 8.5) * 2) / 2;
   return {
-    v1, vr, v2, flap, trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
+    v1, vr, v2, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
     reqM: Math.round(full), margin: Math.round(runwayM - full), limitKg: Math.round(limFull), overweight,
     head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa), isaDev: Math.round(dd.dev),
     accelFt: Math.round(elevFt + 1000), headEff: Math.round(headEff),
@@ -92,24 +102,28 @@ export const AUTOBRAKES = ['1', '2', '3', 'MAX'];
 const LDG_BASE = { 1: 2050, 2: 1780, 3: 1500, MAX: 1180 }; // m, MLW 65 300 kg, flap 30, nivel del mar, pista seca
 
 /** Distancia real de aterrizaje (m, de los 50 ft a parada) con el autofreno dado. */
-export function landingDistance({ wKg, flap = 30, ab = '3', paFt = 0, head = 0, wet = false }) {
+export function landingDistance({ wKg, flap = 30, ab = '3', paFt = 0, head = 0, wet = false, skid = false }) {
   let d = LDG_BASE[ab] * Math.pow(wKg / 65300, 1.6) * (flap === 40 ? 0.95 : flap === 15 ? 1.12 : 1) * (1 + 0.04 * (paFt / 1000));
   d *= head >= 0 ? 1 - Math.min(0.012 * head, 0.12) : 1 + Math.min(0.03 * -head, 0.3);
-  return d * (wet ? 1.3 : 1);
+  return d * (wet ? 1.3 : skid ? 1.15 : 1);
 }
 
 export function computeLanding(i) {
-  const { wKg, flap = 30, qnh, elevFt, ldaM, oat = 15, wet = false, rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'AUTO' } = i;
+  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT' } = i;
+  const wet = cond === 'wet', skid = cond === 'skid';
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
   const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
   const headEff = wind.head >= 0 ? wind.head * 0.5 : wind.head * 1.5;
+  const pa0 = dd.pa;
+  const fitsAt = (f) => AUTOBRAKES.some((b) => landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headEff, wet, skid }) * (wet ? 1.92 : skid ? 1.8 : 1.67) <= ldaM * 0.95);
+  const flap = flapIn === 'OPT' || !flapIn ? (fitsAt(30) ? 30 : 40) : flapIn;
   const v40 = vref40(wKg), vref = { 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5;
   const gust = Number.isFinite(wg) && Number.isFinite(ws) && wg > ws ? wg - ws : 0;
   const add = clamp(Math.max(0, wind.head) / 2 + gust, 5, 15);
-  const k = wet ? 1.92 : 1.67; // factor de despacho: 1,67 en seco; en mojado se suma un 15 % sobre la distancia seca
-  const dist = (b) => landingDistance({ wKg, flap, ab: b, paFt: dd.pa, head: headEff, wet });
+  const k = wet ? 1.92 : skid ? 1.8 : 1.67; // factor de despacho: 1,67 en seco; mojada lo sube (menos con firme antideslizante)
+  const dist = (b) => landingDistance({ wKg, flap, ab: b, paFt: dd.pa, head: headEff, wet, skid });
   const list = AUTOBRAKES.map((b) => ({ ab: b, real: Math.round(dist(b)), req: Math.round(dist(b) * k) }));
-  const pick = ab === 'AUTO' ? (list.find((r) => r.req <= ldaM * 0.95) || list[list.length - 1]) : list.find((r) => r.ab === ab);
-  return { vref, vapp: vref + add, add, flap, ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaM, margin: Math.round(ldaM - pick.req), list, head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa) };
+  const pick = ab === 'OPT' ? (list.find((r) => r.req <= ldaM * 0.95) || list[list.length - 1]) : list.find((r) => r.ab === ab);
+  return { vref, vapp: vref + add, add, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaM, margin: Math.round(ldaM - pick.req), list, head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa) };
 }

@@ -13,7 +13,7 @@ test('pista corta con calor: sobrepeso y empuje pleno', () => {
   assert.equal(r.overweight, true); assert.equal(r.derate, 'TO'); assert.ok(r.limitKg < 77500);
 });
 test('pista larga: se reduce empuje y la V1 baja con pista mojada', () => {
-  const dry = computeTakeoff(base), wet = computeTakeoff({ ...base, wet: true });
+  const dry = computeTakeoff(base), wet = computeTakeoff({ ...base, cond: 'wet' });
   assert.notEqual(dry.derate, 'TO'); assert.ok(wet.v1 < dry.v1);
 });
 
@@ -23,5 +23,12 @@ test('aterrizaje: Vapp > Vref y más autofreno acorta la distancia', () => {
   assert.ok(r.vapp > r.vref); assert.ok(r.list[0].real > r.list[3].real); assert.equal(r.fits, true);
 });
 test('aterrizaje: pista corta no cabe', () => {
-  assert.equal(computeLanding({ wKg: 65000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 1400, wet: true }).fits, false);
+  assert.equal(computeLanding({ wKg: 65000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 1400, cond: 'wet' }).fits, false);
+});
+
+test('pista antideslizante: entre seca y mojada; flap y empuje optimum', () => {
+  const d = computeTakeoff(base), s = computeTakeoff({ ...base, cond: 'skid' }), w = computeTakeoff({ ...base, cond: 'wet' });
+  assert.ok(d.v1 >= s.v1 && s.v1 >= w.v1); assert.ok(d.reqM <= s.reqM && s.reqM <= w.reqM);
+  const o = computeTakeoff({ ...base, flap: 'OPT', runwayM: 2300, wKg: 76000 });
+  assert.ok([5, 15].includes(o.flap)); assert.equal(o.flapOpt, true);
 });

@@ -1170,3 +1170,20 @@ main.opening { animation: app-open .22s var(--ease); }
 .bugcard .bc-mid b { font-size: 26px; font-weight: 650; }
 .bugcard .bc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; padding-top: 10px; border-top: 1px solid #343b4b; }
 .bugcard .bc-row b { font-size: 15px; font-weight: 600; } .bugcard .bad-t { color: #ff7b72; }
+
+/* Color del OPT */
+.panel.pf-blue { border-top: 4px solid #3b82f6; } .panel.pf-blue .panel-h { background: linear-gradient(90deg, rgba(59,130,246,.16), transparent); }
+.panel.pf-violet { border-top: 4px solid #8b5cf6; } .panel.pf-violet .panel-h { background: linear-gradient(90deg, rgba(139,92,246,.16), transparent); }
+.panel.pf-amber { border-top: 4px solid #f59e0b; } .panel.pf-amber .panel-h { background: linear-gradient(90deg, rgba(245,158,11,.18), transparent); }
+.bugcard { background: radial-gradient(120% 90% at 0% 0%, #1d3a6e 0%, #16223f 45%, #141a2e 100%); border: 1px solid #2c4a85; box-shadow: 0 8px 26px rgba(20,50,110,.35); }
+.bugcard .bc-title { background: linear-gradient(90deg, #2f7cf6, #14b8a6); margin: -16px -18px 4px; padding: 11px 18px; border-radius: 13px 13px 0 0; letter-spacing: .02em; }
+.bugcard .bc-top > div:first-child b { color: #5eead4; } .bugcard .bc-top > div:last-child b { color: #fdba74; }
+.bugcard .bc-grid > div { border-left: 3px solid; padding-left: 10px; }
+.bugcard .bc-grid > div:nth-child(1) { border-color: #4ade80; } .bugcard .bc-grid > div:nth-child(1) b { color: #86efac; }
+.bugcard .bc-grid > div:nth-child(3) { border-color: #fbbf24; } .bugcard .bc-grid > div:nth-child(3) b { color: #fcd34d; }
+.bugcard .bc-grid > div:nth-child(5) { border-color: #38bdf8; } .bugcard .bc-grid > div:nth-child(5) b { color: #7dd3fc; }
+.bugcard .bc-grid > div:nth-child(2) { border-color: #fb7185; } .bugcard .bc-grid > div:nth-child(2) b { color: #fda4af; }
+.bugcard .bc-grid > div:nth-child(4), .bugcard .bc-grid > div:nth-child(6) { border-color: #a78bfa; } .bugcard .bc-grid > div:nth-child(4) b, .bugcard .bc-grid > div:nth-child(6) b { color: #c4b5fd; }
+.bugcard .bc-grid > div:nth-child(7), .bugcard .bc-grid > div:nth-child(8) { border-color: #2dd4bf; } .bugcard .bc-grid > div:nth-child(7) b, .bugcard .bc-grid > div:nth-child(8) b { color: #99f6e4; }
+.bugcard .bc-row > div { background: rgba(255,255,255,.05); border-radius: 8px; padding: 8px 10px; }
+.bugcard small { color: #9db4dd; }
