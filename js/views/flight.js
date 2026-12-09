@@ -793,8 +793,8 @@ export function mount(root, ctx) {
 
     // 1. Avión
     { const ac = o.aircraft || {}, bk = store.get().bookings || [], other = bk.length === 1 && bk[0].aircraft?.reg && ac.reg && bk[0].aircraft.reg !== ac.reg ? bk[0].aircraft.reg : null;
-      add(other ? 'warn' : 'ok', bfCard('flight', 'Avión', other ? 'warn' : 'ok', `${ac.name || ac.type || '–'}${ac.reg ? ` · ${ac.reg}` : ''}`,
-        other ? h('div', { class: 'bf-msg' }, T(`Tu reserva de vAMSYS es con ${other}, pero el plan se hizo con ${ac.reg}.`, `Your vAMSYS booking is with ${other}, but the plan was made with ${ac.reg}.`)) : null)); }
+      add(other ? 'warn' : 'ok', bfCard('flight', 'Avión', other ? 'warn' : 'ok', ac.type || '–',
+        h('div', { class: 'stack' }, h('div', { class: 'bf-hero' }, h('b', {}, ac.reg || '–'), h('small', {}, ac.name || ac.type || '')), other ? h('div', { class: 'bf-msg' }, T(`Tu reserva de vAMSYS es con ${other}, pero el plan se hizo con ${ac.reg}.`, `Your vAMSYS booking is with ${other}, but the plan was made with ${ac.reg}.`)) : null))); }
 
     // 2. Tiempo
     { const rows = []; const sts = [];
@@ -832,8 +832,8 @@ export function mount(root, ctx) {
     // 4. Combustible
     { const f = o.fuel || {}, margin = f.takeoff !== null && f.minTakeoff !== null ? f.takeoff - f.minTakeoff : null, st = margin !== null && margin < 0 ? 'bad' : 'ok'; states.push(st);
       const tot = Math.max(f.ramp || 0, 1), seg = (v, c) => h('i', { class: c, style: `width:${Math.max(0, Math.min(100, ((v || 0) / tot) * 100)).toFixed(1)}%` });
-      cards.push(bfCard('bolt', 'Combustible', st, margin === null ? T(`En rampa ${fw(f.ramp)}`, `Ramp ${fw(f.ramp)}`) : margin < 0 ? T(`Faltan ${fw(-margin)} para el mínimo de despegue`, `${fw(-margin)} short of the takeoff minimum`) : T(`En rampa ${fw(f.ramp)} · margen ${fw(margin)} sobre el mínimo`, `Ramp ${fw(f.ramp)} · ${fw(margin)} above the minimum`),
-        h('div', { class: 'stack' }, h('div', { class: 'bf-bar' }, seg(f.minTakeoff, 'min'), seg(Math.max(0, (f.ramp || 0) - (f.minTakeoff || 0)), 'ext')),
+      cards.push(bfCard('bolt', 'Combustible', st, margin === null ? T('Sin mínimo en el plan', 'No minimum in the plan') : margin < 0 ? T(`Faltan ${fw(-margin)} para el mínimo de despegue`, `${fw(-margin)} short of the takeoff minimum`) : T(`${fw(margin)} sobre el mínimo`, `${fw(margin)} above the minimum`),
+        h('div', { class: 'stack' }, h('div', { class: 'bf-hero' }, h('b', {}, fw(f.ramp)), h('small', {}, T('en rampa', 'at ramp'))), h('div', { class: 'bf-bar' }, seg(f.minTakeoff, 'min'), seg(Math.max(0, (f.ramp || 0) - (f.minTakeoff || 0)), 'ext')),
           h('div', { class: 'bf-kv' }, h('span', {}, 'Mínimo para despegar ', h('b', {}, fw(f.minTakeoff))), h('span', {}, 'Al aterrizar ', h('b', {}, fw(f.landing))))), ['plan', 'fuel'])); }
 
     // 5. Pesos
@@ -854,6 +854,7 @@ export function mount(root, ctx) {
       cards.push(bfCard('map', 'Plan', 'ok', `${flight.dep.icao} → ${flight.arr.icao}${o.distNm ? ` · ${fmtNum(Math.round(o.distNm))} NM` : ''}${o.cruiseAlt ? ` · ${fmtAlt(o.cruiseAlt)}` : ''}`,
         toks.length ? h('div', { class: 'bf-route' }, ...shown.map((x) => h('span', {}, x)), toks.length > shown.length ? h('em', {}, `+${toks.length - shown.length}`) : null) : null, ['plan', 'navlog'])); }
 
+    ['', 'w2', 'w2', '', '', 'w2', 'w3'].forEach((k, i) => k && cards[i]?.classList.add(k));
     const nb = states.filter((x) => x === 'bad').length, nw = states.filter((x) => x === 'warn').length;
     const verdict = h('div', { class: `bf-verdict ${nb ? 'bad' : nw ? 'warn' : 'ok'}` }, icon(nb ? 'warn' : nw ? 'info' : 'check', 22),
       h('b', {}, nb ? T(`${nb} ${nb === 1 ? 'problema' : 'problemas'}${nw ? ` y ${nw} ${nw === 1 ? 'aviso' : 'avisos'}` : ''}`, `${nb} ${nb === 1 ? 'problem' : 'problems'}${nw ? ` and ${nw} ${nw === 1 ? 'warning' : 'warnings'}` : ''}`) : nw ? T(`Todo en orden salvo ${nw} ${nw === 1 ? 'aviso' : 'avisos'}`, `All good except ${nw} ${nw === 1 ? 'warning' : 'warnings'}`) : 'Todo en orden'),

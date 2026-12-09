@@ -509,4 +509,6 @@ export const EN = {
   "En orden": "All good",
   "Aviso": "Warning",
   "Problema": "Problem",
+  "en rampa": "at ramp",
+  "Sin mínimo en el plan": "No minimum in the plan",
 };

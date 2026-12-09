@@ -768,7 +768,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .fp small { color: var(--pc); font-weight: 700; font-size: 13px; } .fp b { font-size: 20px; font-family: var(--mono); } .fp em { font-style: normal; color: var(--muted); font-size: 12.5px; }
 
 /* Meteorología: tarjetas por aeropuerto */
-.wx-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+.wx-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: stretch; }
 .wx-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .wx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .wx-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -988,3 +988,23 @@ main.opening { animation: app-open .22s var(--ease); }
 .bf-route { display: flex; flex-wrap: wrap; gap: 6px; } .bf-route span, .bf-route em { font-family: var(--mono); font-size: 13px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); font-style: normal; }
 .bf-go { margin-top: auto; align-self: flex-start; display: inline-flex; gap: 6px; align-items: center; background: none; border: 0; padding: 2px 0; color: var(--accent); font-weight: 700; font-size: 14px; cursor: pointer; }
 @media (max-width: 520px) { .bf-times { grid-template-columns: 1fr 1fr; } .bf-verdict small { margin-left: 0; } }
+
+/* Briefing: proporciones (v2) */
+.bf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.bf-card { padding: 18px 20px; gap: 14px; }
+.bf-card.w2 { grid-column: span 2; } .bf-card.w3 { grid-column: span 3; }
+.bf-card header b { font-size: 18px; } .bf-card header small { font-size: 15px; }
+.bf-ic { width: 42px; height: 42px; border-radius: 12px; }
+.bf-rows { font-size: 15px; gap: 10px; }
+.bf-r b { font-size: 16px; min-width: 48px; }
+.bf-n { font-size: 15px; grid-template-columns: 54px 1fr auto; padding: 10px 12px; }
+.bf-hero { display: flex; flex-direction: column; gap: 2px; }
+.bf-hero b { font-family: var(--mono); font-size: 34px; line-height: 1.1; letter-spacing: .02em; }
+.bf-hero small { color: var(--muted); font-size: 15px; }
+.bf-times b { font-family: var(--mono); font-size: 24px; } .bf-times small { font-size: 13px; }
+.bf-bar { height: 14px; border-radius: 7px; }
+.bf-route span, .bf-route em { font-size: 15px; padding: 5px 12px; }
+.bf-go { font-size: 15px; }
+.bf-card.w2 .bf-times { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1100px) { .bf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bf-card.w2 { grid-column: span 2; } .bf-card.w3 { grid-column: span 2; } }
+@media (max-width: 700px) { .bf-grid { grid-template-columns: 1fr; } .bf-card.w2, .bf-card.w3 { grid-column: auto; } .bf-hero b { font-size: 30px; } }
