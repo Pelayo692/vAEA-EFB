@@ -1236,3 +1236,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-dv { color: #fff; align-self: center; } .opt-dw { display: grid; gap: 2px; color: #cdd5e2; grid-template-columns: auto auto; align-items: center; column-gap: 8px; } .opt-dw b { color: #ff4b4b; font-size: 22px; grid-row: span 2; }
 .opt-dsvg svg { width: 100%; height: auto; display: block; margin-top: 6px; }
 @media (max-width: 760px) { .opt-dh { grid-template-columns: 1fr 1fr; } }
+
+.opt-db { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 12px; background: #101a2c; border-bottom: 1px solid #1c2330; font-size: 12.5px; color: #aeb7c6; }
+.opt-db > span { flex: 1 1 320px; }

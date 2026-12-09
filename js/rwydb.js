@@ -1,0 +1,61 @@
+// Base de pistas e intersecciones (formato runway_index.dat): ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE
+// «14L_K3» = pista 14L saliendo desde la intersección K3. El fichero lo carga cada piloto en su navegador (no se publica con la EFB).
+const DB = 'aea-efb-rwydb', STORE = 'kv', KEY = 'runway_index';
+let mem = null, meta = null;
+const subs = new Set();
+
+function idb() {
+  return new Promise((res, rej) => {
+    const q = indexedDB.open(DB, 1);
+    q.onupgradeneeded = () => q.result.createObjectStore(STORE);
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+async function idbGet() { try { const d = await idb(); return await new Promise((res) => { const r = d.transaction(STORE).objectStore(STORE).get(KEY); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch { return null; } }
+async function idbSet(v) { try { const d = await idb(); await new Promise((res, rej) => { const t = d.transaction(STORE, 'readwrite'); if (v === null) t.objectStore(STORE).delete(KEY); else t.objectStore(STORE).put(v, KEY); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; } catch { return false; } }
+
+/** Texto del fichero → { ICAO: { RWY: { tora, toda, asda, lda, elev, slope, intx: [{ id, tora, toda, asda, lda }] } } } */
+export function parseRunwayIndex(text) {
+  const out = {};
+  let n = 0;
+  for (const line of String(text).split(/\r?\n/)) {
+    const c = line.split(';');
+    if (c.length < 8 || c[0] === 'ICAO') continue;
+    const [icao, key, tora, toda, asda, lda, elev, slope] = c;
+    const [rwy, ...x] = key.split('_');
+    const v = { tora: +tora, toda: +toda, asda: +asda, lda: +lda };
+    if (![v.tora, v.toda, v.asda, v.lda].every(Number.isFinite)) continue;
+    const ap = out[icao] || (out[icao] = {});
+    const r = ap[rwy] || (ap[rwy] = { tora: NaN, toda: NaN, asda: NaN, lda: NaN, elev: +elev, slope: +slope, intx: [] });
+    if (x.length) r.intx.push({ id: x.join('_'), ...v }); else Object.assign(r, v, { elev: +elev, slope: +slope });
+    n += 1;
+  }
+  return { db: out, count: n, airports: Object.keys(out).length };
+}
+
+export async function loadRunwayDb() {
+  if (mem) return mem;
+  const raw = await idbGet();
+  if (raw) { const p = parseRunwayIndex(raw); mem = p.db; meta = { airports: p.airports, count: p.count }; }
+  return mem;
+}
+export const runwayMeta = () => meta;
+export const onRunwayDb = (f) => { subs.add(f); return () => subs.delete(f); };
+
+export async function importRunwayFile(file) {
+  const text = await file.text();
+  const p = parseRunwayIndex(text);
+  if (!p.airports) throw new Error('formato');
+  await idbSet(text);
+  mem = p.db; meta = { airports: p.airports, count: p.count };
+  subs.forEach((f) => { try { f(); } catch { /* una vista rota no para a las demás */ } });
+  return meta;
+}
+export async function clearRunwayDb() { await idbSet(null); mem = null; meta = null; subs.forEach((f) => { try { f(); } catch { /* ignorar */ } }); }
+
+/** Datos de una pista (o de una intersección concreta) o null. */
+export function lookupRunway(db, icao, rwy) {
+  const r = db?.[String(icao || '').toUpperCase()]?.[String(rwy || '').toUpperCase()];
+  return r || null;
+}
