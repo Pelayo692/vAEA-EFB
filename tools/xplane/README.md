@@ -19,4 +19,4 @@ Cada acción deja en `Output/AEA/ground_test.txt` (y en `Log.txt`) los datarefs 
 ## Conexión con la EFB
 
 `PI_AEAGroundTest.py` abre un servidor local (`127.0.0.1:8765`) que solo acepta peticiones de la EFB (`pelayo692.github.io`) o de localhost.
-La EFB muestra la pestaña **Vuelo › Tierra** (puertas, GPU, calzos, escalera, combustible, pushback). Debe usarse en el mismo ordenador que X-Plane.
+La EFB muestra la app **Zibo › Ground** (puertas, GPU, calzos, escalera, combustible, pushback). Debe usarse en el mismo ordenador que X-Plane.

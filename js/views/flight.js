@@ -11,7 +11,6 @@ import { getSign, setSign, signKey } from '../signature.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt, moraFt } from '../levels.js';
 import { lang } from '../i18n.js';
-import { buildGround } from './ground.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -1044,16 +1043,15 @@ export function mount(root, ctx) {
     }
   }
 
-  const TABS = [['resumen', 'Resumen'], ['horarios', 'Horarios'], ['plan', 'Plan'], ['enruta', 'En ruta'], ['pistas', 'Pistas'], ['tiempo', 'Meteorología'], ['briefing', 'Briefing'], ['tierra', 'Tierra']];
+  const TABS = [['resumen', 'Resumen'], ['horarios', 'Horarios'], ['plan', 'Plan'], ['enruta', 'En ruta'], ['pistas', 'Pistas'], ['tiempo', 'Meteorología'], ['briefing', 'Briefing']];
 
   function paintTab() {
     const flight = store.get().flight;
     if (!flight || !refs.body) return;
-    if (refs.groundStop) { refs.groundStop(); refs.groundStop = null; }
     clear(refs.body);
     refs.stats = refs.statsPlannedFn = refs.ontime = refs.nowPill = refs.next = refs.profPlane = refs.profX = refs.rows = null;
     lastNext = -1;
-    const builders = { resumen: tabResumen, horarios: tabHorarios, plan: tabPlan, enruta: tabEnRuta, pistas: tabPistas, tiempo: tabTiempo, briefing: tabBriefing, tierra: (f) => { const g = buildGround(f); refs.groundStop = g.cleanup; return g; } };
+    const builders = { resumen: tabResumen, horarios: tabHorarios, plan: tabPlan, enruta: tabEnRuta, pistas: tabPistas, tiempo: tabTiempo, briefing: tabBriefing };
     refs.body.append((builders[tabSel] || tabResumen)(flight));
     updateLive();
   }
@@ -1112,5 +1110,5 @@ export function mount(root, ctx) {
   const offTel = telemetry.subscribe(() => updateLive());
   const tick = setInterval(() => { if (store.get().flight) updateLive(); }, 30_000);
   const liveTimer = setInterval(() => loadLive(true), 90_000);
-  return () => { alive = false; if (refs.groundStop) refs.groundStop(); offStore(); offTel(); clearInterval(tick); clearInterval(liveTimer); };
+  return () => { alive = false; offStore(); offTel(); clearInterval(tick); clearInterval(liveTimer); };
 }

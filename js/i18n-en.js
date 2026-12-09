@@ -518,5 +518,4 @@ export const EN = {
   "el comandante": "the commander",
   "Te estás moviendo y el briefing no está firmado. Ábrelo en la pestaña Briefing para firmarlo.": "You are moving and the briefing is not signed. Open the Briefing tab to sign it.",
   "Camión pedido con el combustible del plan.": "Truck requested with the planned fuel.",
-  "Tierra": "Ground",
 };

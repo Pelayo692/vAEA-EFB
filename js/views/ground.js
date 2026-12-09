@@ -1,4 +1,4 @@
-// Pestaña «Tierra»: equipos de handling del Zibo (puertas, GPU, calzos, escalera, combustible, pushback) desde la EFB.
+// Sección «Ground» de la app Zibo: equipos de handling del Zibo (puertas, GPU, calzos, escalera, combustible, pushback) desde la EFB.
 import { h, svg, toast } from '../util.js';
 import { panel, note } from '../ui.js';
 import { watchXPlane, sendXPlane } from '../xplane.js';

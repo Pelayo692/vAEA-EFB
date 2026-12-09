@@ -63,6 +63,13 @@ const ART = {
     el('path', { d: 'M24 44 L32 50 L40 44', fill: 'none', stroke: t[1], 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
     el('path', { d: 'M24 51 L32 57 L40 51', fill: 'none', stroke: t[1], 'stroke-opacity': '.55', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
   ],
+  // Tableta del Zibo con un avión en su pantalla
+  zibo: (t) => [
+    el('rect', { x: 11, y: 6, width: 42, height: 52, rx: 8, fill: W }),
+    el('rect', { x: 16, y: 11, width: 32, height: 38, rx: 3.5, fill: t[1] }),
+    el('path', { transform: 'translate(20.5 15.5) scale(.48)', fill: W, d: 'M32 6 C34.4 6 35.8 7.8 35.8 10.2 L35.8 23 L55 34 L55 39.5 L35.8 34.2 L35.8 46.5 L41.8 51 L41.8 55.5 L32 52.6 L22.2 55.5 L22.2 51 L28.2 46.5 L28.2 34.2 L9 39.5 L9 34 L28.2 23 L28.2 10.2 C28.2 7.8 29.6 6 32 6 Z' }),
+    el('circle', { cx: 32, cy: 53.6, r: 2.2, fill: t[1], 'fill-opacity': '.6' }),
+  ],
   // Engranaje
   ajustes: (t) => [
     ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => el('rect', { x: 27.5, y: 6, width: 9, height: 12, rx: 3, fill: W, transform: rot(a) })),
