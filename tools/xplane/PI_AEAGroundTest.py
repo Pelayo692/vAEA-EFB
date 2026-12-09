@@ -98,6 +98,8 @@ def fuel_total():
 class PythonInterface:
     def XPluginStart(self):
         self.pending = None
+        self.snaps = {}
+        self.snapjob = None
         self.fill = None          # objetivo de repostaje gradual
         self.actions = [
             ('GPU: conectar', lambda: self.gpu(True)),
@@ -117,6 +119,8 @@ class PythonInterface:
             ('Combustible: bajar a 6000 kg, gradual', lambda: self.fuel_gradual(6000)),
             ('BetterPushback: start', lambda: self.cmd('BetterPushback/start')),
             ('BetterPushback: stop', lambda: self.cmd('BetterPushback/stop')),
+            ('Instantánea A (antes de tocar en el iPad)', lambda: self.snap('A')),
+            ('Instantánea B y comparar con A', lambda: self.snap('B')),
             ('Leer estado ahora', lambda: self.report('estado', snapshot(), None)),
         ]
         return NAME, 'es.virtualaireuropa.efb.groundtest', 'Prueba de GPU, calzos, puertas, combustible y pushback (solo actúa al elegir una opción).'
@@ -168,6 +172,44 @@ class PythonInterface:
     def fuel_gradual(self, target):
         self.fill = float(target)
 
+    def snap(self, which):
+        self.snapjob = self.snap_gen(which)
+        log(f'instantánea {which}: leyendo datarefs de plugins…')
+
+    def snap_gen(self, which):
+        vals = {}
+        refs = list(xp.getDataRefsByIndex(0, -1))
+        for i, ref in enumerate(refs):
+            try:
+                info = xp.getDataRefInfo(ref)
+                if info.owner != 0 and not (info.type & xp.Type_Data):
+                    vals[info.name] = read(info.name)
+            except Exception:
+                pass
+            if i % 300 == 299:
+                yield
+        self.snaps[which] = vals
+        if which == 'B' and 'A' in self.snaps:
+            a, b = self.snaps['A'], vals
+            ign = ('annunciator', 'spill', 'temp', 'time', 'fuel_temp', 'fmod/', 'light', 'rpm', 'fps')
+            lines = [f'--- {time.strftime("%H:%M:%S")} · cambios entre A y B ({len(b)} datarefs)']
+            for k in b:
+                if k in a and a[k] != b[k] and not any(t in k.lower() for t in ign):
+                    lines.append(f'{k}: {a[k][:60]}  ->  {b[k][:60]}')
+            self.write_text('\n'.join(lines))
+        else:
+            log(f'instantánea {which} guardada ({len(vals)} datarefs)')
+
+    def write_text(self, text):
+        log('\n' + text)
+        try:
+            d = os.path.join(xp.getSystemPath(), 'Output', 'AEA')
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, 'ground_test.txt'), 'a', encoding='utf-8') as f:
+                f.write(text + '\n')
+        except Exception:
+            pass
+
     def cmd(self, name):
         c = xp.findCommand(name)
         if c:
@@ -184,7 +226,7 @@ class PythonInterface:
         except Exception as e:
             log(f'error en «{label}»: {e!r}')
         self.pending = (label, before, time.time() + 1.5)
-        if label == 'Leer estado ahora':
+        if label == 'Leer estado ahora' or label.startswith('Instant'):
             self.pending = None
 
     def loop(self, since_last, elapsed, counter, refcon):
@@ -198,6 +240,15 @@ class PythonInterface:
                 self.fill = None
             else:
                 set_fuel_total(cur + (step if self.fill > cur else -step))
+        if self.snapjob is not None:
+            try:
+                next(self.snapjob)
+                return -1
+            except StopIteration:
+                self.snapjob = None
+            except Exception as e:
+                log(f'error en instantánea: {e!r}')
+                self.snapjob = None
         if self.pending and time.time() >= self.pending[2]:
             label, before, _ = self.pending
             self.pending = None
