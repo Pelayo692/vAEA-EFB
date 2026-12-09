@@ -221,7 +221,7 @@ function takeoffScreen(flight, settings) {
     I.w.classList.remove('bad'); I.cg.classList.remove('bad');
     if (ok(w)) {
       const wk = u === 'lb' ? C.conv.lbToKg(w) : w;
-      const lim = checkTakeoff({ wKg: wk, cg, reg: flight?.ofp?.aircraft?.reg || flight?.aircraft?.reg });
+      const lim = checkTakeoff({ wKg: wk, cg });
       if (!lim.ok) {
         const wu = (kg) => fmtNum(weightOut(kg, 'kg')), band = `${lim.fwd.toFixed(1)} – ${lim.aft.toFixed(1)} % MAC`;
         const msg = {
