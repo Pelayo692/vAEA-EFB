@@ -63,13 +63,20 @@ const ART = {
     el('path', { d: 'M24 44 L32 50 L40 44', fill: 'none', stroke: t[1], 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
     el('path', { d: 'M24 51 L32 57 L40 51', fill: 'none', stroke: t[1], 'stroke-opacity': '.55', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
   ],
-  // Tableta del Zibo con un avión en su pantalla
-  zibo: (t) => [
-    el('rect', { x: 11, y: 6, width: 42, height: 52, rx: 8, fill: W }),
-    el('rect', { x: 16, y: 11, width: 32, height: 38, rx: 3.5, fill: t[1] }),
-    el('path', { transform: 'translate(20.5 15.5) scale(.48)', fill: W, d: 'M32 6 C34.4 6 35.8 7.8 35.8 10.2 L35.8 23 L55 34 L55 39.5 L35.8 34.2 L35.8 46.5 L41.8 51 L41.8 55.5 L32 52.6 L22.2 55.5 L22.2 51 L28.2 46.5 L28.2 34.2 L9 39.5 L9 34 L28.2 23 L28.2 10.2 C28.2 7.8 29.6 6 32 6 Z' }),
-    el('circle', { cx: 32, cy: 53.6, r: 2.2, fill: t[1], 'fill-opacity': '.6' }),
-  ],
+  // Zibo: perfil de B737-800 con winglet, motor de bajos planos y calzos bajo las ruedas
+  zibo: (t) => [el('g', { transform: 'translate(0 -3.5)' },     el('path', { d: 'M27 39 L45 39 L55 48 L41 48 Z', fill: W, 'fill-opacity': '.8' }),
+    el('path', { d: 'M55 48 L55.6 40 L58 48 Z', fill: W, 'fill-opacity': '.8' }),
+    el('path', { d: 'M4 36 C4 31 9 28 16 28 L46 28 C49.5 28 51 26 52.6 22 L56.4 12.4 C57 11 58 10.6 59.4 10.6 L62 10.6 L59 31 C58.2 36 54 40.5 47 41 L15 41 C8 41 4 40 4 36 Z', fill: W }),
+    el('path', { d: 'M6.2 33.6 C6.7 31.6 8.8 30.4 11.6 30.4 L12.4 33.6 Z', fill: t[1] }),
+    ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => el('circle', { cx: 17 + i * 3.6, cy: 33.4, r: 1.05, fill: t[1], 'fill-opacity': '.75' })),
+    el('path', { d: 'M15.5 44.5 C15.5 41.8 17.6 40.6 21 40.6 H32 V48.4 H21 C17.6 48.4 15.5 47.2 15.5 44.5 Z', fill: W, stroke: t[1], 'stroke-width': 1.4 }),
+    el('ellipse', { cx: 17.4, cy: 44.5, rx: 1.9, ry: 3.4, fill: t[1] }),
+    el('path', { d: 'M12.5 41 V50.4 M38 41 V50.4', stroke: W, 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
+    el('circle', { cx: 12.5, cy: 51.4, r: 3, fill: W }), el('circle', { cx: 38, cy: 51.4, r: 3.4, fill: W }),
+    el('circle', { cx: 12.5, cy: 51.4, r: 1.1, fill: t[1] }), el('circle', { cx: 38, cy: 51.4, r: 1.3, fill: t[1] }),
+    el('path', { d: 'M3 55.6 H61', stroke: W, 'stroke-opacity': '.45', 'stroke-width': 2, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M16 55 L16 51.6 L19.6 55 Z M34 55 L34 51.6 L30.4 55 Z', fill: '#ffd23f' }),
+  )],
   // Engranaje
   ajustes: (t) => [
     ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => el('rect', { x: 27.5, y: 6, width: 9, height: 12, rx: 3, fill: W, transform: rot(a) })),

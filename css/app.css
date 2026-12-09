@@ -1061,32 +1061,60 @@ main.opening { animation: app-open .22s var(--ease); }
 .pp-taf > div + div { padding-left: 18px; }
 .pp-raw b { color: var(--ink); letter-spacing: .1em; }
 
-/* ── Tierra (equipos de handling vía plugin de X-Plane) ──────────────────── */
+/* ── Ground (app Zibo): diagrama del B737-800 con puertas y equipos ─────── */
+.gd { display: grid; gap: 14px; }
 .gd-ok { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ok); }
 .gd-ok::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
-.gd.gd-off .panel { opacity: .5; pointer-events: none; }
-.gd-doors { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: start; }
-.gd-plane { width: 150px; height: auto; }
-.gd-body { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
-.gd-wing { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
+.gd-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
+.gd.gd-off .gd-grid { opacity: .5; pointer-events: none; }
+.gd-stage .panel-b { display: grid; justify-items: center; gap: 6px; }
+.gd-svg { width: 100%; max-width: 620px; height: auto; max-height: 78vh; overflow: visible; }
+.gd-skin { fill: var(--surface-2); stroke: var(--line); stroke-width: 2; stroke-linejoin: round; }
+.gd-fuse { stroke: var(--muted); stroke-opacity: .55; }
+.gd-axis { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 3 7; fill: none; }
+.gd-glass { fill: var(--accent); fill-opacity: .55; }
+.gd-eng ellipse { fill: var(--surface); stroke: var(--muted); stroke-opacity: .6; stroke-width: 2; }
+.gd-eng .gd-intake { fill: var(--line); stroke: none; }
+.gd-tank { fill: none; }
+.gd-fuel { fill: var(--accent); fill-opacity: .6; transition: x .4s linear, y .4s linear, width .4s linear, height .4s linear; }
+.gd-ftext { font: 600 15px var(--font); fill: var(--text); text-anchor: middle; paint-order: stroke; stroke: var(--surface-2); stroke-width: 4px; }
+.gd-ftext.c { font-size: 13px; }
+.gd-wheel { fill: var(--muted); }
 .gd-door { cursor: pointer; outline: none; }
-.gd-door rect { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; transition: fill .15s var(--ease), stroke .15s var(--ease); }
-.gd-door.open rect { fill: var(--warn); stroke: var(--warn); }
-.gd-door:hover rect, .gd-door:focus-visible rect { stroke: var(--accent-fg); stroke-width: 2.5; }
-.gd-dlist { display: grid; gap: 6px; }
-.gd-drow { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.gd-dstate { font-weight: 600; color: var(--muted); }
-.gd-dstate.open { color: var(--warn); }
-.gd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.gd-tile { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; }
-.gd-tile.on { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
-.gd-ttitle { font-weight: 600; }
-.gd-tstate { color: var(--muted); }
-.gd-tile.on .gd-tstate { color: var(--ok); }
+.gd-door .frame { fill: var(--surface); stroke: var(--muted); stroke-width: 2; transition: fill .15s var(--ease); }
+.gd-door .flap { display: none; }
+.gd-door.open .frame { fill: var(--warn); stroke: var(--warn); }
+.gd-door.open .flap { display: inline; }
+.gd-door .flap rect { fill: var(--warn); fill-opacity: .7; stroke: var(--warn); stroke-width: 1.5; }
+.gd-door:hover .frame, .gd-door:focus-visible .frame { stroke: var(--accent-fg); stroke-width: 3; }
+.gd-eq { cursor: pointer; outline: none; opacity: .42; transition: opacity .2s var(--ease); }
+.gd-eq .gd-eqbody { fill: var(--surface); stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; }
+.gd-eq .gd-eqmark { fill: var(--muted); stroke: none; }
+.gd-eq .gd-eqmark.thin { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.gd-eq .gd-link { display: none; fill: none; stroke: var(--ok); stroke-width: 3; stroke-linecap: round; }
+.gd-eq .gd-eqlbl { font: 600 12px var(--font); fill: var(--muted); text-anchor: middle; }
+.gd-eq .gd-chock { fill: var(--muted); }
+.gd-eq.on { opacity: 1; }
+.gd-eq.on .gd-eqbody { stroke: var(--ok); stroke-dasharray: none; fill: color-mix(in srgb, var(--ok) 18%, var(--surface)); }
+.gd-eq.on .gd-eqmark { fill: var(--ok); }
+.gd-eq.on .gd-eqmark.thin { fill: none; stroke: var(--ok); }
+.gd-eq.on .gd-link { display: inline; }
+.gd-eq.on .gd-eqlbl { fill: var(--ok); }
+.gd-eq.on .gd-chock { fill: var(--warn); }
+.gd-eq:hover, .gd-eq:focus-visible { opacity: 1; }
+.gd-eq:focus-visible .gd-eqbody { stroke: var(--accent-fg); }
+.gd-hint { font-size: 14px; text-align: center; }
+.gd-side { align-content: start; }
+.gd-ftxt { font-size: 22px; }
+.gd-truck { color: var(--warn); font-size: 16px; }
 .gd-fbar { position: relative; height: 14px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); }
 .gd-ffill { height: 100%; border-radius: 6px; background: var(--accent); transition: width .5s linear; }
 .gd-ftarget { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--route); border-radius: 2px; }
-.gd-ftxt { font-size: 22px; }
-.gd-truck { color: var(--warn); }
+.gd-pb { display: flex; flex-wrap: wrap; gap: 8px; }
 .gd-pb .btn { flex: 1 1 auto; }
-@media (max-width: 560px) { .gd-doors { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+.gd-lrow { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.gd-lrow:last-child { border-bottom: 0; }
+.gd-lrow b { color: var(--muted); font-weight: 600; }
+.gd-lrow b.on { color: var(--ok); }
+.gd-lrow b.w { color: var(--warn); }
+@media (max-width: 860px) { .gd-grid { grid-template-columns: minmax(0, 1fr); } }

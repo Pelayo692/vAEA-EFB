@@ -7,7 +7,7 @@ export const APPS = [
   { id: 'calculos', label: 'Performance', icon: 'calc', tint: ['#ffb84d', '#f0801c'], load: () => import('./views/perf.js') },
   { id: 'cartas', label: 'Charts', icon: 'chart', tint: ['#9b8cf7', '#6552d9'], load: () => import('./views/charts.js') },
   { id: 'checklists', label: 'Checklists', icon: 'check', tint: ['#2fd0bd', '#139588'], load: () => import('./views/checklists.js') },
-  { id: 'zibo', label: 'Zibo', icon: 'ground', tint: ['#f2706b', '#c93a3a'], load: () => import('./views/zibo.js') },
+  { id: 'zibo', label: 'Zibo', icon: 'ground', tint: ['#3d62a8', '#16275a'], load: () => import('./views/zibo.js') },
   { id: 'ajustes', label: 'Settings', icon: 'gear', tint: ['#98a4b5', '#5b6879'], load: () => import('./views/settings.js') },
 ];
 export const PROFILE = { id: 'perfil', label: 'Profile', icon: 'user', load: () => import('./views/profile.js') };
