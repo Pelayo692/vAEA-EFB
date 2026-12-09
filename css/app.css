@@ -1284,3 +1284,9 @@ main.opening { animation: app-open .22s var(--ease); }
 
 .opt-slot { border-style: solid; border-color: #263044; background: #121720; min-height: 0; }
 .opt-slot-v { min-height: 76px; color: #cdd5e2; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; user-select: text; }
+
+/* OPT: altura fija por fila (con hueco reservado para la conversión) para que al escribir viento, OAT o QNH nada se desplace y las dos columnas queden alineadas */
+.opt-col { gap: 8px; }
+.opt-row { min-height: 64px; align-items: start; }
+.opt-row .opt-l { line-height: 38px; }
+.opt-sub, .opt-sub:empty { display: block; min-height: 16px; line-height: 16px; margin-top: 3px; }
