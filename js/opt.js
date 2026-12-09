@@ -110,19 +110,19 @@ export function landingDistance({ wKg, flap = 30, ab = '3', paFt = 0, head = 0, 
 }
 
 export function computeLanding(i) {
-  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT' } = i;
+  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false } = i;
   const wet = cond === 'wet', skid = cond === 'skid';
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
   const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
   const headEff = wind.head >= 0 ? wind.head * 0.5 : wind.head * 1.5;
   const pa0 = dd.pa;
-  const fitsAt = (f) => AUTOBRAKES.some((b) => landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headEff, wet, skid }) * (wet ? 1.92 : skid ? 1.8 : 1.67) <= ldaM * 0.95);
+  const fitsAt = (f) => AUTOBRAKES.some((b) => landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headEff, wet, skid }) * (enroute ? 1.15 : wet ? 1.92 : skid ? 1.8 : 1.67) <= ldaM * 0.95);
   const flap = flapIn === 'OPT' || !flapIn ? (fitsAt(30) ? 30 : 40) : flapIn;
   const v40 = vref40(wKg), vref = { 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5;
   const gust = Number.isFinite(wg) && Number.isFinite(ws) && wg > ws ? wg - ws : 0;
   const add = clamp(Math.max(0, wind.head) / 2 + gust, 5, 15);
-  const k = wet ? 1.92 : skid ? 1.8 : 1.67; // factor de despacho: 1,67 en seco; mojada lo sube (menos con firme antideslizante)
+  const k = enroute ? 1.15 : wet ? 1.92 : skid ? 1.8 : 1.67; // factor de despacho: 1,67 en seco; mojada lo sube (menos con firme antideslizante)
   const dist = (b) => landingDistance({ wKg, flap, ab: b, paFt: dd.pa, head: headEff, wet, skid });
   const list = AUTOBRAKES.map((b) => ({ ab: b, real: Math.round(dist(b)), req: Math.round(dist(b) * k) }));
   const pick = ab === 'OPT' ? (list.find((r) => r.req <= ldaM * 0.95) || list[list.length - 1]) : list.find((r) => r.ab === ab);
