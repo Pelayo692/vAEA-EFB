@@ -839,7 +839,7 @@ export function mount(root, ctx) {
     const s1 = sec('1', T('AVIÓN', 'AIRCRAFT'), table(null, [row(T('Tipo', 'Type'), ac.type || '–'), row(T('Matrícula', 'Registration'), ac.reg || '–'), row(T('Modelo', 'Model'), ac.name || '–')]));
 
     // 2. Meteorología
-    const wxRows = [], rawLines = [];
+    const wxRows = [], rawLines = [], tafLines = [];
     for (const ap of airportsOf(flight)) {
       const m = wxCard(ap), info = rwyInfo(ap), rwy = info?.list?.[0] || ap.a?.rwy || '', raw = live?.metars?.[ap.icao] || ap.a?.metar;
       if (!m) { wxRows.push(row(h('b', {}, ap.icao), '–', '–', '–', '–', '–', '–', '–', '–')); continue; }
@@ -854,8 +854,10 @@ export function mount(root, ctx) {
       wxRows.push(row(h('b', {}, ap.icao), rwy || '–', windTxt(m), visTxt(m), m.ceiling_ft === null || m.ceiling_ft === undefined ? '–' : fmtNum(m.ceiling_ft), m.temp === null ? '–' : `${m.temp}/${m.dew ?? '–'}`, m.qnh_hpa ? String(m.qnh_hpa) : '–', xw === null ? '–' : String(xw), tw === null ? '–' : tw >= 0 ? T(`cola ${tw}`, `tail ${tw}`) : T(`cara ${-tw}`, `head ${-tw}`)));
       if (raw) rawLines.push(h('div', {}, raw));
     }
+    for (const ap of airportsOf(flight)) { const taf = live?.tafs?.[ap.icao] || ap.a?.taf; if (taf) tafLines.push(h('div', { class: 'pp-taf' }, ...splitTaf(taf).map((l) => h('div', {}, l)))); }
     const s2 = sec('2', T('METEOROLOGÍA', 'WEATHER'), table([T('Aeródromo', 'Airport'), T('Pista', 'Rwy'), T('Viento', 'Wind'), T('Visib.', 'Vis'), T('Techo ft', 'Ceiling ft'), T('T/Td °C', 'T/Td °C'), 'QNH', T('Cruzado kt', 'Crosswind kt'), T('Cara/cola kt', 'Head/tail kt')], wxRows),
-      rawLines.length ? h('div', { class: 'pp-raw' }, ...rawLines) : null);
+      rawLines.length ? h('div', { class: 'pp-raw' }, h('b', {}, 'METAR'), ...rawLines) : null,
+      tafLines.length ? h('div', { class: 'pp-raw' }, h('b', {}, 'TAF'), ...tafLines) : null);
 
     // 3. NOTAMs
     const t = o.times || {}, all = o.notams || [], icaos = new Set(airportsOf(flight).map((x) => x.icao)), planned = new Set(airportsOf(flight).map((x) => (x.a?.rwy || '').toUpperCase()).filter(Boolean));
@@ -872,6 +874,7 @@ export function mount(root, ctx) {
     const fr = [[T('Rodaje', 'Taxi'), f.taxi], [T('Trayecto', 'Trip'), f.trip], [T('Contingencia', 'Contingency'), f.contingency], [T('Alternativa', 'Alternate'), f.alternate], [T('Reserva final', 'Final reserve'), f.reserve], f.extra ? [T('Extra', 'Extra'), f.extra] : null].filter(Boolean);
     const s4 = sec('4', T('COMBUSTIBLE', 'FUEL'), table([T('Concepto', 'Item'), fu], [...fr.map(([l, v]) => row(l, fw(v))),
       h('tr', { class: 'tot' }, h('td', {}, T('Mínimo para despegar', 'Minimum takeoff fuel')), h('td', { class: 'n' }, fw(f.minTakeoff))),
+      (f.alternate || f.reserve) ? h('tr', { class: 'tot' }, h('td', {}, T('Mínimo de combustible de desvío', 'Minimum diversion fuel')), h('td', { class: 'n' }, fw((f.alternate || 0) + (f.reserve || 0)))) : null,
       h('tr', { class: 'tot' }, h('td', {}, T('Planificado al despegue', 'Planned takeoff fuel')), h('td', { class: 'n' }, fw(f.takeoff))),
       h('tr', { class: 'tot' }, h('td', {}, T('Planificado en rampa', 'Planned ramp fuel')), h('td', { class: 'n' }, fw(f.ramp))),
       row(T('Al aterrizar (previsto)', 'Planned landing fuel'), fw(f.landing))].filter(Boolean)));

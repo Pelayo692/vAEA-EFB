@@ -1058,3 +1058,5 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-signbar { display: block; padding: 12px 16px; border-radius: 12px; margin-bottom: 14px; font-weight: 600; text-decoration: none; }
 .fl-signbar.pend { background: rgba(217,130,43,.14); color: var(--warn, #d9822b); border: 1px solid rgba(217,130,43,.5); }
 .fl-signbar.ok { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); }
+.pp-taf > div + div { padding-left: 18px; }
+.pp-raw b { color: var(--ink); letter-spacing: .1em; }
