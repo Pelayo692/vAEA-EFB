@@ -94,14 +94,6 @@ export function buildGround(flight) {
   eq('gpu', 206, 82, T('GPU', 'GPU'), () => act({ a: 'gpu' }),
     [S('rect', { x: -30, y: -17, width: 60, height: 32, rx: 6, class: 'gd-eqbody' }), bolt(-6, -1), S('rect', { x: 8, y: -10, width: 16, height: 18, rx: 3, class: 'gd-eqbody thinline' }),
      S('path', { d: 'M-30 -4H-42L-48 6', class: 'gd-eqmark thin' }), wheel2(-16, 18), wheel2(16, 18)], 'M30 -2C52 6 62 24 82 44');
-  // Escalera: peldaños con barandillas, apoyada en la puerta delantera izquierda
-  eq('stairs', 206, 150, T('Escalera', 'Airstairs'), null,
-    [S('path', { d: 'M-34 -16L38 -9V13L-34 20Z', class: 'gd-eqbody' }), S('path', { d: 'M-22 -14V18M-10 -13V16M2 -12V14M14 -11V12M26 -10V10', class: 'gd-eqmark thin' }),
-     S('path', { d: 'M-34 -18L38 -11M-34 22L38 15', class: 'gd-eqmark thin' })]);
-  // Escalera trasera: aparece sola con la puerta L2 abierta (solo informa)
-  eq('stairsAft', 184, 452, T('Escalera', 'Airstairs'), null,
-    [S('path', { d: 'M-34 -16L38 -9V13L-34 20Z', class: 'gd-eqbody' }), S('path', { d: 'M-22 -14V18M-10 -13V16M2 -12V14M14 -11V12M26 -10V10', class: 'gd-eqmark thin' }),
-     S('path', { d: 'M-34 -18L38 -11M-34 22L38 15', class: 'gd-eqmark thin' })]);
   // ASU: carro con ventilador y manguera de aire a la cabina, por el lado derecho
   eq('asu', 478, 92, T('ASU', 'ASU'), () => act({ a: 'asu' }),
     [S('rect', { x: -30, y: -17, width: 60, height: 32, rx: 6, class: 'gd-eqbody' }), S('circle', { cx: -8, cy: -1, r: 11, class: 'gd-eqbody thinline' }),
@@ -233,8 +225,6 @@ export function buildGround(flight) {
     }
     refs.eq.gpu.classList.toggle('on', !!s.gpu.on);
     refs.eq.chocks.classList.toggle('on', !!s.chocks);
-    refs.eq.stairs.classList.toggle('on', !!s.stairs);
-    refs.eq.stairsAft.classList.toggle('on', !!s.stairsAft);
     refs.eq.asu.classList.toggle('on', !!s.asu);
     refs.eq.fuel.classList.toggle('on', !!f.truck);
     refs.eq.tug.classList.toggle('on', !!s.pb?.started);
@@ -256,8 +246,6 @@ export function buildGround(flight) {
       row(T('Puertas', 'Doors'), open.length > 0, `${open.length} ${T('abiertas', 'open')}`, T('Todas cerradas', 'All closed'), true),
       row(T('GPU', 'GPU'), s.gpu.on, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
       row(T('Calzos y conos', 'Chocks and cones'), s.chocks, T('Puestos', 'In place'), T('Quitados', 'Removed')),
-      row(T('Escalera delantera', 'Forward airstairs'), s.stairs, T('Sacada', 'Extended'), T('Guardada', 'Stowed')),
-      row(T('Escalera trasera', 'Aft airstairs'), !!s.stairsAft, T('Sacada', 'Extended'), T('Guardada', 'Stowed')),
       row(T('Aire de arranque (ASU)', 'Air start (ASU)'), !!s.asu, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
       s.asuRaw ? h('div', { class: 'muted gd-fsub' }, `ASU: hide_asu=${s.asuRaw.hide} · air_start=${s.asuRaw.start} · starter=${s.asuRaw.starter}`) : '',
       row(T('Camión de combustible', 'Fuel truck'), f.truck, T('En el avión', 'At the aircraft'), T('Retirado', 'Away')),
