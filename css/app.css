@@ -1187,3 +1187,4 @@ main.opening { animation: app-open .22s var(--ease); }
 .bugcard .bc-grid > div:nth-child(7), .bugcard .bc-grid > div:nth-child(8) { border-color: #2dd4bf; } .bugcard .bc-grid > div:nth-child(7) b, .bugcard .bc-grid > div:nth-child(8) b { color: #99f6e4; }
 .bugcard .bc-row > div { background: rgba(255,255,255,.05); border-radius: 8px; padding: 8px 10px; }
 .bugcard small { color: #9db4dd; }
+.panel.pf-blue .fields, .panel.pf-violet .fields, .panel.pf-amber .fields { align-items: start; }
