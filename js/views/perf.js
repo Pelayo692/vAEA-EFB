@@ -67,7 +67,7 @@ function dbStrip() {
 }
 
 /** Estado de pista: código RWYCC del 6 (seca) al 1 (mala), como en el OPT. */
-const CONDS = () => [['dry', '6-DRY'], ['wet', '5-GOOD (WET)'], ['skid', T('5-GOOD (MOJADA ANTIDESLIZANTE)', '5-GOOD (WET SKID RESISTANT)')], ['4', '4-GOOD TO MEDIUM'], ['3', '3-MEDIUM'], ['2', '2-MEDIUM TO POOR'], ['1', '1-POOR']];
+const CONDS = () => [['dry', '6-DRY'], ['wet', '5-GOOD (WET)'], ['4', '4-GOOD TO MEDIUM'], ['3', '3-MEDIUM'], ['2', '2-MEDIUM TO POOR'], ['1', '1-POOR']];
 const sameRwy = (a, b) => { const x = String(a || '').trim().toUpperCase(); return x === String(b || '').trim().toUpperCase() || matchRunway([x], b) === x; };
 const rwyOrder = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 const dbInfoText = (r, kind) => (r ? (kind === 'ldg' ? `LDA ${fmtNum(r.lda)} m` : `TORA ${fmtNum(r.tora)} · CWY ${fmtNum(Math.max(0, r.toda - r.tora))} · SWY ${fmtNum(Math.max(0, r.asda - r.tora))} m`) + ` · ELEV ${fmtNum(r.elev)} ft · SLOPE ${r.slope > 0 ? '+' : ''}${r.slope}%` : '');

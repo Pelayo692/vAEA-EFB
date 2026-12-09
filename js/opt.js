@@ -8,11 +8,10 @@ export const THRUST = { TO: { label: 'TO (26K)', f: 1 }, 'TO-1': { label: 'TO-1 
 const MTOW_REF = 79015;
 
 /** Código de estado de pista (RWYCC, GRF): 6 seca … 1 mala. tk = factor de distancia de despegue, v1 = kt que baja V1,
- *  ld = factor de distancia de aterrizaje, k = factor de despacho. 'skid' = mojada con firme antideslizante (ranurado/PFC). Valores aproximados. */
+ *  ld = factor de distancia de aterrizaje, k = factor de despacho. Valores aproximados. */
 export const RWYCC = {
   dry: { code: 6, tk: 1, v1: 0, ld: 1, k: 1.67 },
   wet: { code: 5, tk: 1.12, v1: 4, ld: 1.3, k: 1.92 },
-  skid: { code: 5, tk: 1.05, v1: 2, ld: 1.15, k: 1.8 },
   4: { code: 4, tk: 1.25, v1: 8, ld: 1.5, k: 1.92 },
   3: { code: 3, tk: 1.45, v1: 12, ld: 1.8, k: 1.92 },
   2: { code: 2, tk: 1.7, v1: 16, ld: 2.2, k: 1.92 },

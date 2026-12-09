@@ -26,9 +26,7 @@ test('aterrizaje: pista corta no cabe', () => {
   assert.equal(computeLanding({ wKg: 65000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 1400, cond: 'wet' }).fits, false);
 });
 
-test('pista antideslizante: entre seca y mojada; flap y empuje optimum', () => {
-  const d = computeTakeoff(base), s = computeTakeoff({ ...base, cond: 'skid' }), w = computeTakeoff({ ...base, cond: 'wet' });
-  assert.ok(d.v1 >= s.v1 && s.v1 >= w.v1); assert.ok(d.reqM <= s.reqM && s.reqM <= w.reqM);
+test('flap y empuje optimum', () => {
   const o = computeTakeoff({ ...base, flap: 'OPT', runwayM: 2300, wKg: 76000 });
   assert.ok([5, 15].includes(o.flap)); assert.equal(o.flapOpt, true);
 });
