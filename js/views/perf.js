@@ -179,6 +179,7 @@ function takeoffScreen(flight, settings) {
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
     wind: inp('', { ph: 'HHH/SS', max: 9, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     cg: inp(26, { type: 'number', w: '6.5em' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
+    eosid: inp('', { upper: true, ph: 'EOSID', max: 14 }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
   const S = {
@@ -187,8 +188,9 @@ function takeoffScreen(flight, settings) {
     rtg: sel([['OPT', 'OPTIMUM'], ['TO', 'TO (26K)'], ['TO-1', 'TO-1 (24K)'], ['TO-2', 'TO-2 (22K)']], 'OPT'),
     flap: sel([['OPT', 'OPTIMUM'], [1, 'FLAP 1'], [5, 'FLAP 5'], [15, 'FLAP 15']], 'OPT'),
     ac: sel([['AUTO', 'A/C AUTO'], ['ON', 'A/C ON'], ['OFF', 'A/C OFF']], 'AUTO'),
-    atm: sel([['ATM', 'ATM'], ['FULL', 'FULL']], 'ATM'),
-    ic: sel([['OFF', 'OFF'], ['ON', 'ON']], 'OFF'),
+    atm: sel([['ATM', 'ATM'], ['MAX', 'MAX']], 'ATM'),
+    ic: sel([['OFF', 'OFF'], ['BAL', 'BALANCED'], ['MAX', 'MAX']], 'OFF'),
+    nadp: sel([['2', 'NADP 2'], ['1', 'NADP 1']], '2'),
     rev: sel([['ON', 'OPERATIVE'], ['OFF', 'INOP']], 'ON'),
     ai: sel([['OFF', 'A/ICE OFF'], ['ENG', 'A/ICE ENG'], ['ENGWING', 'A/ICE ENG+WING']], 'OFF'),
   };
@@ -207,8 +209,10 @@ function takeoffScreen(flight, settings) {
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
-    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, thrust: S.atm.value === 'FULL' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd });
-    if (S.ic.value === 'ON') { r.v1 += 3; r.vr += 3; r.v2 += 3; } // improved climb: V2 mayor
+    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, thrust: S.atm.value === 'MAX' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd });
+    const ic = { OFF: 0, BAL: 3, MAX: 6 }[S.ic.value]; // improved climb: V2 mayor (aprox.)
+    r.v1 += ic; r.vr += ic; r.v2 += ic;
+    r.accelFt = Math.round((elev + (S.nadp.value === '1' ? 3000 : 800)) / 10) * 10; // NADP 1: acelera a 3000 ft; NADP 2: a 800 ft
     if (S.rev.value === 'OFF' && S.cond.value !== 'dry') r.v1 -= 2; // sin reversa, menos margen de parada en pista no seca
     last = { r, wKg };
     const name = r.derate === 'TO' ? (r.sel ? 'FLEX' : 'TO') : `R-${r.derate}`;
@@ -273,12 +277,12 @@ function takeoffScreen(flight, settings) {
     row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('INTX', S.intx), row('COND', S.cond),
     row('WIND', cell(I.wind, 'KT', windSubEl)),
     row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
-  const col2 = h('div', { class: 'opt-col' }, row('RTG', S.rtg), row('ATM', S.atm), row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('IMPR CLB', S.ic), row('REV', S.rev));
+  const col2 = h('div', { class: 'opt-col' }, row('RTG', S.rtg), row('ATM', S.atm), row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('I/C', S.ic), row('REV', S.rev), row('TOGW', cell(I.w, u.toUpperCase())), row('NADP', S.nadp), row('EOSID', I.eosid));
   refreshRunway();
   updWind(); calc();
   return h('div', {}, shell(flight, 'takeoff', [col1, col2], res, {
     metar: () => metarInto(icao(), I, onAny),
-    send: () => copy(last ? `${icao()} ${I.rwy.value} TOGW ${I.w.value}${u} FLAP ${last.r.flap} ${last.r.derate === 'TO' ? 'TO' : `R-${last.r.derate}`} N1 ${last.r.n1} SEL ${last.r.sel ?? '-'} V1 ${last.r.v1} VR ${last.r.vr} V2 ${last.r.v2} TRIM ${last.r.trim.toFixed(1)}` : ''),
+    send: () => copy(last ? `${icao()} ${I.rwy.value} TOGW ${I.w.value}${u} FLAP ${last.r.flap} ${last.r.derate === 'TO' ? 'TO' : `R-${last.r.derate}`} N1 ${last.r.n1} SEL ${last.r.sel ?? '-'} V1 ${last.r.v1} VR ${last.r.vr} V2 ${last.r.v2} TRIM ${last.r.trim.toFixed(1)} NADP${S.nadp.value}${I.eosid.value ? ` EOSID ${I.eosid.value}` : ''}` : ''),
   }), notes);
 }
 
