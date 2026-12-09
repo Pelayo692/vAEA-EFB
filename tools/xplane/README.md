@@ -27,3 +27,12 @@ El plugin escribe él mismo la carga del Zibo (`laminar/B738/tab/zone1..5_payloa
 - Cantidades: las del plan de SimBrief (pasajeros y bodegas = payload − pasajeros × peso por pasajero) o las que escribas.
 - Reparte pasajeros entre las 5 zonas según `laminar/B738/std_pax_num`, y la carga 45 % delantera / 55 % trasera.
 - Al empezar abre L1 y L2 (el Zibo saca solo las escaleras al abrirse las puertas) para pasajeros, y las dos bodegas para carga; cierra cada grupo en cuanto termina su parte.
+
+## Plan en el Zibo (UPLINK automático)
+El plugin hace lo que SimBrief2Zibo, sin botón en la EFB (desactiva SimBrief2Zibo si lo tienes: escriben el mismo archivo):
+- La EFB le pasa una vez tu usuario de SimBrief (Ajustes); se guarda en `Output/AEA/simbrief_user.txt`.
+- En tierra con los motores parados busca cada minuto un OFP nuevo y escribe `Output/FMS plans/b738x.xml`.
+- Cada 5 minutos (también en vuelo) refresca el METAR del aeropuerto de llegada (aviationweather.gov) y reescribe el archivo,
+  así el UPLINK del FMC o del tablet trae el tiempo actual y no el de la salida.
+- Menú de X-Plane › AEA Ground › Plan SimBrief (UPLINK): «Actualizar ahora».
+- En el FMC se usa el UPLINK de siempre del Zibo; no se pueden añadir páginas nuevas al MCDU desde fuera.

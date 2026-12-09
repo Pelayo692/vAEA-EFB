@@ -151,7 +151,7 @@ def _descent_winds(source, layout):
     return [('', '', '')] * 5
 
 
-def build_uplink(xml_text, out_dir):
+def build_uplink(xml_text, out_dir, metar_raw=None):
     """Convierte el OFP de SimBrief en el b738x.xml que lee el UPLINK del Zibo. Devuelve un resumen."""
     data = ET.fromstring(xml_text)
     for tag in UPLINK_DROP:
@@ -174,7 +174,7 @@ def build_uplink(xml_text, out_dir):
             isa = int(data.findtext('general/avg_temp_dev'))
     except (TypeError, ValueError):
         isa = 0
-    metar = (data.findtext('destination/metar') or '').split()
+    metar = (metar_raw or data.findtext('destination/metar') or '').split()
     if metar:
         metar = metar[1:]
         if metar:
@@ -197,7 +197,7 @@ def build_uplink(xml_text, out_dir):
     g = (lambda k: (w.findtext(k) if w is not None else None) or '?')
     return {'origin': orig, 'destination': dest, 'callsign': data.findtext('atc/callsign') or '', 'units': data.findtext('params/units') or '',
             'pax': g('pax_count_actual'), 'cargo': g('cargo'), 'zfw': g('est_zfw'), 'tow': g('est_tow'), 'layout': layout,
-            'winds': any(any(c for c in x) for x in winds)}
+            'winds': any(any(c for c in x) for x in winds), 'metar': ' '.join(metar), 'request_id': data.findtext('params/request_id') or ''}
 
 
 class Shared:
@@ -297,9 +297,20 @@ def snapshot():
 
 class PythonInterface:
     def XPluginStart(self):
-        self.up = {'state': 'idle'}
+        self.up_user = ''
+        self.up_busy = False
+        self.up_force = False
+        self.up_err = ''
+        self.up_rid = ''
+        self.up_cache_ok = False
+        self.up_info = {}
+        self.up_last_ofp = 0
+        self.up_last_metar = 0
+        self.up_ofp_at = 0
+        self.up_metar_at = 0
         self.bd = {'active': False, 'pax_t': 0, 'cargo_t': 0, 'speed': 'real', 'wait': 0.0, 'pf': 0.0, 't': time.time()}
         self.pending = None
+        self.up_load_user()
         self.snaps = {}
         self.snapjob = None
         self.menus = []
@@ -326,6 +337,9 @@ class PythonInterface:
                 ('Desconectar', self.cmdf('BetterPushback/disconnect')),
                 ('Reconectar', self.cmdf('BetterPushback/reconnect')),
                 ('Parar', self.cmdf('BetterPushback/stop')),
+            ]),
+            ('Plan SimBrief (UPLINK)', [
+                ('Actualizar plan y METAR de llegada ahora', lambda: setattr(self, 'up_force', True)),
             ]),
             ('Diagnóstico', [
                 ('Leer estado ahora', lambda: self.report('estado', snapshot(), None)),
@@ -470,41 +484,107 @@ class PythonInterface:
 
 
 
-    # ---- UPLINK al tablet del Zibo
-    def uplink_cmd(self, msg):
-        user = str(msg.get('user', '')).strip()
-        if not USER_RE.match(user):
-            self.up = {'state': 'error', 'msg': 'Falta tu usuario o ID de SimBrief (Ajustes en la EFB).', 'at': time.time()}
-            return
-        if self.up.get('state') == 'working':
-            return
-        self.up = {'state': 'working', 'msg': 'Descargando el plan de SimBrief…', 'at': time.time()}
-        threading.Thread(target=self._uplink_job, args=(user,), daemon=True).start()
+    # ---- UPLINK automático al tablet del Zibo (como SimBrief2Zibo, pero el METAR de llegada se refresca solo)
+    UP_OFP_EVERY = 60       # s: busca un OFP nuevo (solo en tierra con motores parados)
+    UP_METAR_EVERY = 300    # s: refresca el METAR de llegada (también en vuelo)
 
-    def _uplink_job(self, user):
-        try:
-            q = ('userid=' if user.isdigit() else 'username=') + user
-            with urllib.request.urlopen(f'https://www.simbrief.com/api/xml.fetcher.php?{q}', timeout=20) as r:
-                text = r.read().decode('utf-8', 'replace')
-            out = self.plans_dir()
-            info = build_uplink(text, out)
-            msg = f"Plan {info['origin']}-{info['destination']} listo. Pulsa UPLINK en el tablet del Zibo."
-            if not info['winds']:
-                msg += ' (sin vientos de descenso: formato de OFP no reconocido)'
-            self.up = {'state': 'ok', 'msg': msg, 'info': info, 'at': time.time()}
-            log(f"UPLINK: escrito {out / 'b738x.xml'} ({info['origin']}-{info['destination']}, {info['layout']})")
-        except Exception as e:
-            log(f'UPLINK fallido: {e!r}')
-            self.up = {'state': 'error', 'msg': 'No se pudo preparar el plan: ' + str(e)[:120], 'at': time.time()}
+    def up_dir(self):
+        from pathlib import Path
+        return Path(xp.getSystemPath()) / 'Output' / 'AEA'
 
     def plans_dir(self):
         from pathlib import Path
         return Path(xp.getPrefsPath()).parent.parent / 'FMS plans'
 
+    def up_load_user(self):
+        try:
+            self.up_user = (self.up_dir() / 'simbrief_user.txt').read_text(encoding='utf-8').strip()
+        except Exception:
+            self.up_user = ''
+        try:
+            root = ET.fromstring((self.up_dir() / 'ofp_cache.xml').read_text(encoding='utf-8'))
+            self.up_rid = root.findtext('params/request_id') or ''
+            self.up_info = {'origin': root.findtext('origin/icao_code') or '', 'destination': root.findtext('destination/icao_code') or ''}
+            self.up_cache_ok = bool(self.up_info['destination'])
+        except Exception:
+            pass
+
+    def uplink_cmd(self, msg):
+        """La EFB (o el menú) indica el usuario de SimBrief; se guarda y se actualiza el plan al momento."""
+        user = str(msg.get('user', '')).strip()
+        if user and USER_RE.match(user) and user != self.up_user:
+            self.up_user = user
+            try:
+                self.up_dir().mkdir(parents=True, exist_ok=True)
+                (self.up_dir() / 'simbrief_user.txt').write_text(user, encoding='utf-8')
+            except Exception as e:
+                log(f'no pude guardar el usuario de SimBrief: {e!r}')
+            self.up_last_ofp = 0
+        self.up_force = True
+
+    def up_tick(self):
+        """Se llama desde el bucle del plugin; lanza las descargas en un hilo aparte."""
+        if self.up_busy or not self.up_user:
+            return
+        now = time.time()
+        gate = self._getn('sim/flightmodel2/gear/on_ground', 0) > 0 and self._getn('sim/flightmodel2/engines/engine_is_burning_fuel', 0) < 1 \
+            and self._getn('sim/flightmodel2/engines/engine_is_burning_fuel', 1) < 1
+        want_ofp = self.up_force or (gate and now - self.up_last_ofp > self.UP_OFP_EVERY)
+        want_metar = self.up_cache_ok and (self.up_force or now - self.up_last_metar > self.UP_METAR_EVERY)
+        if want_ofp or want_metar:
+            self.up_busy = True
+            self.up_force = False
+            threading.Thread(target=self._up_job, args=(self.up_user, want_ofp), daemon=True).start()
+
+    def _http(self, url):
+        req = urllib.request.Request(url, headers={'User-Agent': 'AEA-Ground/1'})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.read().decode('utf-8', 'replace')
+
+    def _up_job(self, user, want_ofp):
+        now = time.time()
+        try:
+            cache = self.up_dir() / 'ofp_cache.xml'
+            self.up_dir().mkdir(parents=True, exist_ok=True)
+            if want_ofp:
+                self.up_last_ofp = now
+                q = ('userid=' if user.isdigit() else 'username=') + user
+                text = self._http(f'https://www.simbrief.com/api/xml.fetcher.php?{q}')
+                rid = ET.fromstring(text).findtext('params/request_id') or ''
+                if rid != self.up_rid:
+                    cache.write_text(text, encoding='utf-8')
+                    self.up_rid = rid
+                    self.up_cache_ok = True
+                    info = build_uplink(text, self.plans_dir())
+                    self.up_info = {k: info[k] for k in ('origin', 'destination', 'callsign', 'layout', 'winds')}
+                    self.up_ofp_at = now
+                    log(f"UPLINK: plan nuevo {info['origin']}-{info['destination']} escrito en {self.plans_dir()}")
+            if self.up_cache_ok:
+                text = cache.read_text(encoding='utf-8')
+                dest = self.up_info.get('destination') or ''
+                metar = None
+                if dest:
+                    try:
+                        metar = self._http(f'https://aviationweather.gov/api/data/metar?ids={dest}&format=raw').strip().splitlines()[0]
+                    except Exception as e:
+                        log(f'METAR de {dest} no disponible: {e!r}')
+                self.up_last_metar = now
+                info = build_uplink(text, self.plans_dir(), metar if metar and metar.startswith(dest) else None)
+                self.up_info['metar'] = info['metar']
+                self.up_metar_at = now
+                if metar:
+                    log(f'UPLINK: METAR de {dest} actualizado: {metar[:60]}')
+            self.up_err = ''
+        except Exception as e:
+            log(f'UPLINK fallido: {e!r}')
+            self.up_err = str(e)[:120]
+        finally:
+            self.up_busy = False
+
     def uplink_state(self):
-        u = dict(self.up)
-        u.pop('info', None)
-        return u
+        i = self.up_info
+        return {'user': self.up_user, 'busy': self.up_busy, 'err': self.up_err, 'ofpAt': self.up_ofp_at, 'metarAt': self.up_metar_at,
+                'origin': i.get('origin', ''), 'destination': i.get('destination', ''), 'winds': i.get('winds'), 'metar': i.get('metar', '')}
 
     # ---- embarque propio (pasajeros y bodegas) con tiempos realistas
     BOARD_RATE = {'real': (0.2, 4.0, 30.0), 'fast': (1.2, 24.0, 5.0)}  # pax/s, kg/s, espera inicial (s)
@@ -726,6 +806,10 @@ class PythonInterface:
         msg = Shared.stats.pop('cloud_new', None)
         if msg:
             log('nube: ' + msg)
+        try:
+            self.up_tick()
+        except Exception as e:
+            log(f'error de UPLINK: {e!r}')
         try:
             self.board_step()
         except Exception as e:

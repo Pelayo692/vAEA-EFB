@@ -189,16 +189,21 @@ export function buildGround(flight) {
     b.active ? h('div', { class: 'gd-truck' }, `${T('Embarcando…', 'Boarding…')} ${eta(b)}`) : h('div', { class: 'muted' }, T('Parado.', 'Idle.')));
   refs.paintBoard = paintBoard;
 
-  // ── Plan en el tablet del Zibo (UPLINK): el plugin deja el plan de SimBrief listo para pulsar UPLINK
-  refs.upState = h('div', { class: 'muted gd-fsub' });
-  const sendUplink = () => {
-    const user = (store.get().settings.simbriefUser || '').trim();
-    if (!user) { toast(T('Pon tu usuario o ID de SimBrief en Ajustes.', 'Set your SimBrief username or ID in Settings.'), 'error'); return; }
-    act({ a: 'uplink', user }, T('Preparando el plan para el Zibo…', 'Preparing the plan for the Zibo…'));
-  };
+  // ── Plan en el tablet del Zibo: el plugin lo mantiene al día solo; desde el FMC se usa el UPLINK de siempre
+  refs.upState = h('div', { class: 'gd-up' });
+  let sentUser = '';
+  const hhmm = (ms) => (ms ? new Date(ms * 1000).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'es-ES', { hour: '2-digit', minute: '2-digit' }) : '—');
   refs.paintUplink = (u) => {
-    refs.upState.textContent = u?.state && u.state !== 'idle' ? u.msg || '' : T('Sin enviar todavía.', 'Not sent yet.');
-    refs.upState.className = `gd-fsub ${u?.state === 'ok' ? 'gd-ok-txt' : u?.state === 'error' ? 'gd-err-txt' : 'muted'}`;
+    const user = (store.get().settings.simbriefUser || '').trim();
+    // Se le pasa el usuario de SimBrief al plugin una vez; luego trabaja solo
+    if (u && user && u.user !== user && sentUser !== user) { sentUser = user; sendXPlane({ a: 'uplink', user }); }
+    const row = (k, v) => h('div', { class: 'gd-lrow' }, h('span', {}, k), h('b', {}, v));
+    if (!user) { refs.upState.replaceChildren(h('p', { class: 'muted' }, T('Pon tu usuario o ID de SimBrief en Ajustes para que el Zibo reciba el plan.', 'Set your SimBrief username or ID in Settings so the Zibo gets the plan.'))); return; }
+    refs.upState.replaceChildren(
+      row(T('Plan', 'Plan'), u?.origin && u?.destination ? `${u.origin} → ${u.destination} · ${hhmm(u.ofpAt)}` : T('Esperando el plan de SimBrief…', 'Waiting for the SimBrief plan…')),
+      row(T('METAR de llegada', 'Arrival METAR'), u?.metarAt ? `${u.destination} · ${hhmm(u.metarAt)}` : '—'),
+      u?.err ? h('div', { class: 'gd-err-txt gd-fsub' }, u.err) : '',
+      h('p', { class: 'muted gd-fsub' }, T('Se actualiza solo. En el avión pide el plan, los vientos y el tiempo con UPLINK en el FMC o en el tablet.', 'It updates by itself. In the aircraft request the plan, winds and weather with UPLINK on the FMC or tablet.')));
   };
 
   const side = h('div', { class: 'gd-side stack' },
@@ -208,9 +213,7 @@ export function buildGround(flight) {
         ? h('button', { class: 'btn primary', type: 'button', onClick: () => { refs.custom.value = String(shown(planKg)); act({ a: 'fuel', kg: planKg }, T('Camión pedido con el combustible del plan.', 'Truck requested with the planned fuel.')); } }, `${T('Combustible del plan', 'Planned fuel')} · ${kg(planKg)}`)
         : h('p', { class: 'muted' }, T('Sin plan de SimBrief no hay cantidad predeterminada.', 'Without a SimBrief plan there is no default amount.')),
       h('div', { class: 'gd-custom' }, refs.custom, h('span', { class: 'gd-unit' }, unit), h('button', { class: 'btn', type: 'button', onClick: requestCustom }, T('Pedir esta cantidad', 'Request this amount'))))),
-    panel(T('Plan en el tablet del Zibo', 'Plan on the Zibo tablet'), h('div', { class: 'stack' },
-      h('p', { class: 'muted' }, T('Envía el plan de SimBrief al Zibo y, dentro del avión, pulsa UPLINK en el tablet o en el FMC.', 'Send the SimBrief plan to the Zibo, then press UPLINK on the tablet or the FMC inside the aircraft.')),
-      h('button', { class: 'btn primary', type: 'button', onClick: sendUplink }, T('Enviar plan al Zibo', 'Send plan to the Zibo')), refs.upState)),
+    panel(T('Plan en el Zibo', 'Plan on the Zibo'), refs.upState),
     panel(T('Embarque', 'Boarding'), h('div', { class: 'stack' }, refs.bState, refs.bSpeed, refs.bBtns)),
     panel(T('Pushback', 'Pushback'), h('div', { class: 'gd-pb' },
       h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'pb_planner' }) }, T('Planificar', 'Plan')),
