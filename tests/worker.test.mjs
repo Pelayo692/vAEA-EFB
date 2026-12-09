@@ -113,3 +113,26 @@ t('relé: guarda el despegue para el tiempo de vuelo', async () => {
   await push(e, code, { lat: 41, lon: -3, gs_kt: 20, on_ground: true });
   assert.ok((await (await worker.fetch(api('/live', 'GET', 'good-aaaaaaaaaa'), e)).json()).onAt >= a.offAt);
 });
+
+t('worker: ground — el plugin sube el estado y recibe las órdenes; la EFB las encola y lee', async () => {
+  const e = env(); asPilot(5);
+  const lives = new Map();
+  e.LIVE = { idFromName: (n) => n, get: (id) => { if (!lives.has(id)) lives.set(id, new Live({ storage: { get: async () => null, put: async () => {} } })); const l = lives.get(id); return { fetch: (url, init) => l.fetch(new Request(url, init)) }; } };
+  const pair = await (await worker.fetch(new Request('https://x/pair', { headers: { Origin: 'https://efb.example.com', Authorization: 'Bearer good-aaaaaaaaaa' } }), e)).json();
+  const efb = (method, body) => worker.fetch(new Request('https://x/ground', { method, headers: { Origin: 'https://efb.example.com', Authorization: 'Bearer good-aaaaaaaaaa' }, body: body ? JSON.stringify(body) : undefined }), e);
+  const plugin = (state, code = pair.code) => worker.fetch(new Request('https://x/ground', { method: 'PUT', headers: { 'X-Pair': code }, body: JSON.stringify(state) }), e);
+  assert.equal((await plugin({ ok: true }, 'AAAAA-BBBBB')).status, 403);
+  assert.equal((await (await plugin({ ok: true, acf: 'b738' })).json()).watch, false);
+  const g = await (await efb('GET')).json();
+  assert.equal(g.online, true); assert.equal(g.data.acf, 'b738');
+  assert.equal((await efb('POST', { a: 'rm -rf' })).status, 400);
+  assert.equal((await efb('POST', { a: 'door_open', door: 'X9' })).status, 400);
+  assert.equal((await efb('POST', { a: 'fuel', kg: 99999 })).status, 400);
+  assert.equal((await efb('POST', { a: 'door_open', door: 'L1', extra: 1 })).status, 200);
+  assert.equal((await efb('POST', { a: 'gpu' })).status, 200);
+  const r = await (await plugin({ ok: true })).json();
+  assert.deepEqual(r.cmds, [{ a: 'door_open', door: 'L1' }, { a: 'gpu' }]); assert.equal(r.watch, true);
+  assert.deepEqual((await (await plugin({ ok: true })).json()).cmds, []);
+  asPilot(6);
+  assert.equal((await (await worker.fetch(new Request('https://x/ground', { headers: { Origin: 'https://efb.example.com', Authorization: 'Bearer good-bbbbbbbbbb' } }), e)).json()).paired, false);
+});

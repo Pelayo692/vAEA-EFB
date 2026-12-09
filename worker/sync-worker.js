@@ -70,6 +70,24 @@ export function cleanLive(m) {
   };
 }
 
+// ---------- Ground (equipos del Zibo desde la EFB del móvil) ----------
+// El plugin de X-Plane sube su estado cada 1-10 s con el código de emparejamiento y recibe en la respuesta las órdenes
+// pendientes. La EFB (con la sesión de vAMSYS) lee el estado y encola órdenes. Todo vive en memoria del Durable Object.
+const MAX_GROUND_BODY = 4000;
+const GROUND_STALE_MS = 8000;      // sin estado desde hace más: el plugin se da por desconectado
+const WATCH_MS = 20000;            // la EFB ha mirado hace menos: el plugin sube el estado cada segundo
+const CMD_TTL_MS = 25000;
+const GROUND_ACTIONS = ['gpu', 'chocks', 'stairs', 'asu', 'fuel_truck', 'pb_planner', 'pb_start', 'pb_disconnect', 'pb_reconnect', 'pb_stop', 'door_open', 'door_close', 'fuel'];
+const GROUND_DOORS = ['L1', 'R1', 'L2', 'R2', 'FwdCargo', 'AftCargo'];
+
+/** Orden válida o null. */
+export function cleanCmd(m) {
+  if (!m || !GROUND_ACTIONS.includes(m.a)) return null;
+  if (m.a === 'door_open' || m.a === 'door_close') return GROUND_DOORS.includes(m.door) ? { a: m.a, door: m.door } : null;
+  if (m.a === 'fuel') return num(m.kg, 0, 20800) === null ? null : { a: 'fuel', kg: Math.round(m.kg) };
+  return { a: m.a };
+}
+
 export class Live {
   constructor(state) { this.state = state; this.last = null; this.at = 0; this.trail = null; this.savedAt = 0; this.offAt = null; this.onAt = null; }
   async load() {
@@ -78,7 +96,29 @@ export class Live {
     const m = (await this.state.storage.get('meta')) || {};
     this.offAt = m.offAt ?? null; this.onAt = m.onAt ?? null; this.at = m.at ?? 0;
   }
+  async ground(req) {
+    const now = Date.now();
+    this.cmds = (this.cmds || []).filter((c) => now - c.at < CMD_TTL_MS);
+    if (req.method === 'PUT') {
+      const body = await req.json().catch(() => null);
+      if (!body || typeof body !== 'object') return new Response('bad', { status: 400 });
+      this.g = body; this.gAt = now;
+      const cmds = this.cmds.map((c) => c.cmd); this.cmds = [];
+      return new Response(JSON.stringify({ cmds, watch: now - (this.watchAt || 0) < WATCH_MS }), { headers: { 'Content-Type': 'application/json' } });
+    }
+    if (req.method === 'POST') {
+      const cmd = cleanCmd(await req.json().catch(() => null));
+      if (!cmd) return new Response('bad', { status: 400 });
+      this.watchAt = now;
+      if (this.cmds.length < 12) this.cmds.push({ cmd, at: now });
+      return new Response('ok');
+    }
+    this.watchAt = now;
+    const age = this.g ? now - this.gAt : null;
+    return new Response(JSON.stringify({ online: age !== null && age < GROUND_STALE_MS, age, data: this.g || null }), { headers: { 'Content-Type': 'application/json' } });
+  }
   async fetch(req) {
+    if (new URL(req.url).pathname === '/ground') return this.ground(req);
     await this.load();
     if (req.method === 'PUT') {
       const now = Date.now();
@@ -138,10 +178,22 @@ export default {
       return json({ ok: r.ok }, r.ok ? 200 : 400, {});
     }
 
+    if (path === '/ground' && req.method === 'PUT') {
+      const code = (req.headers.get('X-Pair') || '').toUpperCase();
+      if (!CODE_RE.test(code)) return json({ error: 'code' }, 400, {});
+      const text = await req.text();
+      if (text.length > MAX_GROUND_BODY) return json({ error: 'too_large' }, 413, {});
+      const owner = await env.PREFS.get(`code:${code}`, { cacheTtl: 60 });
+      if (!owner) return json({ error: 'unknown_code' }, 403, {});
+      const stub = await liveStub(env, code);
+      const r = await stub.fetch('https://live/ground', { method: 'PUT', body: text });
+      return new Response(await r.text(), { status: r.ok ? 200 : 400, headers: { 'Content-Type': 'application/json' } });
+    }
+
     const cors = corsFor(req, env);
     if (req.method === 'OPTIONS') return new Response(null, { status: cors ? 204 : 403, headers: cors || {} });
     if (!cors) return json({ error: 'origin' }, 403, {});
-    if (!['/prefs', '/pair', '/live'].includes(path)) return json({ error: 'not_found' }, 404, cors);
+    if (!['/prefs', '/pair', '/live', '/ground'].includes(path)) return json({ error: 'not_found' }, 404, cors);
 
     const who = await whoIs(req, env);
     if (who.error) return json({ error: who.error }, who.status, cors);
@@ -164,6 +216,18 @@ export default {
       if (!code) return json({ paired: false, live: false }, 200, cors);
       const stub = await liveStub(env, code);
       const r = await stub.fetch(`https://live/${new URL(req.url).search}`);
+      return new Response(await r.text(), { status: 200, headers: { 'Content-Type': 'application/json', ...cors } });
+    }
+
+    if (path === '/ground') {
+      const code = await env.PREFS.get(`pair:${key}`, { cacheTtl: 60 });
+      if (!code) return json({ paired: false, online: false }, 200, cors);
+      const stub = await liveStub(env, code);
+      if (req.method === 'POST') {
+        const r = await stub.fetch('https://live/ground', { method: 'POST', body: await req.text() });
+        return json({ ok: r.ok }, r.ok ? 200 : 400, cors);
+      }
+      const r = await stub.fetch('https://live/ground');
       return new Response(await r.text(), { status: 200, headers: { 'Content-Type': 'application/json', ...cors } });
     }
 

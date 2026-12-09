@@ -4,7 +4,8 @@ Menú  Plugins > AEA Ground  con submenús (Puertas, Servicios, Combustible, Pus
 No hace nada por su cuenta: solo actúa al elegir una opción. Lanza los mismos comandos que el iPad del Zibo.
 Cada acción apunta en <X-Plane>/Output/AEA/ground_test.txt los datarefs que cambiaron 1,5 s después.
 
-Además abre un servidor local (127.0.0.1:8765) para que el EFB lea el estado y mande órdenes.
+Además sube el estado a la nube de la EFB (con el código de emparejamiento de AEA Connect) para controlar el avión desde el móvil o la tablet.
+Abre también un servidor local (127.0.0.1:8765) para que el EFB lea el estado y mande órdenes.
 Solo acepta peticiones desde el EFB (pelayo692.github.io) o desde localhost.
 
 Instalación: copiar a  <X-Plane>/Resources/plugins/PythonPlugins/   (Zibo cargado, avión parado en tierra)
@@ -12,8 +13,10 @@ Instalación: copiar a  <X-Plane>/Resources/plugins/PythonPlugins/   (Zibo carga
 import json
 import os
 import queue
+import re
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from XPPython3 import xp
@@ -46,6 +49,82 @@ def _origin_ok(origin):
     if not origin:
         return True
     return any(origin == a or origin.startswith(a + ':') for a in ALLOWED)
+
+
+CLOUD_URL = 'https://vaea-efb-sync.vaea-efb.workers.dev'
+CODE_RE = re.compile(r'^[A-Z2-9]{5}-[A-Z2-9]{5}$')
+
+
+def pair_codes(system_path=''):
+    """Códigos de emparejamiento: los de AEA Connect (si está instalado) y los que se pongan en Output/AEA/pair_code.txt."""
+    found = []
+    sources = []
+    base = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Local')
+    sources.append(os.path.join(base, 'AEA Connect', 'aea-connect.json'))
+    try:
+        with open(sources[0], encoding='utf-8') as f:
+            cfg = json.load(f)
+        raw = list(cfg.get('codes') or []) + ([cfg['code']] if cfg.get('code') else [])
+    except Exception:
+        raw = []
+    try:
+        with open(os.path.join(system_path, 'Output', 'AEA', 'pair_code.txt'), encoding='utf-8') as f:
+            raw += re.split(r'[\s,;]+', f.read())
+    except Exception:
+        pass
+    for c in raw:
+        t = re.sub(r'[^A-Z0-9]', '', str(c).upper())
+        if len(t) == 10 and CODE_RE.match(f'{t[:5]}-{t[5:]}') and f'{t[:5]}-{t[5:]}' not in found:
+            found.append(f'{t[:5]}-{t[5:]}')
+    return found
+
+
+class CloudLink(threading.Thread):
+    """Sube el estado a la nube y recoge las órdenes de la EFB. Solo toca Shared (nunca la API de X-Plane)."""
+    daemon = True
+
+    def __init__(self, system_path):
+        super().__init__(name='AEA-Ground-Cloud')
+        self.system_path = system_path
+        self.stop_flag = threading.Event()
+
+    def stop(self):
+        self.stop_flag.set()
+
+    def status(self, msg):
+        if Shared.stats.get('cloud') != msg:
+            Shared.stats['cloud'] = msg
+            Shared.stats['cloud_new'] = msg
+
+    def run(self):
+        wait = 2.0
+        while not self.stop_flag.wait(wait):
+            wait = 10.0
+            codes = pair_codes(self.system_path)
+            if not codes:
+                self.status('sin código de emparejamiento (instala AEA Connect con el código de la EFB, o escríbelo en Output/AEA/pair_code.txt)')
+                continue
+            st = Shared.state
+            if not st.get('ok'):
+                continue
+            body = json.dumps(st).encode()
+            watch = False
+            for code in codes:
+                try:
+                    req = urllib.request.Request(CLOUD_URL + '/ground', data=body, method='PUT',
+                                                 headers={'X-Pair': code, 'Content-Type': 'application/json', 'User-Agent': 'AEA-Ground-Plugin/1'})
+                    with urllib.request.urlopen(req, timeout=6) as r:
+                        res = json.loads(r.read() or b'{}')
+                    for cmd in res.get('cmds') or []:
+                        if isinstance(cmd, dict):
+                            Shared.inbox.put(cmd)
+                    watch = watch or bool(res.get('watch'))
+                    self.status(f'conectado a la nube ({code})')
+                except urllib.error.HTTPError as e:
+                    self.status(f'la nube respondió {e.code} con el código {code}' + (' (código desconocido: genera uno nuevo en la EFB)' if e.code == 403 else ''))
+                except Exception as e:
+                    self.status(f'sin conexión con la nube: {type(e).__name__}')
+            wait = 1.0 if watch else 10.0
 
 
 class Shared:
@@ -192,11 +271,18 @@ class PythonInterface:
                 self.actions.append((f'{title}: {label}', fn))
                 xp.appendMenuItem(sub, label, len(self.actions) - 1)
         self.start_server()
+        self.start_cloud()
         xp.registerFlightLoopCallback(self.loop, 0.5, None)
         log('menú listo en Plugins > AEA Ground')
         return 1
 
     def XPluginDisable(self):
+        try:
+            if getattr(self, 'cloud', None):
+                self.cloud.stop()
+                self.cloud = None
+        except Exception:
+            pass
         try:
             if getattr(self, 'server', None):
                 self.server.shutdown()
@@ -216,6 +302,14 @@ class PythonInterface:
         pass
 
     # ---- servidor local
+    def start_cloud(self):
+        try:
+            self.cloud = CloudLink(xp.getSystemPath())
+            self.cloud.start()
+        except Exception as e:
+            self.cloud = None
+            log(f'no se pudo iniciar la conexión con la nube: {e!r}')
+
     def start_server(self):
         try:
             self.server = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
@@ -271,7 +365,9 @@ class PythonInterface:
         }
 
     def run_msg(self, msg):
-        a = msg.get('a')
+        a = msg.get('a') if isinstance(msg, dict) else None
+        if not (a in ACTIONS or a in ('door_open', 'door_close', 'fuel')):
+            return
         try:
             if a in ACTIONS:
                 self.cmdf(ACTIONS[a])()
@@ -325,6 +421,9 @@ class PythonInterface:
             pass
         except Exception as e:
             log(f'error con las órdenes: {e!r}')
+        msg = Shared.stats.pop('cloud_new', None)
+        if msg:
+            log('nube: ' + msg)
         try:
             Shared.state = self.build_state()
         except Exception as e:

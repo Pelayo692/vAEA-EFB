@@ -135,9 +135,12 @@ export function buildGround(flight) {
   const paint = (x) => {
     const s = x.state;
     refs.s = x.online ? s : null;
+    const hint = x.paired === false
+      ? T('Este dispositivo no está emparejado. Ve a Ajustes › Simulador, copia tu código y ponlo en AEA Connect.', 'This device is not paired. Go to Settings › Simulator, copy your code and enter it in AEA Connect.')
+      : T('Abre X-Plane con el plugin AEA Ground. Para usarlo desde el móvil hace falta AEA Connect instalado con tu código de la EFB.', 'Open X-Plane with the AEA Ground plugin. To use it from your phone you need AEA Connect installed with your EFB code.');
     refs.state.replaceChildren(x.online
-      ? h('span', { class: 'gd-ok' }, `${T('Conectado a X-Plane', 'Connected to X-Plane')} · ${String(s.acf || '').replace(/\.acf$/i, '')}`)
-      : note(h('span', {}, h('b', {}, T('Sin conexión con X-Plane. ', 'No connection to X-Plane. ')), T('Instala el plugin AEA Ground en X-Plane y deja el simulador abierto en este mismo ordenador.', 'Install the AEA Ground plugin in X-Plane and keep the simulator open on this same computer.')), 'warn'));
+      ? h('span', { class: 'gd-ok' }, `${T('Conectado a X-Plane', 'Connected to X-Plane')}${x.via === 'cloud' ? ` ${T('(por la nube)', '(via cloud)')}` : ''} · ${String(s.acf || '').replace(/\.acf$/i, '')}`)
+      : note(h('span', {}, h('b', {}, T('Sin conexión con X-Plane. ', 'No connection to X-Plane. ')), hint), 'warn'));
     root.classList.toggle('gd-off', !x.online);
     if (!x.online) return;
     const f = s.fuel;

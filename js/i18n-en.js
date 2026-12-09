@@ -518,4 +518,6 @@ export const EN = {
   "el comandante": "the commander",
   "Te estás moviendo y el briefing no está firmado. Ábrelo en la pestaña Briefing para firmarlo.": "You are moving and the briefing is not signed. Open the Briefing tab to sign it.",
   "Camión pedido con el combustible del plan.": "Truck requested with the planned fuel.",
+  "Abre X-Plane con el plugin AEA Ground. Para usarlo desde el móvil hace falta AEA Connect instalado con tu código de la EFB.": "Open X-Plane with the AEA Ground plugin. To use it from your phone you need AEA Connect installed with your EFB code.",
+  "(por la nube)": "(via cloud)",
 };
