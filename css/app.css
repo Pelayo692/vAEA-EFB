@@ -1269,3 +1269,10 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-box2 > b { color: #fff; font-size: 15px; }
 .opt-eosid { background: transparent; color: #cdd5e2; border: 0; outline: 0; resize: vertical; font: 13px/1.4 inherit; font-family: inherit; min-height: 80px; width: 100%; box-sizing: border-box; }
 .opt-eosid:focus { outline: 2px solid #3d86ff; outline-offset: 2px; }
+
+/* huecos de procedimiento (EOSID / NADP): pendientes de una base de datos */
+.opt-slot { border: 1px dashed #34415a; border-radius: 12px; padding: 12px 14px 14px; background: linear-gradient(180deg, rgba(60,80,120,.10), rgba(60,80,120,.03)); min-height: 92px; display: flex; flex-direction: column; gap: 8px; }
+.opt-slot-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.opt-slot-h small { color: #aeb7c6; font-size: 12px; letter-spacing: .05em; }
+.opt-slot-h em { font-style: normal; color: #6f7c93; font-size: 11px; border: 1px solid #34415a; border-radius: 999px; padding: 1px 8px; }
+.opt-slot p { margin: auto 0; color: #6f7c93; font-size: 13px; line-height: 1.45; }
