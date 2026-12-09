@@ -1317,3 +1317,9 @@ main.opening { animation: app-open .22s var(--ease); }
 /* OPT: más aire entre peso/CG y el cuadro del procedimiento de fallo de motor */
 .opt-side { gap: 22px; }
 .opt-two { margin-bottom: 4px; }
+
+/* OPT: Takeoff Weight y CG(%) como en el OPT real: etiqueta a la izquierda, valor a la derecha dentro de la casilla */
+.opt-tw { display: grid; grid-template-columns: max-content 1fr; gap: 10px 12px; align-items: start; }
+.opt-tw .opt-l { white-space: nowrap; text-align: left; line-height: 33px; }
+.opt-tw .opt-in { text-align: right; }
+.opt-tw .opt-cell.has-unit .opt-in { padding-right: 2.9em; }

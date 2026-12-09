@@ -290,9 +290,8 @@ function takeoffScreen(flight, settings) {
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
   const slot = (title, tag) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), slotV[tag.toLowerCase()]);
   const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); calc(); } }, m)));
-  const field = (label, ctl) => h('div', { class: 'opt-fld' }, h('small', {}, label), ctl);
   const col3 = h('div', { class: 'opt-col opt-side' },
-    h('div', { class: 'opt-two' }, field(T('Peso de despegue:', 'Takeoff Weight:'), cell(I.w, u.toUpperCase())), field('CG:', cell(I.cg, '%'))),
+    h('div', { class: 'opt-tw' }, h('span', { class: 'opt-l' }, T('Peso de despegue:', 'Takeoff Weight:')), cell(I.w, u.toUpperCase()), h('span', { class: 'opt-l' }, 'CG(%):'), cell(I.cg)),
     slot('ENGINE FAILURE PROCEDURE', 'EOSID'),
     slot('NOISE ABATEMENT', 'NADP'),
     h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));
