@@ -30,6 +30,7 @@ export function mount(root, ctx) {
   root.append(view);
   let active = 'takeoff';
   let alive = true;
+  let ready = false;
   const body = h('div', {});
   const TABS = [['takeoff', 'TAKEOFF'], ['dispatch', 'LANDING-DISPATCH'], ['enroute', 'LANDING-ENROUTE'], ['wb', 'WEIGHT & BALANCE']];
 
@@ -37,7 +38,8 @@ export function mount(root, ctx) {
     clear(body);
     const flight = store.get().flight;
     const settings = store.get().settings;
-    body.append(dbStrip());
+    if (!ready) { body.append(h('div', { class: 'opt-empty' }, '…')); return; }
+    if (!runwayMeta()) body.append(dbStrip());
     const screen = active === 'takeoff' ? takeoffScreen(flight, settings) : landingScreen(flight, settings, active === 'enroute');
     body.append(screen);
   };
@@ -46,25 +48,22 @@ export function mount(root, ctx) {
     onClick: () => { active = id; [...bar.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id))); draw(); },
   }, label)));
   view.append(h('div', { class: 'opt' }, body, bar));
-  loadRunwayDb().then((d) => { RWY = d; if (alive) draw(); });
-  const offDb = onRunwayDb(async () => { RWY = await loadRunwayDb(); if (alive) draw(); });
+  loadRunwayDb().then((d) => { RWY = d; ready = true; if (alive) draw(); });
+  const offDb = onRunwayDb(async () => { RWY = await loadRunwayDb(); ready = true; if (alive) draw(); });
   const off = store.subscribe((_s, k) => { if (k.includes('flight')) draw(); });
   return () => { alive = false; off(); offDb(); };
 }
 
 // ───── base de pistas ─────
 function dbStrip() {
-  const meta = runwayMeta();
   const file = h('input', { type: 'file', accept: '.dat,.csv,.txt', hidden: true, onChange: async () => {
     const f = file.files?.[0];
     if (!f) return;
     try { const m = await importRunwayFile(f); toast(T(`Base de pistas cargada: ${fmtNum(m.airports)} aeropuertos`, `Runway database loaded: ${fmtNum(m.airports)} airports`), 'ok'); } catch { toast(T('El fichero no tiene el formato de runway_index.dat', 'The file is not in the runway_index.dat format'), 'error'); }
   } });
   return h('div', { class: 'opt-db' },
-    h('span', {}, meta ? T(`Base de pistas: ${fmtNum(meta.airports)} aeropuertos. Al elegir pista se rellenan intersecciones, longitudes, elevación y pendiente.`, `Runway database: ${fmtNum(meta.airports)} airports. Choosing a runway fills in intersections, lengths, elevation and slope.`)
-      : T('Carga tu base de pistas (runway_index.dat) para rellenar intersecciones, longitudes, elevación y pendiente.', 'Load your runway database (runway_index.dat) to fill in intersections, lengths, elevation and slope.')),
-    h('button', { type: 'button', class: 'opt-btn', onClick: () => file.click() }, meta ? T('CAMBIAR', 'REPLACE') : T('CARGAR', 'LOAD')),
-    meta ? h('button', { type: 'button', class: 'opt-btn', onClick: () => clearRunwayDb() }, T('QUITAR', 'REMOVE')) : null, file);
+    h('span', {}, T('No se ha podido cargar la base de pistas. Carga tu runway_index.dat para elegir pistas e intersecciones.', 'The runway database could not be loaded. Load your runway_index.dat to choose runways and intersections.')),
+    h('button', { type: 'button', class: 'opt-btn', onClick: () => file.click() }, T('CARGAR', 'LOAD')), file);
 }
 
 const sameRwy = (a, b) => { const x = String(a || '').trim().toUpperCase(); return x === String(b || '').trim().toUpperCase() || matchRunway([x], b) === x; };
@@ -102,17 +101,22 @@ function airportField(planIcao, I, onAny, restore) {
   I.arpt = inp(planIcao, { upper: true, ph: 'ICAO', w: '' });
   const cur = () => I.arpt.value.trim().toUpperCase();
   I.arpt.addEventListener('input', () => { const v = I.arpt.value.toUpperCase(); if (v !== I.arpt.value) I.arpt.value = v; });
-  I.arpt.addEventListener('change', async () => {
+  let last = planIcao;
+  const onIcao = async () => {
     const c = cur();
+    if (c === last) return;
+    last = c;
     if (c === planIcao) { restore(); onAny(); return; }
     restore(true); // otro aeropuerto: se vacían pista, longitud y elevación del plan
     onAny();
-    if (/^[A-Z0-9]{4}$/.test(c)) {
+    if (/^[A-Z0-9]{4}$/.test(c) && !RWY?.[c]) { // solo si no está en la base de pistas
       const e = await fetchAirportElevFt(c);
       if (cur() !== c) return;
-      if (e !== null) { I.elev.value = String(e); onAny(); } else toast(T(`No encuentro la elevación de ${c}: escríbela a mano.`, `Could not find the elevation of ${c}: type it in.`), 'info');
+      if (e !== null) { I.elev.value = String(e); onAny(); }
     }
-  });
+  };
+  I.arpt.addEventListener('change', onIcao);
+  I.arpt.addEventListener('input', () => { if (I.arpt.value.trim().length === 4) onIcao(); });
   return cur;
 }
 

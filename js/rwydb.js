@@ -34,11 +34,21 @@ export function parseRunwayIndex(text) {
   return { db: out, count: n, airports: Object.keys(out).length };
 }
 
-export async function loadRunwayDb() {
-  if (mem) return mem;
-  const raw = await idbGet();
-  if (raw) { const p = parseRunwayIndex(raw); mem = p.db; meta = { airports: p.airports, count: p.count }; }
-  return mem;
+let loading = null;
+/** Carga la base: la que incluye la EFB (data/runway_index.dat) o, si no está, la que el piloto haya cargado a mano. */
+export function loadRunwayDb() {
+  if (mem) return Promise.resolve(mem);
+  if (!loading) {
+    loading = (async () => {
+      let raw = null;
+      try { const r = await fetch('data/runway_index.dat'); if (r.ok) raw = await r.text(); } catch { /* sin fichero incluido */ }
+      if (!raw || !raw.includes(';')) raw = await idbGet();
+      if (raw) { const p = parseRunwayIndex(raw); if (p.airports) { mem = p.db; meta = { airports: p.airports, count: p.count }; } }
+      loading = null;
+      return mem;
+    })();
+  }
+  return loading;
 }
 export const runwayMeta = () => meta;
 export const onRunwayDb = (f) => { subs.add(f); return () => subs.delete(f); };
