@@ -7,12 +7,14 @@ import { windComponents, runwayHeading } from '../calc.js';
 import { metarSource } from '../wx.js';
 import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
 import { sameRwy, atisWeather } from '../atis.js';
+import { getSign, setSign, signKey } from '../signature.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt, moraFt } from '../levels.js';
 import { lang } from '../i18n.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
+export function openBriefing() { tabSel = 'briefing'; }
 let tabSel = 'resumen'; // la pestaña elegida se recuerda mientras la EFB está abierta
 
 export function mount(root, ctx) {
@@ -161,7 +163,17 @@ export function mount(root, ctx) {
         h('span', {}, 'Salida ', h('b', {}, dep ? fmtZ(dep) : '–')),
         h('span', {}, 'Llegada ', h('b', {}, arrT ? fmtZ(arrT) : '–')),
         h('span', {}, 'Duración ', h('b', {}, ofp?.times?.eteS ? fmtDur(ofp.times.eteS) : '–')),
-        ofp?.distNm ? h('span', {}, 'Distancia ', h('b', {}, `${fmtNum(ofp.distNm)} NM`)) : null));
+        ofp?.distNm ? h('span', {}, 'Distancia ', h('b', {}, `${fmtNum(ofp.distNm)} NM`)) : null,
+        (refs.signChip = h('button', { class: 'fl-sign pend', type: 'button', onClick: () => goTab('briefing') }), paintSignChip(), refs.signChip)));
+  }
+
+  /** Estado de la firma del briefing, visible en todas las pestañas. */
+  function paintSignChip() {
+    const el = refs.signChip; if (!el) return;
+    const f = store.get().flight, sg = f?.ofp ? getSign(f) : null, en = lang === 'en';
+    el.className = `fl-sign ${sg ? 'ok' : 'pend'}`; el.hidden = !f?.ofp;
+    el.textContent = sg ? `${en ? 'Briefing signed' : 'Briefing firmado'} · ${dm(sg.at)}` : (en ? 'Briefing not signed' : 'Briefing sin firmar');
+    el.title = sg ? '' : (en ? 'Open the briefing and sign it' : 'Abre el briefing y fírmalo');
   }
 
   // ── Resumen ────────────────────────────────────────────────────────────────
@@ -778,20 +790,15 @@ export function mount(root, ctx) {
   const dm = (ms) => { const d = new Date(ms); return `${d.getUTCDate()} ${(lang === 'en' ? MONE : MON)[d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}Z`; };
   const worst = (a) => (a.includes('bad') ? 'bad' : a.includes('warn') ? 'warn' : 'ok');
 
-  // Firma del comandante: se guarda en este navegador, ligada a este plan.
-  const signKey = (flight) => `efb.sign.${flight.ofp?.callsign || flight.callsign || ''}.${flight.ofp?.times?.schedOut || flight.ofp?.generatedMs || ''}`;
-  const readSign = (flight) => { try { return JSON.parse(localStorage.getItem(signKey(flight)) || 'null'); } catch { return null; } };
-  const writeSign = (flight, v) => { try { if (v) localStorage.setItem(signKey(flight), JSON.stringify(v)); else localStorage.removeItem(signKey(flight)); return true; } catch { return false; } };
-
   function signBlock(flight, name, T) {
     const box = h('div', { class: 'pp-sign' });
     const draw = () => {
       clear(box);
-      const saved = readSign(flight);
+      const saved = getSign(flight);
       if (saved) {
         box.append(h('div', { class: 'pp-signed' }, h('img', { src: saved.img, alt: T('Firma del comandante', 'Captain signature') }),
           h('div', { class: 'pp-sline' }, h('span', {}, `${saved.name || name || ''}`), h('span', {}, `${T('Firmado', 'Signed')} ${dm(saved.at)}`))),
-          h('button', { class: 'pp-btn pp-noprint', type: 'button', onClick: () => { writeSign(flight, null); draw(); } }, T('Volver a firmar', 'Sign again')));
+          h('button', { class: 'pp-btn pp-noprint', type: 'button', onClick: () => { setSign(flight, null); paintSignChip(); draw(); } }, T('Volver a firmar', 'Sign again')));
         return;
       }
       const cv = h('canvas', { class: 'pp-pad', width: 1000, height: 220, 'aria-label': T('Espacio para firmar', 'Signature area') });
@@ -804,11 +811,11 @@ export function mount(root, ctx) {
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', up);
       const okBtn = h('button', { class: 'pp-btn primary', type: 'button', disabled: true, onClick: () => {
         if (!ink) return;
-        const ok = writeSign(flight, { img: cv.toDataURL('image/png'), at: Date.now(), name });
-        if (!ok) toast(T('No se pudo guardar la firma en este navegador', 'The signature could not be saved in this browser'), 'error');
+        setSign(flight, { img: cv.toDataURL('image/png'), at: Date.now(), name });
+        paintSignChip(); toast(T('Briefing firmado', 'Briefing signed'), 'ok');
         draw();
       } }, T('Firmar', 'Sign'));
-      box.append(h('div', { class: 'pp-padwrap' }, cv, h('span', { class: 'pp-x' }, '✕'), h('span', { class: 'pp-hint' }, T('Firma aquí con el dedo, el ratón o un lápiz', 'Sign here with your finger, mouse or stylus'))),
+      box.append(h('div', { class: 'pp-padwrap' }, cv, h('span', { class: 'pp-x' }, 'X'), h('span', { class: 'pp-hint' }, T('Firma aquí con el dedo, el ratón o un lápiz', 'Sign here with your finger, mouse or stylus'))),
         h('div', { class: 'pp-sline' }, h('span', {}, name || ''), h('span', {}, '')),
         h('div', { class: 'pp-actions pp-noprint' }, okBtn, h('button', { class: 'pp-btn', type: 'button', onClick: () => { ctx.clearRect(0, 0, cv.width, cv.height); ink = false; okBtn.disabled = true; } }, T('Borrar', 'Clear'))));
     };
@@ -824,7 +831,7 @@ export function mount(root, ctx) {
     const warns = [];
     const row = (...c) => h('tr', {}, c.map((x, i) => h('td', { class: i ? 'n' : '' }, x)));
     const table = (head, rows, cls) => h('table', { class: `pp-t ${cls || ''}` }, head ? h('thead', {}, h('tr', {}, head.map((x, i) => h('th', { class: i ? 'n' : '' }, x)))) : null, h('tbody', {}, rows));
-    const sec = (n, title, ...body) => h('section', { class: 'pp-sec' }, h('h3', {}, h('span', {}, n), title), ...body.filter(Boolean));
+    const sec = (n, title, ...body) => h('section', { class: 'pp-sec' }, h('h3', {}, title), ...body.filter(Boolean));
     const ac = o.aircraft || {}, bk = store.get().bookings || [];
     if (bk.length === 1 && bk[0].aircraft?.reg && ac.reg && bk[0].aircraft.reg !== ac.reg) warns.push(T(`La reserva de vAMSYS es con ${bk[0].aircraft.reg}, pero el plan se hizo con ${ac.reg}.`, `The vAMSYS booking is with ${bk[0].aircraft.reg}, but the plan was made with ${ac.reg}.`));
 
@@ -835,7 +842,7 @@ export function mount(root, ctx) {
     const wxRows = [], rawLines = [];
     for (const ap of airportsOf(flight)) {
       const m = wxCard(ap), info = rwyInfo(ap), rwy = info?.list?.[0] || ap.a?.rwy || '', raw = live?.metars?.[ap.icao] || ap.a?.metar;
-      if (!m) { wxRows.push(row(h('b', {}, ap.icao), '–', '–', '–', '–', '–', '–', '–')); continue; }
+      if (!m) { wxRows.push(row(h('b', {}, ap.icao), '–', '–', '–', '–', '–', '–', '–', '–')); continue; }
       const hdg = parseInt(rwy, 10) * 10, w = m.wind; let xw = null, tw = null;
       if (w && !w.vrb && Number.isFinite(hdg) && w.dir !== null) { const a = ((w.dir - hdg) * Math.PI) / 180; xw = Math.abs(Math.round(w.spd * Math.sin(a))); tw = Math.round(-w.spd * Math.cos(a)); }
       const gx = w?.gust && Number.isFinite(hdg) && w.dir !== null ? Math.abs(Math.round(w.gust * Math.sin(((w.dir - hdg) * Math.PI) / 180))) : null, worstX = Math.max(xw || 0, gx || 0);
@@ -844,10 +851,10 @@ export function mount(root, ctx) {
       if (m.category === 'IFR' || m.category === 'LIFR') warns.push(T(`${ap.icao}: condiciones ${m.category}.`, `${ap.icao}: ${m.category} conditions.`));
       const plan = ap.a?.atisLetter, cur = info?.code;
       if (plan && cur && plan !== cur) warns.push(T(`${ap.icao}: el ATIS ha pasado de ${plan} a ${cur} desde el plan.`, `${ap.icao}: ATIS changed from ${plan} to ${cur} since the plan.`));
-      wxRows.push(row(h('b', {}, ap.icao), rwy || '–', windTxt(m), visTxt(m), m.ceiling_ft === null || m.ceiling_ft === undefined ? '–' : fmtNum(m.ceiling_ft), m.temp === null ? '–' : `${m.temp}/${m.dew ?? '–'}`, m.qnh_hpa ? String(m.qnh_hpa) : '–', xw === null ? '–' : String(xw)));
+      wxRows.push(row(h('b', {}, ap.icao), rwy || '–', windTxt(m), visTxt(m), m.ceiling_ft === null || m.ceiling_ft === undefined ? '–' : fmtNum(m.ceiling_ft), m.temp === null ? '–' : `${m.temp}/${m.dew ?? '–'}`, m.qnh_hpa ? String(m.qnh_hpa) : '–', xw === null ? '–' : String(xw), tw === null ? '–' : tw >= 0 ? T(`cola ${tw}`, `tail ${tw}`) : T(`cara ${-tw}`, `head ${-tw}`)));
       if (raw) rawLines.push(h('div', {}, raw));
     }
-    const s2 = sec('2', T('METEOROLOGÍA', 'WEATHER'), table([T('Aeródromo', 'Airport'), T('Pista', 'Rwy'), T('Viento', 'Wind'), T('Visib.', 'Vis'), T('Techo ft', 'Ceiling ft'), T('T/Td °C', 'T/Td °C'), 'QNH', T('Cruz. kt', 'Xwind kt')], wxRows),
+    const s2 = sec('2', T('METEOROLOGÍA', 'WEATHER'), table([T('Aeródromo', 'Airport'), T('Pista', 'Rwy'), T('Viento', 'Wind'), T('Visib.', 'Vis'), T('Techo ft', 'Ceiling ft'), T('T/Td °C', 'T/Td °C'), 'QNH', T('Cruzado kt', 'Crosswind kt'), T('Cara/cola kt', 'Head/tail kt')], wxRows),
       rawLines.length ? h('div', { class: 'pp-raw' }, ...rawLines) : null);
 
     // 3. NOTAMs
@@ -878,7 +885,7 @@ export function mount(root, ctx) {
       wt.pax ? h('p', { class: 'pp-p' }, T(`${fmtNum(wt.pax)} pasajeros · carga ${fw(wt.cargo || 0)} ${fu}`, `${fmtNum(wt.pax)} passengers · cargo ${fw(wt.cargo || 0)} ${fu}`)) : null);
 
     // 6. Horas
-    const s6 = sec('6', T('HORAS (UTC)', 'TIMES (UTC)'), table(null, [row(T('Calzos fuera', 'Off-block'), t.estOut ?? t.schedOut ? fmtZ(t.estOut ?? t.schedOut) : '–'), row(T('Despegue', 'Takeoff'), t.estOff ? fmtZ(t.estOff) : '–'), row(T('Aterrizaje', 'Landing'), t.estOn ? fmtZ(t.estOn) : '–'),
+    const s6 = sec('6', T('HORAS ESTIMADAS (UTC)', 'ESTIMATED TIMES (UTC)'), table(null, [row(T('Calzos fuera', 'Off-block'), t.estOut ?? t.schedOut ? fmtZ(t.estOut ?? t.schedOut) : '–'), row(T('Despegue', 'Takeoff'), t.estOff ? fmtZ(t.estOff) : '–'), row(T('Aterrizaje', 'Landing'), t.estOn ? fmtZ(t.estOn) : '–'),
       row(T('Calzos dentro', 'On-block'), t.estIn ?? t.schedIn ? fmtZ(t.estIn ?? t.schedIn) : '–'), row(T('Tiempo en el aire', 'Time en route'), t.eteS ? fmtDur(t.eteS) : '–')]));
 
     // 7. Plan
@@ -889,8 +896,8 @@ export function mount(root, ctx) {
     const head = h('header', { class: 'pp-head' },
       h('div', {}, h('b', { class: 'pp-co' }, 'VIRTUAL AIR EUROPA'), h('small', {}, T('BRIEFING DE VUELO', 'FLIGHT BRIEFING'))),
       h('div', { class: 'pp-id' }, h('b', {}, o.callsign || flight.callsign || ''), h('span', {}, `${flight.dep.icao} → ${flight.arr.icao}`), date ? h('small', {}, dm(date)) : null));
-    const alert = warns.length ? h('div', { class: 'pp-warn' }, h('b', {}, T('AVISOS', 'WARNINGS')), ...warns.map((w) => h('div', {}, `▲ ${w}`))) : h('div', { class: 'pp-ok' }, T('Sin avisos.', 'No warnings.'));
-    const sign = h('section', { class: 'pp-sec pp-signsec' }, h('h3', {}, h('span', {}, '✍'), T('FIRMA DEL COMANDANTE', 'CAPTAIN SIGNATURE')),
+    const alert = warns.length ? h('div', { class: 'pp-warn' }, h('b', {}, T('AVISOS', 'WARNINGS')), ...warns.map((w) => h('div', {}, w))) : h('div', { class: 'pp-ok' }, T('Sin avisos.', 'No warnings.'));
+    const sign = h('section', { class: 'pp-sec pp-signsec' }, h('h3', {}, T('FIRMA DEL COMANDANTE', 'CAPTAIN SIGNATURE')),
       h('p', { class: 'pp-p' }, T('El comandante declara haber leído y comprendido este briefing antes de la salida.', 'The commander declares having read and understood this briefing before departure.')), signBlock(flight, name, T));
     return h('div', { class: 'stack' },
       h('article', { class: 'paper' }, head, alert, s1, s2, s3, s4, s5, s6, s7, sign),
@@ -988,8 +995,14 @@ export function mount(root, ctx) {
 
   const PHASE_ORDER = ['climb', 'cruise', 'descent'];
 
+  let warnedUnsigned = '';
   function updateLive() {
     const d = telemetry.data;
+    { const f = store.get().flight;
+      if (d && telemetry.status === 'live' && (d.gsKt || 0) > 8 && f?.ofp && !getSign(f) && warnedUnsigned !== signKey(f)) {
+        warnedUnsigned = signKey(f);
+        toast(lang === 'en' ? 'You are moving and the briefing is not signed. Open the Briefing tab to sign it.' : 'Te estás moviendo y el briefing no está firmado. Ábrelo en la pestaña Briefing para firmarlo.', 'error');
+      } }
     const on = d && telemetry.status === 'live' && route?.pts?.length > 1;
     const p = d && route?.pts?.length > 1 ? progress(route, d.lat, d.lon) : null;
     const ph = phaseInfo();

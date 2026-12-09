@@ -24,6 +24,7 @@ const DEFAULTS = {
   flight: null,             // vuelo actual normalizado (ver vamsys.js / simbrief.js)
   checklist: {},            // { [flightKey]: { [listId]: { [itemId]: true } } }
   cgLimits: {},             // { [tipoAeronave]: {fwd, aft} } límites de CG introducidos por el piloto
+  signs: {},                // { [flightKey|plan]: { at, name, img } } firmas del briefing
   demo: false,
 };
 
@@ -42,6 +43,7 @@ const state = {
   flight: saved.flight || null,
   checklist: saved.checklist || {},
   cgLimits: saved.cgLimits || {},
+  signs: saved.signs || {},
   demo: !!saved.demo,
   pilot: null,        // no se persiste (se vuelve a pedir a vAMSYS)
   bookings: [],       // idem
@@ -54,8 +56,8 @@ function flush() {
   clearTimeout(pending);
   pending = null;
   try {
-    const { settings, flight, checklist, cgLimits, demo } = state;
-    localStorage.setItem(KEY, JSON.stringify({ settings, flight, checklist, cgLimits, demo }));
+    const { settings, flight, checklist, cgLimits, signs, demo } = state;
+    localStorage.setItem(KEY, JSON.stringify({ settings, flight, checklist, cgLimits, signs, demo }));
   } catch { /* sin almacenamiento: la app sigue funcionando en memoria */ }
 }
 
