@@ -188,13 +188,14 @@ function takeoffScreen(flight, settings) {
     rtg: sel([['OPT', 'OPTIMUM'], ['TO', 'TO (26K)'], ['TO-1', 'TO-1 (24K)'], ['TO-2', 'TO-2 (22K)']], 'OPT'),
     flap: sel([['OPT', 'OPTIMUM'], [1, 'FLAP 1'], [5, 'FLAP 5'], [15, 'FLAP 15']], 'OPT'),
     ac: sel([['AUTO', 'AUTO'], ['ON', 'BLEEDS ON'], ['OFF', 'BLEEDS OFF']], 'AUTO'),
-    atm: sel([['ATM', 'ATM'], ['MAX', 'MAX']], 'ATM'),
+    atm: h('div', { class: 'opt-in opt-static', 'aria-disabled': 'true', title: T('Valor por defecto, no se puede cambiar', 'Default value, cannot be changed') }, 'MAX'), // ATM máximo: fijo, en blanco
     ic: sel([['OFF', 'NONE'], ['BAL', 'BALANCED'], ['MAX', 'MAX']], 'OFF'),
     rev: sel([['ON', 'ALL OP'], ['OFF', 'INOP']], 'ON'),
     ai: sel([['OFF', 'OFF'], ['ENG', 'ENGINE'], ['ENGWING', 'ENGINE + WING']], 'OFF'),
   };
   const planTora = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = tlr?.planned || o?.origin?.rwy || '', planElev = round(o?.origin?.elevFt);
-  const mode = () => S.atm.value;
+  let tmode = 'ATM'; // ATM = empuje reducido por temperatura asumida; FULL = empuje pleno
+  const mode = () => tmode;
   let icaoNow = () => planIcao;
   const usePr = () => (icaoNow() === planIcao && sameRwy(I.rwy.value, tlr?.planned || pr?.ident) ? pr : null);
   const res = h('div', { class: 'opt-res' });
@@ -208,7 +209,7 @@ function takeoffScreen(flight, settings) {
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
-    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, thrust: S.atm.value === 'MAX' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd });
+    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, thrust: tmode === 'FULL' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd });
     const ic = { OFF: 0, BAL: 3, MAX: 6 }[S.ic.value]; // improved climb: V2 mayor (aprox.)
     r.v1 += ic; r.vr += ic; r.v2 += ic;
     const mfra = Math.round((elev + 1000) / 100) * 100; // altitud mínima de retracción de flaps: 1000 ft AGL
@@ -277,12 +278,13 @@ function takeoffScreen(flight, settings) {
     row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, rowR('RTG', S.rtg), rowR('ATM', S.atm), rowR('FLAP', S.flap), rowR('A/C', S.ac), rowR('A/I', S.ai), rowR('I/C', S.ic), rowR('REV', S.rev));
   const slot = (title, tag, hint) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), h('p', {}, hint));
+  const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); calc(); } }, m)));
   const field = (label, ctl) => h('div', { class: 'opt-fld' }, h('small', {}, label), ctl);
   const col3 = h('div', { class: 'opt-col opt-side' },
     h('div', { class: 'opt-two' }, field(T('Peso de despegue:', 'Takeoff Weight:'), cell(I.w, u.toUpperCase())), field('CG(%):', cell(I.cg))),
     slot('ENGINE FAILURE PROCEDURE', 'EOSID', T('Se mostrará aquí cuando haya base de datos de procedimientos.', 'It will appear here once a procedure database is available.')),
     slot('NOISE ABATEMENT', 'NADP', T('Se mostrará aquí cuando haya base de datos de procedimientos.', 'It will appear here once a procedure database is available.')),
-    h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
+    h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));
   refreshRunway();
   updWind(); calc();
   return h('div', {}, shell(flight, 'takeoff', [col1, col2, col3], res, {

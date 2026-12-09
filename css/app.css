@@ -1276,3 +1276,8 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-slot-h small { color: #aeb7c6; font-size: 12px; letter-spacing: .05em; }
 .opt-slot-h em { font-style: normal; color: #6f7c93; font-size: 11px; border: 1px solid #34415a; border-radius: 999px; padding: 1px 8px; }
 .opt-slot p { margin: auto 0; color: #6f7c93; font-size: 13px; line-height: 1.45; }
+
+/* colores como en el OPT: verde = se puede editar, blanco = fijo, azul = activo */
+.opt-static { color: #fff !important; background: #30343c; border-color: #454a55; cursor: default; user-select: none; }
+.opt-toggle { border-color: #3a4a66; } .opt-toggle button { background: #1b2230; color: #4dff7a; }
+.opt-toggle button[aria-pressed="true"] { background: #2f6bff; color: #fff; }
