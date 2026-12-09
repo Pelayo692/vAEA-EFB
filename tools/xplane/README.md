@@ -20,3 +20,9 @@ Cada acción deja en `Output/AEA/ground_test.txt` (y en `Log.txt`) los datarefs 
 
 `PI_AEAGroundTest.py` abre un servidor local (`127.0.0.1:8765`) que solo acepta peticiones de la EFB (`pelayo692.github.io`) o de localhost.
 La EFB muestra la app **Zibo › Ground** (puertas, GPU, calzos, escalera, combustible, pushback). Debe usarse en el mismo ordenador que X-Plane.
+
+## Embarque (Zibo › Ground › Embarque)
+El plugin escribe él mismo la carga del Zibo (`laminar/B738/tab/zone1..5_payload`, `zone_cargo1/2_payload`) poco a poco:
+- Realista: 0,2 pasajeros/s (≈ 12/min), 4 kg/s de carga y 30 s de espera inicial. Rápido: ×6. Instantáneo: de golpe.
+- Cantidades: las del plan de SimBrief (pasajeros y bodegas = payload − pasajeros × peso por pasajero) o las que escribas.
+- Reparte pasajeros entre las 5 zonas según `laminar/B738/std_pax_num`, y la carga 45 % delantera / 55 % trasera.

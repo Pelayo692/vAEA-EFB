@@ -127,7 +127,7 @@ export function normalizeOfp(j) {
     },
     weights: {
       oew: num(pick(o, ['weights.oew'])), payload: num(pick(o, ['weights.payload'])),
-      pax: num(pick(o, ['weights.pax_count'])), bags: num(pick(o, ['weights.bag_count'])), cargo: num(pick(o, ['weights.cargo'])),
+      pax: num(pick(o, ['weights.pax_count'])), paxWeight: num(pick(o, ['weights.pax_weight'])), bagWeight: num(pick(o, ['weights.bag_weight'])), bags: num(pick(o, ['weights.bag_count'])), cargo: num(pick(o, ['weights.cargo'])),
       zfw: num(pick(o, ['weights.est_zfw'])), maxZfw: num(pick(o, ['weights.max_zfw'])),
       tow: num(pick(o, ['weights.est_tow'])), maxTow: num(pick(o, ['weights.max_tow_struct', 'weights.max_tow'])), maxTowLimit: num(pick(o, ['weights.max_tow'])),
       ldw: num(pick(o, ['weights.est_ldw'])), maxLdw: num(pick(o, ['weights.max_ldw'])),

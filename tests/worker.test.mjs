@@ -128,6 +128,7 @@ t('worker: ground — el plugin sube el estado y recibe las órdenes; la EFB las
   assert.equal((await efb('POST', { a: 'rm -rf' })).status, 400);
   assert.equal((await efb('POST', { a: 'door_open', door: 'X9' })).status, 400);
   assert.equal((await efb('POST', { a: 'fuel', kg: 99999 })).status, 400);
+  assert.equal((await efb('POST', { a: 'board', pax: 9999 })).status, 400);
   assert.equal((await efb('POST', { a: 'door_open', door: 'L1', extra: 1 })).status, 200);
   assert.equal((await efb('POST', { a: 'gpu' })).status, 200);
   const r = await (await plugin({ ok: true })).json();
@@ -147,4 +148,11 @@ t('worker: recuerda quién es el piloto y distingue un límite de vAMSYS de una 
   assert.equal((await worker.fetch(req('GET', 'good-dddddddddd'), e)).status, 502);
   globalThis.fetch = async () => new Response('{}', { status: 401 });
   assert.equal((await worker.fetch(req('GET', 'good-eeeeeeeeee'), e)).status, 401);
+});
+
+test('worker: cleanCmd de embarque limpia los campos', async () => {
+  const { cleanCmd } = await import('../worker/sync-worker.js');
+  assert.deepEqual(cleanCmd({ a: 'board', what: 'x', speed: 'zzz', pax: 150.4, cargo: 3000, extra: 1 }), { a: 'board', what: 'all', speed: 'real', pax: 150, cargo: 3000 });
+  assert.equal(cleanCmd({ a: 'board', pax: -3 }), null);
+  assert.deepEqual(cleanCmd({ a: 'board_stop' }), { a: 'board_stop' });
 });

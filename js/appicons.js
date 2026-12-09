@@ -10,7 +10,6 @@ const polar = (r, deg, cx = 32, cy = 32) => [cx + r * Math.cos((deg * Math.PI) /
 const ART = {
   // Avión en vuelo ascendente con su estela
   vuelo: () => [
-    el('circle', { cx: 46, cy: 19, r: 13, fill: Y, 'fill-opacity': '.95' }),
     el('path', { d: 'M9 53 C 14 36 26 22 47 13', fill: 'none', stroke: W, 'stroke-opacity': '.55', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6.5' }),
     el('path', { transform: `translate(4 3) ${rot(40)} scale(.9) translate(3.5 3.5)`, fill: W, d: 'M32 6 C34.4 6 35.8 7.8 35.8 10.2 L35.8 23 L55 34 L55 39.5 L35.8 34.2 L35.8 46.5 L41.8 51 L41.8 55.5 L32 52.6 L22.2 55.5 L22.2 51 L28.2 46.5 L28.2 34.2 L9 39.5 L9 34 L28.2 23 L28.2 10.2 C28.2 7.8 29.6 6 32 6 Z' }),
   ],
@@ -25,13 +24,13 @@ const ART = {
   ],
   // Nube de tormenta con rayo y lluvia
   tiempo: () => [
-    el('g', { opacity: '.93' },
-    el('circle', { cx: 21, cy: 30, r: 10, fill: '#f2f8ff' }),
-    el('circle', { cx: 34, cy: 24, r: 14, fill: '#f2f8ff' }),
-    el('circle', { cx: 46, cy: 32, r: 9, fill: '#f2f8ff' }),
-    el('rect', { x: 21, y: 30, width: 25, height: 10, fill: '#f2f8ff' })),
-    el('path', { d: 'M35 33 L25 49 L32.5 49 L28.5 61 L42 43 L34 43 L38 33 Z', fill: Y, stroke: '#f0a500', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }),
-    el('path', { d: 'M17 46 L14.5 52 M49 46 L46.5 52', stroke: W, 'stroke-opacity': '.85', 'stroke-width': 3.2, 'stroke-linecap': 'round' }),
+    el('circle', { cx: 42, cy: 23, r: 12.5, fill: Y }),
+    el('g', { opacity: '.9' },
+      el('circle', { cx: 20, cy: 40, r: 9, fill: '#f2f8ff' }),
+      el('circle', { cx: 31, cy: 35, r: 12, fill: '#f2f8ff' }),
+      el('circle', { cx: 45, cy: 42, r: 8.5, fill: '#f2f8ff' }),
+      el('rect', { x: 20, y: 40, width: 25, height: 9.5, fill: '#f2f8ff' })),
+    el('path', { d: 'M23 55 L21 60 M32 55 L30 60 M41 55 L39 60', stroke: W, 'stroke-opacity': '.8', 'stroke-width': 2.6, 'stroke-linecap': 'round' }),
   ],
   // Calculadora con pantalla y teclas
   calculos: (t) => [
@@ -53,7 +52,6 @@ const ART = {
   ],
   // Portapapeles con comprobaciones
   checklists: (t) => [
-    el('circle', { cx: 50, cy: 14, r: 9, fill: Y, 'fill-opacity': '.95' }),
     el('rect', { x: 11, y: 10, width: 42, height: 48, rx: 8, fill: W }),
     el('rect', { x: 22, y: 5, width: 20, height: 11, rx: 4.5, fill: t[1], stroke: W, 'stroke-width': 2.4 }),
     ...[0, 1, 2].flatMap((i) => [
@@ -91,7 +89,6 @@ const ART = {
   },
   // Engranaje
   ajustes: (t) => [
-    el('circle', { cx: 46, cy: 18, r: 10, fill: Y, 'fill-opacity': '.9' }),
     ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => el('rect', { x: 27.5, y: 6, width: 9, height: 12, rx: 3, fill: W, transform: rot(a) })),
     el('circle', { cx: 32, cy: 32, r: 19, fill: W }),
     el('circle', { cx: 32, cy: 32, r: 8.5, fill: t[1] }),

@@ -224,6 +224,7 @@ def snapshot():
 
 class PythonInterface:
     def XPluginStart(self):
+        self.bd = {'active': False, 'pax_t': 0, 'cargo_t': 0, 'speed': 'real', 'wait': 0.0, 'pf': 0.0, 't': time.time()}
         self.pending = None
         self.snaps = {}
         self.snapjob = None
@@ -356,7 +357,8 @@ class PythonInterface:
             'gpu': {'on': num(Z + 'fmod/gpu_deployed') > 0, 'avail': num(Z + 'gpu_available') > 0},
             'chocks': num(Z + 'fms/chock_status') > 0,
             'stairs': num(Z + 'airstairs_hide', d=1) == 0,
-            'asu': num(Z + 'engine/hide_asu', d=1) == 0,
+            'asu': num(Z + 'engine/engine_air_start') > 0 or num(Z + 'engine/hide_asu', d=1) == 0,
+            'board': self.board_state(),
             'fuel': {'total': round(num('sim/flightmodel/weight/m_fuel_total'), 1), 'left': round(num('sim/flightmodel/weight/m_fuel', 0), 1),
                      'center': round(num('sim/flightmodel/weight/m_fuel', 1), 1), 'right': round(num('sim/flightmodel/weight/m_fuel', 2), 1),
                      'req': round(num(Z + 'tab/req_fuel'), 1), 'truck': num(Z + 'fueltruck_hide', d=1) == 0},
@@ -367,7 +369,7 @@ class PythonInterface:
 
     def run_msg(self, msg):
         a = msg.get('a') if isinstance(msg, dict) else None
-        if not (a in ACTIONS or a in ('door_open', 'door_close', 'fuel')):
+        if not (a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop')):
             return
         try:
             if a in ACTIONS:
@@ -378,10 +380,147 @@ class PythonInterface:
                     self.cmdf(f"sim/flight_controls/{'door_open' if a == 'door_open' else 'door_close'}_{n}")()
             elif a == 'fuel':
                 self.fuel(max(0, min(float(msg.get('kg', 0)), 20800)))
+            elif a == 'board':
+                self.board_cmd(msg)
+            elif a == 'board_stop':
+                self.bd['active'] = False
             Shared.stats['last_cmd'] = {'a': a, 'door': msg.get('door'), 'at': time.time()}
             log(f'orden del EFB: {a} {msg.get("door", "")}')
         except Exception as e:
             log(f'orden del EFB fallida {a}: {e!r}')
+
+
+    # ---- embarque propio (pasajeros y bodegas) con tiempos realistas
+    BOARD_RATE = {'real': (0.2, 4.0, 30.0), 'fast': (1.2, 24.0, 5.0)}  # pax/s, kg/s, espera inicial (s)
+
+    def _zone_caps(self):
+        ref = xp.findDataRef(Z + 'std_pax_num')
+        caps = []
+        try:
+            if ref:
+                v = []
+                t = xp.getDataRefTypes(ref)
+                if t & xp.Type_IntArray:
+                    xp.getDatavi(ref, v, 0, 5)
+                else:
+                    xp.getDatavf(ref, v, 0, 5)
+                caps = [max(0, int(x)) for x in v]
+        except Exception:
+            caps = []
+        if len(caps) != 5 or sum(caps) == 0:
+            caps = [24, 30, 36, 36, 30]
+        return caps
+
+    def _getn(self, name, idx=None):
+        ref = xp.findDataRef(name)
+        if not ref:
+            return 0.0
+        try:
+            t = xp.getDataRefTypes(ref)
+            if idx is not None:
+                v = []
+                if t & xp.Type_FloatArray:
+                    xp.getDatavf(ref, v, idx, 1)
+                else:
+                    xp.getDatavi(ref, v, idx, 1)
+                return float(v[0])
+            return float(xp.getDataf(ref)) if t & xp.Type_Float else float(xp.getDatai(ref))
+        except Exception:
+            return 0.0
+
+    def _setn(self, name, val, idx=None):
+        ref = xp.findDataRef(name)
+        if not ref:
+            return
+        try:
+            t = xp.getDataRefTypes(ref)
+            if idx is not None:
+                if t & xp.Type_FloatArray:
+                    xp.setDatavf(ref, [float(val)], idx, 1)
+                else:
+                    xp.setDatavi(ref, [int(val)], idx, 1)
+            elif t & xp.Type_Float:
+                xp.setDataf(ref, float(val))
+            else:
+                xp.setDatai(ref, int(val))
+        except Exception as e:
+            log(f'no pude escribir {name}: {e!r}')
+
+    def board_now(self):
+        caps = self._zone_caps()
+        pax = sum(self._getn(Z + f'tab/zone{z}_payload', k) for z in range(1, 6) for k in range(3))
+        cargo = self._getn(Z + 'tab/zone_cargo1_payload') + self._getn(Z + 'tab/zone_cargo2_payload')
+        return int(round(pax)), cargo, sum(caps)
+
+    def board_state(self):
+        pax, cargo, cap = self.board_now()
+        b = self.bd
+        return {'pax': pax, 'cargo': round(cargo), 'paxMax': cap, 'cargoMax': self.CARGO_MAX, 'active': bool(b['active']),
+                'paxTarget': b['pax_t'], 'cargoTarget': b['cargo_t'], 'speed': b['speed'], 'wait': round(max(0.0, b['wait']))}
+
+    CARGO_MAX = 8500
+
+    def board_cmd(self, msg):
+        pax, cargo, cap = self.board_now()
+        what = msg.get('what', 'all')
+        b = self.bd
+        speed = msg.get('speed') if msg.get('speed') in ('real', 'fast', 'instant') else 'real'
+        if what in ('pax', 'all') and msg.get('pax') is not None:
+            b['pax_t'] = max(0, min(int(float(msg['pax'])), cap))
+        if what in ('cargo', 'all') and msg.get('cargo') is not None:
+            b['cargo_t'] = max(0, min(int(float(msg['cargo'])), self.CARGO_MAX))
+        if what == 'pax':
+            b['cargo_t'] = int(cargo)
+        elif what == 'cargo':
+            b['pax_t'] = pax
+        b['speed'] = speed
+        b['wait'] = 0.0 if speed == 'instant' else self.BOARD_RATE[speed][2]
+        b['active'] = True
+        b['t'] = time.time()
+        log(f"embarque: pax {pax}->{b['pax_t']} cargo {cargo:.0f}->{b['cargo_t']} ({speed})")
+
+    def board_step(self):
+        b = self.bd
+        now = time.time()
+        dt = min(5.0, max(0.0, now - b['t']))
+        b['t'] = now
+        if not b['active']:
+            return
+        pax, cargo, cap = self.board_now()
+        if b['wait'] > 0:
+            b['wait'] -= dt
+            return
+        if b['speed'] == 'instant':
+            npax, ncargo = b['pax_t'], float(b['cargo_t'])
+        else:
+            rp, rc, _ = self.BOARD_RATE[b['speed']]
+            b['pf'] += rp * dt
+            step = int(b['pf'])
+            b['pf'] -= step
+            npax = pax + min(step, b['pax_t'] - pax) if b['pax_t'] > pax else pax - min(step, pax - b['pax_t'])
+            dc = rc * dt
+            ncargo = min(b['cargo_t'], cargo + dc) if b['cargo_t'] > cargo else max(b['cargo_t'], cargo - dc)
+        if npax != pax:
+            caps = self._zone_caps()
+            tot = sum(caps)
+            zs = [npax * c // tot for c in caps]
+            rem = npax - sum(zs)
+            i = 0
+            while rem > 0:
+                if zs[i % 5] < caps[i % 5]:
+                    zs[i % 5] += 1
+                    rem -= 1
+                i += 1
+            for z in range(5):
+                for k in range(3):
+                    self._setn(Z + f'tab/zone{z + 1}_payload', zs[z] if k == 0 else 0, k)
+        if abs(ncargo - cargo) >= 1:
+            fwd = round(ncargo * 0.45)
+            self._setn(Z + 'tab/zone_cargo1_payload', fwd)
+            self._setn(Z + 'tab/zone_cargo2_payload', round(ncargo) - fwd)
+        if npax == b['pax_t'] and abs(ncargo - b['cargo_t']) < 1:
+            b['active'] = False
+            log('embarque terminado')
 
     # ---- acciones
     def cmdf(self, name):
@@ -425,6 +564,10 @@ class PythonInterface:
         msg = Shared.stats.pop('cloud_new', None)
         if msg:
             log('nube: ' + msg)
+        try:
+            self.board_step()
+        except Exception as e:
+            log(f'error de embarque: {e!r}')
         try:
             Shared.state = self.build_state()
         except Exception as e:

@@ -1138,3 +1138,13 @@ main.opening { animation: app-open .22s var(--ease); }
 /* Iconos de capas suaves y translúcidas */
 .app-icon .tile::before { background: radial-gradient(110% 70% at 30% 0%, rgba(255,255,255,.38), rgba(255,255,255,0) 60%), linear-gradient(to bottom, rgba(255,255,255,.1), rgba(0,0,0,.1)); }
 .app-icon .tile .art { filter: drop-shadow(0 3px 4px rgba(10,30,90,.28)); }
+
+/* Zibo › Ground: embarque */
+.gd-board { display: grid; gap: 12px; }
+.gd-bhead { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 4px; }
+.gd-bbtns { display: grid; gap: 10px; }
+.gd-bgo { display: flex; flex-wrap: wrap; gap: 8px; }
+.gd-lab { display: grid; gap: 4px; font-size: 13px; flex: 1; min-width: 110px; }
+.gd-seg { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.08); }
+.gd-seg button { flex: 1; border: 0; background: transparent; color: inherit; padding: 8px 6px; border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer; }
+.gd-seg button.on { background: var(--accent); color: #fff; }
