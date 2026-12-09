@@ -1305,3 +1305,8 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-row.rev { grid-template-columns: 1fr 56px; }
 .opt-sub, .opt-sub:empty { min-height: 16px; margin-top: 2px; }
 .opt-vs { border-left: 0; padding-left: 0; }
+
+/* OPT: columna central con el valor pegado a la derecha y el triángulo de elegir a la izquierda; sin línea entre la columna izquierda y la central */
+.opt-row.rev .opt-sel { background-position: 13px 55%, 18px 55%; padding-left: 34px; padding-right: 12px; text-align: right; text-align-last: right; }
+.opt-row.rev .opt-static { text-align: right; padding-right: 12px; }
+.opt-col:first-child { border-right: 0; }
