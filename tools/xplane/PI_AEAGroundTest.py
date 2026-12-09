@@ -462,6 +462,36 @@ class PythonInterface:
 
     CARGO_MAX = 8500
 
+
+    def _door_open(self, key):
+        return self._getn('737u/doors/' + DOOR_DR[key]) > 0.02
+
+    def _open_for(self, pax_work, cargo_work):
+        """Abre lo que hace falta para cargar: L1 y escalera para pasajeros, las dos bodegas para carga."""
+        opened = self.bd.setdefault('opened', set())
+        if pax_work:
+            if not self._door_open('L1'):
+                self.cmdf('sim/flight_controls/door_open_1')()
+                opened.add('L1')
+            if self._getn(Z + 'airstairs_hide') >= 1 and 'stairs' not in opened:
+                self.cmdf(Z + 'airstairs_toggle')()
+                opened.add('stairs')
+        if cargo_work:
+            for key, n in (('FwdCargo', 9), ('AftCargo', 10)):
+                if not self._door_open(key):
+                    self.cmdf(f'sim/flight_controls/door_open_{n}')()
+                    opened.add(key)
+
+    def _close_opened(self):
+        """Al terminar, cierra solo lo que abrió el embarque."""
+        opened = self.bd.get('opened') or set()
+        for key, n in (('L1', 1), ('FwdCargo', 9), ('AftCargo', 10)):
+            if key in opened:
+                self.cmdf(f'sim/flight_controls/door_close_{n}')()
+        if 'stairs' in opened and self._getn(Z + 'airstairs_hide') < 1:
+            self.cmdf(Z + 'airstairs_toggle')()
+        self.bd['opened'] = set()
+
     def board_cmd(self, msg):
         pax, cargo, cap = self.board_now()
         what = msg.get('what', 'all')
@@ -479,6 +509,7 @@ class PythonInterface:
         b['wait'] = 0.0 if speed == 'instant' else self.BOARD_RATE[speed][2]
         b['active'] = True
         b['t'] = time.time()
+        self._open_for(b['pax_t'] != pax, abs(b['cargo_t'] - cargo) >= 1)
         log(f"embarque: pax {pax}->{b['pax_t']} cargo {cargo:.0f}->{b['cargo_t']} ({speed})")
 
     def board_step(self):
@@ -522,6 +553,7 @@ class PythonInterface:
             self._setn(Z + 'tab/zone_cargo2_payload', round(ncargo) - fwd)
         if npax == b['pax_t'] and abs(ncargo - b['cargo_t']) < 1:
             b['active'] = False
+            self._close_opened()
             log('embarque terminado')
 
     # ---- acciones
