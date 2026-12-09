@@ -104,14 +104,14 @@ function diagram(r, { rwy, tora, cwy, swy, cond }) {
   const total = Math.max(tora + Math.max(cwy, swy), eo, ae, asd) * 1.02, X0 = 46, W = 520;
   const sx = (m) => X0 + (Math.min(m, total) / total) * W;
   const bar = (y, m, col, label) => `<line x1="${X0}" y1="${y}" x2="${sx(m)}" y2="${y}" stroke="${col}" stroke-width="3"/><line x1="${sx(m)}" y1="${y - 6}" x2="${sx(m)}" y2="${y + 6}" stroke="${col}" stroke-width="2"/><text x="${sx(m) - 6}" y="${y - 5}" fill="${col}" font-size="10" text-anchor="end">${label}</text>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150" role="img" aria-label="${T('Diagrama de pista', 'Runway diagram')}">
-    <rect x="${X0}" y="22" width="${(tora / total) * W}" height="110" fill="#4a4d52"/>
-    ${cwy > 0 ? `<rect x="${sx(tora)}" y="22" width="${(Math.min(cwy, total - tora) / total) * W}" height="110" fill="#2a3a52" opacity=".9"/>` : ''}
-    ${swy > 0 ? `<rect x="${sx(tora)}" y="22" width="${(Math.min(swy, total - tora) / total) * W}" height="110" fill="url(#hatch)" opacity=".7"/>` : ''}
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 96" role="img" aria-label="${T('Diagrama de pista', 'Runway diagram')}">
+    <rect x="${X0}" y="10" width="${(tora / total) * W}" height="76" fill="#4a4d52"/>
+    ${cwy > 0 ? `<rect x="${sx(tora)}" y="10" width="${(Math.min(cwy, total - tora) / total) * W}" height="76" fill="#2a3a52" opacity=".9"/>` : ''}
+    ${swy > 0 ? `<rect x="${sx(tora)}" y="10" width="${(Math.min(swy, total - tora) / total) * W}" height="76" fill="url(#hatch)" opacity=".7"/>` : ''}
     <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#d6b24a"/></pattern></defs>
-    <rect x="4" y="22" width="${X0 - 6}" height="110" fill="#d9dde3"/>
-    <text transform="translate(30 77) rotate(-90)" fill="#111" font-size="22" font-weight="700" text-anchor="middle">${esc(rwy) || '--'}</text>
-    ${bar(52, ae, '#31d36b', 'AE-GO')}${bar(77, eo, '#f04fd2', 'EO-GO')}${bar(102, asd, '#38c5f2', 'ACCEL-STOP')}
+    <rect x="4" y="10" width="${X0 - 6}" height="76" fill="#d9dde3"/>
+    <text transform="translate(30 48) rotate(-90)" fill="#111" font-size="20" font-weight="700" text-anchor="middle">${esc(rwy) || '--'}</text>
+    ${bar(28, ae, '#31d36b', 'AE-GO')}${bar(48, eo, '#f04fd2', 'EO-GO')}${bar(68, asd, '#38c5f2', 'ACCEL-STOP')}
   </svg>`;
   const m = (v) => `${fmtNum(v)} M`;
   const hw = r.head;
@@ -134,8 +134,8 @@ function takeoffScreen(flight, settings) {
   const I = {
     rwy: inp(tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wd: inp('', { type: 'number', ph: '°', w: '4.6em' }), ws: inp('', { type: 'number', ph: 'KT', w: '4.6em' }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
-    cg: inp(26, { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
+    wd: inp('', { type: 'number', ph: '°', w: '4.6em' }), ws: inp('', { type: 'number', ph: 'KT', w: '4.6em' }), oat: inp('', { type: 'number', w: '6.5em' }), qnh: inp('', { type: 'number', w: '6.5em' }),
+    cg: inp(26, { type: 'number', w: '6.5em' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }),
   };
   const S = {
@@ -212,7 +212,7 @@ function landingScreen(flight, settings, enroute) {
   const I = {
     rwy: inp(lr?.planned || o?.destination?.rwy || '', { upper: true, ph: '32L', w: '5.2em' }), elev: inp(round(o?.destination?.elevFt), { type: 'number', w: '6em' }),
     lda: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wd: inp('', { type: 'number', ph: '°', w: '4.6em' }), ws: inp('', { type: 'number', ph: 'KT', w: '4.6em' }), wg: inp('', { type: 'number', ph: 'G', w: '4em' }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
+    wd: inp('', { type: 'number', ph: '°', w: '4.6em' }), ws: inp('', { type: 'number', ph: 'KT', w: '4.6em' }), wg: inp('', { type: 'number', ph: 'G', w: '4em' }), oat: inp('', { type: 'number', w: '6.5em' }), qnh: inp('', { type: 'number', w: '6.5em' }),
     w: inp(weightIn(o?.weights?.ldw ?? null, o?.units || 'kg', u), { type: 'number' }),
   };
   const S = {
