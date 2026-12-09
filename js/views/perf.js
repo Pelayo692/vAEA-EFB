@@ -6,7 +6,7 @@ import { pUnit, weightOut, fmtNum } from '../fmt.js';
 import { fetchMetars, fetchAirportElevFt } from '../wx.js';
 import { parseMetar } from '../metar.js';
 import { lang } from '../i18n.js';
-import { loadRunwayDb, importRunwayFile, clearRunwayDb, onRunwayDb, runwayMeta, lookupRunway } from '../rwydb.js';
+import { loadRunwayDb, importRunwayFile, clearRunwayDb, onRunwayDb, runwayMeta, lookupRunway, matchRunway } from '../rwydb.js';
 import { computeTakeoff, computeLanding, vref40 } from '../opt.js';
 
 let RWY = null; // base de pistas cargada por el piloto (rwydb.js)
@@ -67,6 +67,7 @@ function dbStrip() {
     meta ? h('button', { type: 'button', class: 'opt-btn', onClick: () => clearRunwayDb() }, T('QUITAR', 'REMOVE')) : null, file);
 }
 
+const sameRwy = (a, b) => { const x = String(a || '').trim().toUpperCase(); return x === String(b || '').trim().toUpperCase() || matchRunway([x], b) === x; };
 const rwyOrder = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 const dbInfoText = (r, kind) => (r ? (kind === 'ldg' ? `LDA ${fmtNum(r.lda)} m` : `TORA ${fmtNum(r.tora)} · TODA ${fmtNum(r.toda)} · ASDA ${fmtNum(r.asda)} m`) + ` · ELEV ${fmtNum(r.elev)} ft · SLOPE ${r.slope > 0 ? '+' : ''}${r.slope}%` : '');
 
@@ -171,7 +172,7 @@ function takeoffScreen(flight, settings) {
   const planTora = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = tlr?.planned || o?.origin?.rwy || '', planElev = round(o?.origin?.elevFt);
   let mode = 'ATM';
   let icaoNow = () => planIcao;
-  const usePr = () => (icaoNow() === planIcao && I.rwy.value.trim().toUpperCase() === (tlr?.planned || pr?.ident) ? pr : null);
+  const usePr = () => (icaoNow() === planIcao && sameRwy(I.rwy.value, tlr?.planned || pr?.ident) ? pr : null);
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
   let last = null;
@@ -203,6 +204,7 @@ function takeoffScreen(flight, settings) {
   let rwyRec = null;
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
   const infoEl = h('div', { class: 'opt-dbinfo' });
+  const renamedTxt = () => (planRwy && icaoNow() === planIcao && I.rwy.value !== planRwy && sameRwy(I.rwy.value, planRwy) ? `${planRwy} → ${I.rwy.value} (${T('renumerada', 'renumbered')}) · ` : '');
   const rows = {};
   const dbAirport = () => RWY?.[icaoNow()] || null;
   const syncRwyUi = () => {
@@ -214,7 +216,7 @@ function takeoffScreen(flight, settings) {
       const list = Object.keys(ap).sort(rwyOrder);
       rwySel.replaceChildren(...list.map((k) => h('option', { value: k }, k)));
       const cur = I.rwy.value.trim().toUpperCase();
-      rwySel.value = list.includes(cur) ? cur : list[0];
+      rwySel.value = matchRunway(list, cur) || list[0];
       if (I.rwy.value !== rwySel.value) I.rwy.value = rwySel.value;
     }
   };
@@ -223,7 +225,7 @@ function takeoffScreen(flight, settings) {
     const keep = S.intx.value;
     S.intx.replaceChildren(h('option', { value: 'ALL' }, 'ALL'), ...(rwyRec?.intx || []).map((x) => h('option', { value: x.id }, `${x.id} · ${x.tora} m`)), ...(dbAirport() ? [] : [h('option', { value: 'MAN' }, T('OTRA (escribir longitud)', 'OTHER (type the length)'))]));
     S.intx.value = [...S.intx.options].some((o2) => o2.value === keep) ? keep : 'ALL';
-    infoEl.textContent = dbInfoText(rwyRec, 'tkof');
+    infoEl.textContent = renamedTxt() + dbInfoText(rwyRec, 'tkof');
   };
   const refreshRunway = () => { syncRwyUi(); buildIntx(); applyDb(); };
   const applyDb = () => {
@@ -280,7 +282,7 @@ function landingScreen(flight, settings, enroute) {
   };
   const planLda = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = lr?.planned || o?.destination?.rwy || '', planElev = round(o?.destination?.elevFt);
   let icaoNow = () => planIcao;
-  const usePr = () => (icaoNow() === planIcao && I.rwy.value.trim().toUpperCase() === (lr?.planned || pr?.ident) ? pr : null);
+  const usePr = () => (icaoNow() === planIcao && sameRwy(I.rwy.value, lr?.planned || pr?.ident) ? pr : null);
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
   let last = null;
@@ -307,6 +309,7 @@ function landingScreen(flight, settings, enroute) {
   };
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
   const infoEl = h('div', { class: 'opt-dbinfo' });
+  const renamedTxt = () => (planRwy && icaoNow() === planIcao && I.rwy.value !== planRwy && sameRwy(I.rwy.value, planRwy) ? `${planRwy} → ${I.rwy.value} (${T('renumerada', 'renumbered')}) · ` : '');
   const rows = {};
   const dbAirport = () => RWY?.[icaoNow()] || null;
   const applyDbL = () => {
@@ -318,12 +321,12 @@ function landingScreen(flight, settings, enroute) {
       const list = Object.keys(ap).sort(rwyOrder);
       rwySel.replaceChildren(...list.map((k) => h('option', { value: k }, k)));
       const cur = I.rwy.value.trim().toUpperCase();
-      rwySel.value = list.includes(cur) ? cur : list[0];
+      rwySel.value = matchRunway(list, cur) || list[0];
       if (I.rwy.value !== rwySel.value) I.rwy.value = rwySel.value;
     }
     const rec = lookupRunway(RWY, icaoNow(), I.rwy.value);
     if (rec) { I.lda.value = rec.lda; I.elev.value = rec.elev; I.slope.value = rec.slope; }
-    infoEl.textContent = dbInfoText(rec, 'ldg');
+    infoEl.textContent = renamedTxt() + dbInfoText(rec, 'ldg');
   };
   I.rwy.addEventListener('input', applyDbL);
   rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); });

@@ -59,3 +59,22 @@ export function lookupRunway(db, icao, rwy) {
   const r = db?.[String(icao || '').toUpperCase()]?.[String(rwy || '').toUpperCase()];
   return r || null;
 }
+
+const rwyParts = (id) => { const m = /^(\d{1,2})([LRC]?)$/i.exec(String(id || '').trim()); return m ? { n: parseInt(m[1], 10), s: m[2].toUpperCase() } : null; };
+/** Las pistas se renumeran con la deriva magnética (25R pasa a 24R): busca en `list` la pista equivalente a `ident`
+ *  (misma letra, número a ±2 o menos, cuenta circular de 36). Devuelve la propia si existe, o null si no hay equivalente. */
+export function matchRunway(list, ident) {
+  if (!list?.length) return null;
+  const want = String(ident || '').trim().toUpperCase();
+  if (list.includes(want)) return want;
+  const w = rwyParts(want);
+  if (!w) return null;
+  let best = null, bd = 99;
+  for (const id of list) {
+    const p = rwyParts(id);
+    if (!p || p.s !== w.s) continue;
+    const d = Math.min((p.n - w.n + 36) % 36, (w.n - p.n + 36) % 36);
+    if (d <= 2 && d < bd) { best = id; bd = d; }
+  }
+  return best;
+}

@@ -38,3 +38,14 @@ test('calibrado con el OPT real: 66 400 kg, flap 5, TO-1, tope de temperatura as
   assert.deepEqual([r.v1, r.vr, r.v2, r.sel], [145, 146, 149, 51]);
   assert.ok(Math.abs(r.n1 - 88.4) < 1);
 });
+
+import { matchRunway, parseRunwayIndex } from '../js/rwydb.js';
+test('pistas renumeradas por deriva magnética: 25R → 24R', () => {
+  const l = ['02', '06L', '06R', '20', '24L', '24R'];
+  assert.equal(matchRunway(l, '25R'), '24R'); assert.equal(matchRunway(l, '24R'), '24R'); assert.equal(matchRunway(l, '15'), null);
+  assert.equal(matchRunway(['36L', '18R'], '01L'), '36L'); // cuenta circular
+});
+test('runway_index: pistas con intersecciones', () => {
+  const p = parseRunwayIndex('ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE\r\nLEMD;14L;3502;3502;3502;3502;1998;0.49\r\nLEMD;14L_K3;3350;3350;3350;3350;1998;0.49\r\n');
+  assert.equal(p.db.LEMD['14L'].intx[0].id, 'K3'); assert.equal(p.db.LEMD['14L'].elev, 1998);
+});
