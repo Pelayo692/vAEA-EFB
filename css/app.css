@@ -1354,3 +1354,9 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-in[type=number] { -moz-appearance: textfield; appearance: textfield; }
 .opt-tw .opt-cell .opt-in, .opt-tw .opt-cell.has-unit .opt-in { padding-right: 1.85em; }
 .opt-tw .opt-cell.pct .opt-in { padding-right: 1.5em; }
+
+/* CALC más discreto (mismo color, algo más pequeño, sin brillo) y unidades de peso y CG en el lado izquierdo de la casilla */
+.opt-calcbtn { font-size: 13px; letter-spacing: .08em; padding: 6px 24px; box-shadow: none; }
+.opt-calcbtn.stale { box-shadow: none; }
+.opt-tw .opt-unit { left: 10px; right: auto; }
+.opt-tw .opt-cell .opt-in, .opt-tw .opt-cell.has-unit .opt-in, .opt-tw .opt-cell.pct .opt-in { padding-right: 12px; padding-left: 3.2em; }
