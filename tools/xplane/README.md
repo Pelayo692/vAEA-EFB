@@ -10,3 +10,8 @@ Solo lectura: no escribe nada en el simulador ni usa la red.
 6. Envía los dos archivos. Comparándolos se ve qué datarefs gobierna cada cosa.
 
 El registro del plugin está en `Log.txt` de X-Plane (busca "AEA Datarefs Dump").
+
+# Prueba de ground equipment (PI_AEAGroundTest.py)
+
+Menú `Plugins > AEA Ground test`. Solo escribe cuando eliges una opción (GPU, calzos, puertas, combustible, BetterPushback).
+Cada acción deja en `Output/AEA/ground_test.txt` (y en `Log.txt`) los datarefs antes y 1,5 s después.
