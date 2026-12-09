@@ -181,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self._send(400, {'error': 'JSON no válido'})
         a = msg.get('a')
-        if a in ACTIONS or a in ('door_open', 'door_close') or a == 'fuel':
+        if a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop'):
             Shared.inbox.put(msg)
             return self._send(200, {'queued': a})
         self._send(400, {'error': 'acción desconocida'})
