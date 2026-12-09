@@ -1370,3 +1370,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-col { gap: 3px; }
 .opt-row { min-height: 49px; }
 .opt-slot-v { min-height: 66px; }
+/* EOSID y NADP mínimamente más pequeños, con un poco más de margen vertical (el panel sigue acabando a la misma altura) */
+.opt-slot-v { min-height: 61.5px; }
+.opt-side { gap: 6px; }
