@@ -2,7 +2,7 @@
 import { svg } from './util.js';
 
 const W = '#ffffff';
-const el = (tag, attrs) => svg(tag, attrs);
+const el = (tag, attrs, ...kids) => svg(tag, attrs, ...kids);
 const rot = (deg, cx = 32, cy = 32) => `rotate(${deg} ${cx} ${cy})`;
 const polar = (r, deg, cx = 32, cy = 32) => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)];
 
@@ -63,20 +63,25 @@ const ART = {
     el('path', { d: 'M24 44 L32 50 L40 44', fill: 'none', stroke: t[1], 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
     el('path', { d: 'M24 51 L32 57 L40 51', fill: 'none', stroke: t[1], 'stroke-opacity': '.55', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
   ],
-  // Zibo: perfil de B737-800 con winglet, motor de bajos planos y calzos bajo las ruedas
-  zibo: (t) => [el('g', { transform: 'translate(0 -3.5)' },     el('path', { d: 'M27 39 L45 39 L55 48 L41 48 Z', fill: W, 'fill-opacity': '.8' }),
-    el('path', { d: 'M55 48 L55.6 40 L58 48 Z', fill: W, 'fill-opacity': '.8' }),
-    el('path', { d: 'M4 36 C4 31 9 28 16 28 L46 28 C49.5 28 51 26 52.6 22 L56.4 12.4 C57 11 58 10.6 59.4 10.6 L62 10.6 L59 31 C58.2 36 54 40.5 47 41 L15 41 C8 41 4 40 4 36 Z', fill: W }),
-    el('path', { d: 'M6.2 33.6 C6.7 31.6 8.8 30.4 11.6 30.4 L12.4 33.6 Z', fill: t[1] }),
-    ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => el('circle', { cx: 17 + i * 3.6, cy: 33.4, r: 1.05, fill: t[1], 'fill-opacity': '.75' })),
-    el('path', { d: 'M15.5 44.5 C15.5 41.8 17.6 40.6 21 40.6 H32 V48.4 H21 C17.6 48.4 15.5 47.2 15.5 44.5 Z', fill: W, stroke: t[1], 'stroke-width': 1.4 }),
-    el('ellipse', { cx: 17.4, cy: 44.5, rx: 1.9, ry: 3.4, fill: t[1] }),
-    el('path', { d: 'M12.5 41 V50.4 M38 41 V50.4', stroke: W, 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
-    el('circle', { cx: 12.5, cy: 51.4, r: 3, fill: W }), el('circle', { cx: 38, cy: 51.4, r: 3.4, fill: W }),
-    el('circle', { cx: 12.5, cy: 51.4, r: 1.1, fill: t[1] }), el('circle', { cx: 38, cy: 51.4, r: 1.3, fill: t[1] }),
-    el('path', { d: 'M3 55.6 H61', stroke: W, 'stroke-opacity': '.45', 'stroke-width': 2, 'stroke-linecap': 'round' }),
-    el('path', { d: 'M16 55 L16 51.6 L19.6 55 Z M34 55 L34 51.6 L30.4 55 Z', fill: '#ffd23f' }),
-  )],
+  // Zibo: B737-800 de perfil, tren recogido, despegando sobre la pista con el amanecer detrás
+  zibo: (t) => [
+    el('ellipse', { cx: 32, cy: 46, rx: 31, ry: 17, fill: '#ff9f43', 'fill-opacity': '.16' }),
+    el('ellipse', { cx: 32, cy: 47, rx: 19, ry: 9, fill: '#ffd23f', 'fill-opacity': '.2' }),
+    el('path', { d: 'M24 41 L40 41 L61 63 L3 63 Z', fill: W, 'fill-opacity': '.14' }),
+    el('path', { d: 'M32 43 V45.2 M32 47.6 V51 M32 54 V59 M32 62 V63.4', stroke: W, 'stroke-opacity': '.8', 'stroke-width': 1.6 }),
+    ...[[25.5, 42.4, 1], [38.5, 42.4, 1], [19.6, 49, 1.3], [44.4, 49, 1.3], [12.5, 58.2, 1.7], [51.5, 58.2, 1.7]].map(([x, y, r]) => el('circle', { cx: x, cy: y, r, fill: '#ffd23f' })),
+    el('g', { transform: 'translate(32 27) rotate(-8) scale(1.02) translate(-32 -28)' },
+      el('path', { d: 'M27 39 L45 39 L55 48 L41 48 Z', fill: W, 'fill-opacity': '.82' }),
+      el('path', { d: 'M55 48 L55.8 39.5 L58.4 48 Z', fill: W, 'fill-opacity': '.82' }),
+      el('path', { d: 'M4 36 C4 31 9 28 16 28 L46 28 C49.5 28 51 26 52.6 22 L56.4 12.4 C57 11 58 10.6 59.4 10.6 L62 10.6 L59 31 C58.2 36 54 40.5 47 41 L15 41 C8 41 4 40 4 36 Z', fill: W }),
+      el('path', { d: 'M5 37.2 C20 38.6 42 38.6 58.4 34.6 L58.8 32.4 C42 36.4 20 36.4 4.6 35 Z', fill: t[0] }),
+      el('path', { d: 'M6.2 33.2 C6.7 31.3 8.8 30.2 11.6 30.2 L12.4 33.2 Z', fill: t[1] }),
+      ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => el('circle', { cx: 17 + i * 3.6, cy: 33, r: 1, fill: t[1], 'fill-opacity': '.7' })),
+      el('path', { d: 'M15.5 44.5 C15.5 41.8 17.6 40.6 21 40.6 H32 V48.4 H21 C17.6 48.4 15.5 47.2 15.5 44.5 Z', fill: W, stroke: t[1], 'stroke-width': 1.4 }),
+      el('ellipse', { cx: 17.4, cy: 44.5, rx: 1.9, ry: 3.4, fill: t[1] }),
+      el('path', { d: 'M56 12 L60 12', stroke: '#ffd23f', 'stroke-width': 2, 'stroke-linecap': 'round' })),
+    el('path', { d: 'M3 28 H12 M1 33 H8', stroke: W, 'stroke-opacity': '.35', 'stroke-width': 1.6, 'stroke-linecap': 'round' }),
+  ],
   // Engranaje
   ajustes: (t) => [
     ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => el('rect', { x: 27.5, y: 6, width: 9, height: 12, rx: 3, fill: W, transform: rot(a) })),
