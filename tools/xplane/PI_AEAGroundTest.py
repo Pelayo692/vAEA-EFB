@@ -22,6 +22,7 @@ DOORS = Z + 'doors/status'
 
 # datarefs que se leen antes/después de cada acción
 WATCH = WATCH_U + [
+    Z + 'fwd_stairs_hide',
     Z + 'gpu_hide', Z + 'gpu_available', Z + 'fmod/gpu_deployed', 'sim/cockpit/electrical/gpu_on',
     Z + 'fms/chock_status', Z + 'fms/cones_hide', DOORS, Z + 'doors/lock',
     'sim/flightmodel2/misc/door_open_ratio', 'sim/cockpit2/switches/door_open_ratio',
@@ -119,6 +120,8 @@ class PythonInterface:
             ('Combustible: bajar a 6000 kg, gradual', lambda: self.fuel_gradual(6000)),
             ('BetterPushback: start', lambda: self.cmd('BetterPushback/start')),
             ('BetterPushback: stop', lambda: self.cmd('BetterPushback/stop')),
+            ('Puerta L1 vía iPad (efb[22]) = 1 (abrir)', lambda: self.efb(22, 1)),
+            ('Puerta L1 vía iPad (efb[22]) = 0 (cerrar)', lambda: self.efb(22, 0)),
             ('Instantánea A (antes de tocar en el iPad)', lambda: self.snap('A')),
             ('Instantánea B y comparar con A', lambda: self.snap('B')),
             ('Leer estado ahora', lambda: self.report('estado', snapshot(), None)),
@@ -161,6 +164,13 @@ class PythonInterface:
     def udoors(self, value, only=None):
         for d in (only or U_DOORS):
             set_int('737u/doors/' + d, value)
+
+    def efb(self, idx, value):
+        ref = xp.findDataRef(Z + 'efb')
+        if ref:
+            xp.setDatavi(ref, [int(value)], idx, 1)
+        else:
+            log('no existe laminar/B738/efb')
 
     def door1(self, idx, value):
         set_door(idx, value)
