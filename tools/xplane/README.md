@@ -26,4 +26,4 @@ El plugin escribe él mismo la carga del Zibo (`laminar/B738/tab/zone1..5_payloa
 - Realista: 0,2 pasajeros/s (≈ 12/min), 4 kg/s de carga y 30 s de espera inicial. Rápido: ×6. Instantáneo: de golpe.
 - Cantidades: las del plan de SimBrief (pasajeros y bodegas = payload − pasajeros × peso por pasajero) o las que escribas.
 - Reparte pasajeros entre las 5 zonas según `laminar/B738/std_pax_num`, y la carga 45 % delantera / 55 % trasera.
-- Al empezar abre la puerta L1 con la escalera (pasajeros) y las dos bodegas (carga), y cierra cada cosa en cuanto acaba su parte (primero L1 y escalera si terminan los pasajeros, o las bodegas si termina antes la carga).
+- Al empezar abre L1 con su escalera y L2 (el Zibo saca solo la escalera trasera al abrirse L2) para pasajeros, y las dos bodegas para carga; cierra cada grupo en cuanto termina su parte.

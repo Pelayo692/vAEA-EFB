@@ -27,7 +27,7 @@ DOOR_N = {'L1 delantera izq': 1, 'R1 delantera der': 5, 'L2 trasera izq': 4, 'R2
 
 WATCH = [
     Z + 'doors/status', Z + 'gpu_hide', Z + 'fmod/gpu_deployed', Z + 'fms/chock_status', Z + 'fms/cones_hide',
-    Z + 'airstairs_hide', Z + 'fwd_stairs_hide', Z + 'tab/req_fuel', Z + 'fueltruck/shift_z',
+    Z + 'airstairs_hide', Z + 'fwd_stairs_hide', Z + 'aft_stairs_hide', Z + 'tab/req_fuel', Z + 'fueltruck/shift_z',
     'sim/flightmodel/weight/m_fuel', 'sim/flightmodel/weight/m_fuel_total', 'sim/flightmodel/weight/m_total',
     'sim/cockpit/electrical/gpu_on', 'bp/started', 'bp/connected',
     Z + 'engine/hide_asu', Z + 'engine/engine_air_start', Z + 'engine/engine_air_starter', Z + 'asu_test',
@@ -358,6 +358,7 @@ class PythonInterface:
             'gpu': {'on': num(Z + 'fmod/gpu_deployed') > 0, 'avail': num(Z + 'gpu_available') > 0},
             'chocks': num(Z + 'fms/chock_status') > 0,
             'stairs': num(Z + 'airstairs_hide', d=1) == 0,
+            'stairsAft': num(Z + 'aft_stairs_hide', d=1) == 0,
             'asu': num(Z + 'engine/engine_air_start') > 0 or num(Z + 'engine/hide_asu', d=1) == 0,
             'asuRaw': {'hide': num(Z + 'engine/hide_asu', d=-1), 'start': num(Z + 'engine/engine_air_start', d=-1), 'starter': num(Z + 'engine/engine_air_starter', d=-1)},
             'board': self.board_state(),
@@ -473,6 +474,10 @@ class PythonInterface:
             if not self._door_open('L1'):
                 self.cmdf('sim/flight_controls/door_open_1')()
                 opened.add('L1')
+            if not self._door_open('L2'):
+                # el Zibo saca solo la escalera trasera al abrirse L2 (si los servicios de tierra están activos)
+                self.cmdf('sim/flight_controls/door_open_4')()
+                opened.add('L2')
             if self._getn(Z + 'airstairs_hide') >= 1 and 'stairs' not in opened:
                 self.cmdf(Z + 'airstairs_toggle')()
                 opened.add('stairs')
@@ -488,9 +493,12 @@ class PythonInterface:
         if 'pax' in which:
             if 'L1' in opened:
                 self.cmdf('sim/flight_controls/door_close_1')()
+            if 'L2' in opened:
+                self.cmdf('sim/flight_controls/door_close_4')()
             if 'stairs' in opened and self._getn(Z + 'airstairs_hide') < 1:
                 self.cmdf(Z + 'airstairs_toggle')()
             opened.discard('L1')
+            opened.discard('L2')
             opened.discard('stairs')
         if 'cargo' in which:
             for key, n in (('FwdCargo', 9), ('AftCargo', 10)):
