@@ -1,0 +1,88 @@
+// Despegue del 737-800 (CFM56-7B26), estilo OPT del Zibo/Boeing. Modelo APROXIMADO para volar con realismo:
+// no es certificable ni sustituye al OPT, a SimBrief TLR o al FCOM. Pesos en kg, distancias en m, velocidades en kt.
+import { densityAlt, isaTempC, windComponents, runwayHeading } from './calc.js';
+
+export const FLAPS = [1, 5, 15];
+export const THRUST = { TO: { label: 'TO (26K)', f: 1 }, 'TO-1': { label: 'TO-1 (24K)', f: 0.923 }, 'TO-2': { label: 'TO-2 (22K)', f: 0.846 } };
+
+const MTOW_REF = 79015;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/** Empuje disponible respecto al nominal de 26K (1 = pleno) a esa temperatura y altitud de presión. */
+export function thrustFactor(tempC, paFt) {
+  const flat = isaTempC(paFt) + 15; // temperatura hasta la que el motor da el empuje nominal
+  const t = tempC > flat ? 1 - 0.0085 * (tempC - flat) : 1;
+  return t * (1 - 0.011 * (paFt / 1000));
+}
+
+/** Distancia de despegue necesaria (m) con las condiciones dadas. */
+export function takeoffDistance({ wKg, flap, paFt, oat, head, wet, thr = 1 }) {
+  const flapK = { 1: 1.09, 5: 1, 15: 0.93 }[flap] ?? 1;
+  const isaDev = oat - isaTempC(paFt);
+  let d = 2250 * Math.pow(wKg / MTOW_REF, 2.1) * flapK * (1 + 0.075 * (paFt / 1000)) * (1 + 0.004 * Math.max(0, isaDev));
+  d *= 1 + 1.7 * (1 - clamp(thr, 0.5, 1)); // menos empuje, más carrera
+  d *= head >= 0 ? 1 - Math.min(0.012 * head, 0.12) : 1 + Math.min(0.03 * -head, 0.3);
+  if (wet) d *= 1.12;
+  return d;
+}
+
+/** Peso máximo (kg) que cabe en la pista con empuje dado (bisección). */
+export function limitWeight(p) {
+  let lo = 40000, hi = 90000;
+  if (takeoffDistance({ ...p, wKg: lo }) > p.runwayM) return lo;
+  for (let i = 0; i < 30; i += 1) { const m = (lo + hi) / 2; if (takeoffDistance({ ...p, wKg: m }) <= p.runwayM) lo = m; else hi = m; }
+  return lo;
+}
+
+export const n1Full = (tempC) => Math.min(104, 96.4 * Math.sqrt((tempC + 273.15) / 288.15));
+
+export function computeTakeoff(i) {
+  const { wKg, flap, oat, qnh, elevFt, runwayM, wet = false, cg = 26, thrust = 'AUTO', rwy = '', wd = NaN, ws = NaN, mtow = 79015 } = i;
+  const dd = densityAlt(elevFt, qnh, oat);
+  const hdg = runwayHeading(rwy);
+  const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
+  const headEff = wind.head >= 0 ? wind.head * 0.5 : wind.head * 1.5; // cara al 50 %, cola al 150 %
+  const base = { flap, paFt: dd.pa, oat, head: headEff, wet };
+  const thrFull = thrustFactor(oat, dd.pa);
+  const full = takeoffDistance({ ...base, wKg, thr: thrFull });
+  const limFull = limitWeight({ ...base, thr: thrFull, runwayM });
+  const overweight = wKg > Math.min(limFull, mtow);
+
+  // Empuje reducido: derate fijo (TO-1/TO-2) y/o temperatura asumida (flex): el menor empuje con el que sigue cabiendo
+  let derate = 'TO', sel = null, thr = thrFull, nominal = 1;
+  if (!overweight && thrust !== 'FULL') {
+    const options = thrust === 'AUTO' ? ['TO-2', 'TO-1', 'TO'] : [thrust];
+    for (const d of options) {
+      const f = THRUST[d].f;
+      let best = null;
+      for (let t = Math.ceil(oat) + (d === 'TO' ? 1 : 0); t <= Math.min(oat + 60, 68); t += 1) {
+        const th = Math.min(f, thrustFactor(t, dd.pa));
+        if (th < 0.75) break;
+        if (takeoffDistance({ ...base, wKg, thr: th }) <= runwayM * 0.98) best = { t, th }; else break;
+      }
+      if (d !== 'TO' && !best && takeoffDistance({ ...base, wKg, thr: Math.min(f, thrFull) }) <= runwayM * 0.98) best = { t: null, th: Math.min(f, thrFull) };
+      if (best) { derate = d; sel = best.t && best.t > oat ? best.t : null; thr = best.th; nominal = f; break; }
+    }
+  }
+  const mode = derate === 'TO' ? (sel ? 'TO' : 'TO') : `R-${derate}`;
+  const effThr = thr;
+  const n1 = derate === 'TO' && !sel ? n1Full(oat) : n1Full(sel ?? oat) * Math.pow(nominal, 0.4);
+
+  // Velocidades: V2 escala con √peso; V1 y VR cuelgan de V2 (referencia: 77 500 kg, flap 5 → 151 / 153 / 157)
+  const v2 = Math.round(clamp(157 * Math.sqrt(wKg / 77500) + ({ 1: 4, 5: 0, 15: -7 }[flap] ?? 0), 118, 175));
+  const vr = v2 - 4 - (flap === 15 ? 1 : 0);
+  let v1 = vr - 2;
+  if (wet) v1 -= 4;
+  if (effThr < 0.92) v1 -= 1; // empuje reducido: V1 algo menor por Vmcg
+  v1 = Math.round(clamp(v1, 105, vr));
+  const trim = Math.round(clamp(6.9 - (cg - 14) * 0.1167 - (flap === 15 ? 0.3 : 0), 2.5, 8.5) * 2) / 2;
+  return {
+    v1, vr, v2, flap, trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
+    reqM: Math.round(full), margin: Math.round(runwayM - full), limitKg: Math.round(limFull), overweight,
+    head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa), isaDev: Math.round(dd.dev),
+    accelFt: Math.round(elevFt + 1000), headEff: Math.round(headEff),
+  };
+}
+
+/** Vref40 aproximada con el peso de aterrizaje. */
+export const vref40 = (ldwKg) => Math.round(146 * Math.sqrt(ldwKg / 65000));

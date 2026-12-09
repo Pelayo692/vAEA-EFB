@@ -1159,3 +1159,14 @@ main.opening { animation: app-open .22s var(--ease); }
 .zb-lock .panel-b { align-items: center; padding: 28px 22px; }
 .zb-lock-ico { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, #3f8cff, #1b3fa0); }
 .zb-lock h2 { margin: 0; }
+
+/* Bug Card del despegue (estilo OPT) */
+.bugcard { background: #1f2430; color: #f2f4f8; border-radius: 14px; padding: 16px 18px; display: grid; gap: 12px; border: 1px solid #343b4b; }
+.bugcard small { display: block; color: #8e97a8; font-size: 12.5px; }
+.bugcard .bc-title { text-align: center; font-weight: 600; font-size: 17px; }
+.bugcard .bc-top { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bugcard .bc-big b { font-size: 34px; font-weight: 700; line-height: 1.1; } .bugcard .bc-big em, .bugcard .bc-mid em { font-style: normal; color: #aab2c2; font-size: 14px; font-weight: 500; margin-left: 5px; }
+.bugcard .bc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; padding-top: 10px; border-top: 1px solid #343b4b; }
+.bugcard .bc-mid b { font-size: 26px; font-weight: 650; }
+.bugcard .bc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; padding-top: 10px; border-top: 1px solid #343b4b; }
+.bugcard .bc-row b { font-size: 15px; font-weight: 600; } .bugcard .bad-t { color: #ff7b72; }

@@ -4,6 +4,7 @@ import * as C from '../calc.js';
 import { wUnit, pUnit, weightOut, fmtNum } from '../fmt.js';
 import { fetchMetars } from '../wx.js';
 import { parseMetar } from '../metar.js';
+import { computeTakeoff, vref40, FLAPS, THRUST } from '../opt.js';
 
 let PROFILES = null;
 async function profiles() {
@@ -21,22 +22,108 @@ export function mount(root, ctx) {
   const { store } = ctx;
   const view = h('div', { class: 'view' });
   root.append(view);
-  let active = 'pesos';
+  let active = 'despegue';
   let alive = true;
 
   const body = h('div', {});
   const draw = async () => {
     clear(body);
-    const t = { pesos: weightsTab, pista: runwayTab, descenso: descentTab, combustible: fuelTab, conversion: convertTab }[active];
+    const t = { despegue: takeoffTab, pesos: weightsTab, pista: runwayTab, descenso: descentTab, combustible: fuelTab, conversion: convertTab }[active];
     body.append(loading());
     const el = await t(store);
     if (!alive) return;
     clear(body); body.append(el);
   };
-  view.append(tabs([['pesos', 'Pesos y centrado'], ['pista', 'Pista y velocidades'], ['descenso', 'Descenso'], ['combustible', 'Combustible'], ['conversion', 'Conversiones']], active, (id) => { active = id; draw(); }), body);
+  view.append(tabs([['despegue', 'Despegue (OPT)'], ['pesos', 'Pesos y centrado'], ['pista', 'Pista y velocidades'], ['descenso', 'Descenso'], ['combustible', 'Combustible'], ['conversion', 'Conversiones']], active, (id) => { active = id; draw(); }), body);
   draw();
   const off = store.subscribe((_s, k) => { if (k.includes('flight')) draw(); });
   return () => { alive = false; off(); };
+}
+
+
+// ───────────────────────── Despegue (OPT) ─────────────────────────
+async function takeoffTab(store) {
+  const { flight, settings } = store.get();
+  const o = flight?.ofp;
+  const u = settings.weight;
+  const prof = (await profiles()).find((p) => p.type === 'B738');
+  const tlr = o?.tlr?.takeoff;
+  const pr = tlr?.runways?.find((r) => r.ident === tlr.planned) || tlr?.runways?.[0];
+  const tow0 = weightOut(o?.weights?.tow ?? null, o?.units || 'kg');
+  const flap0 = Number(String(pr?.flaps || '').replace(/\D/g, '')) || 5;
+  const q = (hpa) => (pUnit() === 'inhg' ? C.conv.hpaToInhg(hpa) : hpa);
+  const I = {
+    rwy: textInput(tlr?.planned || o?.origin?.rwy || '', { upper: true, maxlength: 3, placeholder: '36L' }),
+    avail: numInput(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : '')), elev: numInput(round(o?.origin?.elevFt)),
+    wd: numInput(''), ws: numInput(''), oat: numInput(''), qnh: numInput(''),
+    w: numInput(round(tow0)), cg: numInput(26),
+  };
+  const st = { flap: FLAPS.includes(flap0) ? flap0 : 5, thrust: 'AUTO', wet: false };
+  const out = h('div', { class: 'stack' });
+  const fmt = (v) => fmtNum(v);
+
+  function bugCard() {
+    clear(out);
+    const w = val(I.w), elev = val(I.elev), runway = val(I.avail), oat = val(I.oat), qv = val(I.qnh), cg = val(I.cg);
+    if (!ok(w, elev, runway, oat, qv)) { out.append(note('Rellena peso, pista (longitud), elevación, temperatura y QNH para ver la tarjeta de despegue.')); return; }
+    const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
+    const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
+    const r = computeTakeoff({ wKg, flap: st.flap, oat, qnh: hpa, elevFt: elev, runwayM: runway, wet: st.wet, cg: ok(cg) ? cg : 26, thrust: st.thrust, rwy: I.rwy.value, wd: val(I.wd), ws: val(I.ws), mtow: o?.weights?.maxTow ? weightOut(o.weights.maxTow, o.units || 'kg') && (o.units === 'lb' ? C.conv.lbToKg(o.weights.maxTow) : o.weights.maxTow) : prof?.mtow || 79015 });
+    const big = (label, value, unit) => h('div', { class: 'bc-big' }, h('small', {}, label), h('b', {}, value, unit ? h('em', {}, unit) : null));
+    const mid = (label, value, unit) => h('div', { class: 'bc-mid' }, h('small', {}, label), h('b', {}, value, unit ? h('em', {}, unit) : null));
+    const thrustName = r.derate === 'TO' ? (r.sel ? `FLEX ${r.sel}°` : 'TO') : `R-${r.derate}`;
+    out.append(h('section', { class: 'bugcard' },
+      h('div', { class: 'bc-title' }, `${flight?.dep?.icao || ''} ${I.rwy.value || ''}`.trim() || 'Bug Card'),
+      h('div', { class: 'bc-top' }, big('Empuje', thrustName), big(r.derate === 'TO' && !r.sel ? 'Pleno' : 'Reducido', fmt(r.n1 * 10 / 10) === '' ? '' : String(r.n1), '% N1')),
+      h('div', { class: 'bc-grid' },
+        mid('V1', String(r.v1), 'kt'), mid('Temp. asumida', r.sel ? String(r.sel) : '–', r.sel ? '°C' : ''),
+        mid('VR', String(r.vr), 'kt'), mid('Flap', String(r.flap)),
+        mid('V2', String(r.v2), 'kt'), mid('Trim', r.trim.toFixed(1)),
+        mid('Vref40', flight?.ofp?.weights?.ldw ? String(vref40(o.units === 'lb' ? C.conv.lbToKg(o.weights.ldw) : o.weights.ldw)) : '–', flight?.ofp?.weights?.ldw ? 'kt' : ''), mid('CG', ok(cg) ? fmt(cg) : '26', '% MAC')),
+      h('div', { class: 'bc-row' },
+        h('div', {}, h('small', {}, 'Viento'), h('b', {}, ok(val(I.ws)) ? `${r.head >= 0 ? 'cara' : 'cola'} ${fmt(Math.abs(r.head))} · cruzado ${fmt(Math.abs(r.cross))} kt` : 'sin dato')),
+        h('div', {}, h('small', {}, 'Temperatura / QNH'), h('b', {}, `${fmt(oat)} °C · ${pUnit() === 'inhg' ? fmt(qv, 2) : fmt(qv)}`)),
+        h('div', {}, h('small', {}, 'Peso'), h('b', {}, `${fmt(w)} ${u}`)),
+        h('div', {}, h('small', {}, 'Pista disponible'), h('b', {}, `${fmt(runway)} m`)),
+        h('div', {}, h('small', {}, 'Pista necesaria'), h('b', { class: r.margin < 0 ? 'bad-t' : '' }, `${fmt(r.reqM)} m`)),
+        h('div', {}, h('small', {}, 'Altura de aceleración'), h('b', {}, `${fmt(r.accelFt)} ft MSL`)))));
+    if (r.overweight) out.append(note(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmt(weightOut(r.limitKg, 'kg'))} ${u}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, 'bad'));
+    else out.append(note(`Margen de pista con empuje pleno: ${fmt(r.margin)} m. ${r.derate === 'TO' && !r.sel ? 'No hay margen para reducir empuje.' : 'Con el empuje reducido la carrera sube, pero sigue cabiendo con un 2 % de margen.'}`));
+    if (pr && pr.v1 && pr.vr && pr.v2) out.append(note(`SimBrief TLR para ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. Si tu OPT o el TLR dicen otra cosa, mandan ellos.`));
+    out.append(h('p', { class: 'muted' }, 'Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.'));
+  }
+
+  Object.values(I).forEach((el) => el.addEventListener('input', bugCard));
+  const fSeg = seg(FLAPS.map((f) => [f, `Flap ${f}`]), st.flap, (v) => { st.flap = Number(v); bugCard(); }, { label: 'Flap' });
+  const tSeg = seg([['AUTO', 'Auto'], ['FULL', 'Pleno'], ...Object.keys(THRUST).filter((k) => k !== 'TO').map((k) => [k, k])], st.thrust, (v) => { st.thrust = v; bugCard(); }, { label: 'Empuje' });
+  const wSeg = seg([['dry', 'Seca'], ['wet', 'Mojada']], 'dry', (v) => { st.wet = v === 'wet'; bugCard(); }, { label: 'Pista' });
+  const metarBtn = h('button', { class: 'btn', type: 'button', onClick: async () => {
+    const icao = flight?.dep?.icao;
+    if (!icao) { toast('No hay aeropuerto de salida en el vuelo actual', 'error'); return; }
+    metarBtn.disabled = true;
+    try {
+      const raw = (await fetchMetars([icao], true))[icao];
+      if (!raw) { toast(`Sin METAR de ${icao}`, 'error'); return; }
+      const m = parseMetar(raw);
+      if (m.wind && !m.wind.vrb) { I.wd.value = m.wind.dir ?? ''; I.ws.value = m.wind.spd; } else if (m.wind) { I.wd.value = ''; I.ws.value = m.wind.spd; }
+      if (m.qnh_hpa !== null) I.qnh.value = round(q(m.qnh_hpa), pUnit() === 'inhg' ? 2 : 0);
+      if (m.temp !== null) I.oat.value = m.temp;
+      bugCard(); toast(`Datos del METAR de ${icao} aplicados`, 'ok');
+    } catch { toast('No se pudo descargar el METAR', 'error'); } finally { metarBtn.disabled = false; }
+  } }, 'Rellenar con el METAR');
+  const f = (l, el, unit, hint) => field(l, el, { unit, hint });
+  bugCard();
+  return h('div', { class: 'stack' },
+    o ? note(`Peso, pista y flap vienen del plan de SimBrief (${flight.callsign}). Cámbialos para probar otros escenarios.`) : note('Sin plan de SimBrief: introduce los datos a mano.', 'warn'),
+    h('div', { class: 'row between' }, h('span'), metarBtn),
+    h('div', { class: 'grid two' },
+      h('div', { class: 'stack' },
+        panel('Pista y tiempo', h('div', { class: 'fields' }, f('Pista', I.rwy), f('Longitud disponible', I.avail, 'm'), f('Elevación', I.elev, 'ft'), f('Viento (dirección)', I.wd, '°'), f('Viento (velocidad)', I.ws, 'kt'), f('Temperatura', I.oat, '°C'), f('QNH', I.qnh, pUnit() === 'inhg' ? 'inHg' : 'hPa'))),
+        panel('Avión', h('div', { class: 'fields' }, f('Peso de despegue', I.w, u), f('CG', I.cg, '% MAC', 'Cópialo de tu hoja de carga o del FMC')),
+          )),
+      h('div', { class: 'stack' },
+        panel('Configuración', h('div', { class: 'stack' }, h('div', {}, h('small', { class: 'muted' }, 'Flap'), fSeg), h('div', {}, h('small', { class: 'muted' }, 'Empuje'), tSeg), h('div', {}, h('small', { class: 'muted' }, 'Pista'), wSeg))),
+        out)));
 }
 
 // ───────────────────────── Pesos y centrado ─────────────────────────
