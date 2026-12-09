@@ -1134,3 +1134,7 @@ main.opening { animation: app-open .22s var(--ease); }
 @media (min-width: 561px) {
   .app-grid { --tile: clamp(72px, 7.6vw, 100px); grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: var(--tile); gap: clamp(20px, 3vw, 48px); padding-top: 40px; padding-left: clamp(0px, 2vw, 40px); overflow-x: auto; scrollbar-width: none; }
 }
+
+/* Iconos de capas suaves y translúcidas */
+.app-icon .tile::before { background: radial-gradient(110% 70% at 30% 0%, rgba(255,255,255,.38), rgba(255,255,255,0) 60%), linear-gradient(to bottom, rgba(255,255,255,.1), rgba(0,0,0,.1)); }
+.app-icon .tile .art { filter: drop-shadow(0 3px 4px rgba(10,30,90,.28)); }

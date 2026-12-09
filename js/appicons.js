@@ -1,7 +1,8 @@
 // Dibujos de las aplicaciones (viewBox 64×64): formas blancas con detalles de color, para los iconos de inicio.
 import { svg } from './util.js';
 
-const W = '#ffffff';
+const W = 'url(#ag)'; // blanco "cristal": degradado suave de arriba (opaco) a abajo (translúcido)
+const Y = 'url(#ay)', R = 'url(#ar)', GR = 'url(#an)';
 const el = (tag, attrs, ...kids) => svg(tag, attrs, ...kids);
 const rot = (deg, cx = 32, cy = 32) => `rotate(${deg} ${cx} ${cy})`;
 const polar = (r, deg, cx = 32, cy = 32) => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)];
@@ -9,6 +10,7 @@ const polar = (r, deg, cx = 32, cy = 32) => [cx + r * Math.cos((deg * Math.PI) /
 const ART = {
   // Avión en vuelo ascendente con su estela
   vuelo: () => [
+    el('circle', { cx: 46, cy: 19, r: 13, fill: Y, 'fill-opacity': '.95' }),
     el('path', { d: 'M9 53 C 14 36 26 22 47 13', fill: 'none', stroke: W, 'stroke-opacity': '.55', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6.5' }),
     el('path', { transform: `translate(4 3) ${rot(40)} scale(.9) translate(3.5 3.5)`, fill: W, d: 'M32 6 C34.4 6 35.8 7.8 35.8 10.2 L35.8 23 L55 34 L55 39.5 L35.8 34.2 L35.8 46.5 L41.8 51 L41.8 55.5 L32 52.6 L22.2 55.5 L22.2 51 L28.2 46.5 L28.2 34.2 L9 39.5 L9 34 L28.2 23 L28.2 10.2 C28.2 7.8 29.6 6 32 6 Z' }),
   ],
@@ -18,16 +20,17 @@ const ART = {
     el('path', { d: 'M22 13.5 L42 20 L42 56 L22 49.5 Z', fill: W }),
     el('path', { d: 'M42 20 L57 14.5 L57 50.5 L42 56 Z', fill: W, 'fill-opacity': '.72' }),
     el('path', { d: 'M12 42 C 17 40 19 44 22 43 M42 30 C 47 33 52 29 54 31', fill: 'none', stroke: t[1], 'stroke-opacity': '.45', 'stroke-width': 2, 'stroke-linecap': 'round' }),
-    el('path', { d: 'M32 43 C25.5 35.5 23.5 31.5 23.5 27.5 A8.5 8.5 0 0 1 40.5 27.5 C40.5 31.5 38.5 35.5 32 43 Z', fill: '#f0483a', stroke: W, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }),
+    el('path', { d: 'M32 43 C25.5 35.5 23.5 31.5 23.5 27.5 A8.5 8.5 0 0 1 40.5 27.5 C40.5 31.5 38.5 35.5 32 43 Z', fill: R, stroke: W, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }),
     el('circle', { cx: 32, cy: 27.5, r: 3.4, fill: W }),
   ],
   // Nube de tormenta con rayo y lluvia
   tiempo: () => [
-    el('circle', { cx: 21, cy: 30, r: 10, fill: W }),
-    el('circle', { cx: 34, cy: 24, r: 14, fill: W }),
-    el('circle', { cx: 46, cy: 32, r: 9, fill: W }),
-    el('rect', { x: 21, y: 30, width: 25, height: 10, fill: W }),
-    el('path', { d: 'M35 33 L25 49 L32.5 49 L28.5 61 L42 43 L34 43 L38 33 Z', fill: '#ffd23f', stroke: '#f0a500', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }),
+    el('g', { opacity: '.93' },
+    el('circle', { cx: 21, cy: 30, r: 10, fill: '#f2f8ff' }),
+    el('circle', { cx: 34, cy: 24, r: 14, fill: '#f2f8ff' }),
+    el('circle', { cx: 46, cy: 32, r: 9, fill: '#f2f8ff' }),
+    el('rect', { x: 21, y: 30, width: 25, height: 10, fill: '#f2f8ff' })),
+    el('path', { d: 'M35 33 L25 49 L32.5 49 L28.5 61 L42 43 L34 43 L38 33 Z', fill: Y, stroke: '#f0a500', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }),
     el('path', { d: 'M17 46 L14.5 52 M49 46 L46.5 52', stroke: W, 'stroke-opacity': '.85', 'stroke-width': 3.2, 'stroke-linecap': 'round' }),
   ],
   // Calculadora con pantalla y teclas
@@ -35,13 +38,14 @@ const ART = {
     el('rect', { x: 13, y: 7, width: 38, height: 50, rx: 7, fill: W }),
     el('rect', { x: 18.5, y: 12.5, width: 27, height: 13, rx: 3.5, fill: t[1] }),
     el('rect', { x: 36, y: 17, width: 6.5, height: 3.4, rx: 1.7, fill: W, 'fill-opacity': '.9' }),
-    ...[0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => el('circle', { cx: 23 + c * 9, cy: 34 + r * 8.2, r: 3, fill: r === 2 && c === 2 ? '#f0483a' : t[1], 'fill-opacity': r === 2 && c === 2 ? 1 : '.85' }))),
+    ...[0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => el('circle', { cx: 23 + c * 9, cy: 34 + r * 8.2, r: 3, fill: r === 2 && c === 2 ? R : t[1], 'fill-opacity': r === 2 && c === 2 ? 1 : '.85' }))),
   ],
   // Carta de navegación: rosa de los vientos
   cartas: (t) => [
+    el('circle', { cx: 32, cy: 32, r: 26, fill: W, 'fill-opacity': '.22' }),
     el('circle', { cx: 32, cy: 32, r: 24, fill: 'none', stroke: W, 'stroke-width': 3.4 }),
     ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const [x1, y1] = polar(a % 90 === 0 ? 19 : 21, a); const [x2, y2] = polar(24, a); return el('line', { x1, y1, x2, y2, stroke: W, 'stroke-width': a % 90 === 0 ? 3.4 : 2, 'stroke-linecap': 'round' }); }),
-    el('path', { d: 'M32 10 L38.5 32 L32 28 L25.5 32 Z', fill: '#f0483a' }),
+    el('path', { d: 'M32 10 L38.5 32 L32 28 L25.5 32 Z', fill: R }),
     el('path', { d: 'M32 54 L25.5 32 L32 36 L38.5 32 Z', fill: W }),
     el('path', { d: 'M10 32 L32 25.5 L28 32 L32 38.5 Z', fill: W, 'fill-opacity': '.8' }),
     el('path', { d: 'M54 32 L32 38.5 L36 32 L32 25.5 Z', fill: W, 'fill-opacity': '.8' }),
@@ -49,10 +53,11 @@ const ART = {
   ],
   // Portapapeles con comprobaciones
   checklists: (t) => [
+    el('circle', { cx: 50, cy: 14, r: 9, fill: Y, 'fill-opacity': '.95' }),
     el('rect', { x: 11, y: 10, width: 42, height: 48, rx: 8, fill: W }),
     el('rect', { x: 22, y: 5, width: 20, height: 11, rx: 4.5, fill: t[1], stroke: W, 'stroke-width': 2.4 }),
     ...[0, 1, 2].flatMap((i) => [
-      el('path', { d: `M18.5 ${28 + i * 10} l3.6 3.8 7-8.4`, fill: 'none', stroke: i === 2 ? '#c9d2dc' : '#17b26a', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+      el('path', { d: `M18.5 ${28 + i * 10} l3.6 3.8 7-8.4`, fill: 'none', stroke: i === 2 ? '#c9d2dc' : GR, 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
       el('rect', { x: 35, y: 26 + i * 10, width: 12, height: 4.4, rx: 2.2, fill: t[1], 'fill-opacity': i === 2 ? '.2' : '.45' }),
     ]),
   ],
@@ -81,11 +86,12 @@ const ART = {
       el('ellipse', { cx: 44.4, cy: 25.4, rx: 2.1, ry: 1.5, fill: t[1] }), el('ellipse', { cx: 19.6, cy: 25.4, rx: 2.1, ry: 1.5, fill: t[1] }),
       el('path', { d: 'M32 15 V58', stroke: t[1], 'stroke-opacity': '.18', 'stroke-width': 1 }),
       el('path', { d: `M${32 + 3.6} 25 L${32 + 27} 39.6 M${32 - 3.6} 25 L${32 - 27} 39.6`, stroke: t[1], 'stroke-opacity': '.2', 'stroke-width': 1 }),
-      el('rect', { x: 30.9, y: 3.2, width: 2.2, height: 1.6, rx: .8, fill: '#ffd23f' }),
+      el('rect', { x: 30.9, y: 3.2, width: 2.2, height: 1.6, rx: .8, fill: Y }),
     ];
   },
   // Engranaje
   ajustes: (t) => [
+    el('circle', { cx: 46, cy: 18, r: 10, fill: Y, 'fill-opacity': '.9' }),
     ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => el('rect', { x: 27.5, y: 6, width: 9, height: 12, rx: 3, fill: W, transform: rot(a) })),
     el('circle', { cx: 32, cy: 32, r: 19, fill: W }),
     el('circle', { cx: 32, cy: 32, r: 8.5, fill: t[1] }),
@@ -95,5 +101,7 @@ const ART = {
 
 export function appArt(id, tint) {
   const parts = (ART[id] || ART.vuelo)(tint);
-  return svg('svg', { viewBox: '0 0 64 64', class: 'art', 'aria-hidden': 'true' }, parts);
+  const grad = (i, a, b, o) => el('linearGradient', { id: i, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 0, y2: 64 }, el('stop', { offset: 0, 'stop-color': a, 'stop-opacity': o ? .92 : 1 }), el('stop', { offset: 1, 'stop-color': b, 'stop-opacity': o ? .78 : 1 }));
+  const defs = el('defs', {}, grad('ag', '#ffffff', '#e4efff', 'o'), grad('ay', '#ffd75a', '#ff9d1c'), grad('ar', '#ff7a5c', '#e8392f'), grad('an', '#5fe39a', '#16a860'));
+  return svg('svg', { viewBox: '0 0 64 64', class: 'art', 'aria-hidden': 'true' }, [defs, ...parts]);
 }
