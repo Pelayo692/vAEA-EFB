@@ -4,6 +4,7 @@ import { panel, note } from '../ui.js';
 import { watchXPlane, sendXPlane } from '../xplane.js';
 import { lang } from '../i18n.js';
 import { weightOut, wUnit } from '../fmt.js';
+import { store } from '../store.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const kg = (v) => `${Math.round(v).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} kg`;
@@ -188,6 +189,18 @@ export function buildGround(flight) {
     b.active ? h('div', { class: 'gd-truck' }, `${T('Embarcando…', 'Boarding…')} ${eta(b)}`) : h('div', { class: 'muted' }, T('Parado.', 'Idle.')));
   refs.paintBoard = paintBoard;
 
+  // ── Plan en el tablet del Zibo (UPLINK): el plugin deja el plan de SimBrief listo para pulsar UPLINK
+  refs.upState = h('div', { class: 'muted gd-fsub' });
+  const sendUplink = () => {
+    const user = (store.get().settings.simbriefUser || '').trim();
+    if (!user) { toast(T('Pon tu usuario o ID de SimBrief en Ajustes.', 'Set your SimBrief username or ID in Settings.'), 'error'); return; }
+    act({ a: 'uplink', user }, T('Preparando el plan para el Zibo…', 'Preparing the plan for the Zibo…'));
+  };
+  refs.paintUplink = (u) => {
+    refs.upState.textContent = u?.state && u.state !== 'idle' ? u.msg || '' : T('Sin enviar todavía.', 'Not sent yet.');
+    refs.upState.className = `gd-fsub ${u?.state === 'ok' ? 'gd-ok-txt' : u?.state === 'error' ? 'gd-err-txt' : 'muted'}`;
+  };
+
   const side = h('div', { class: 'gd-side stack' },
     panel(T('Combustible', 'Fuel'), h('div', { class: 'stack' },
       refs.fuelTxt, refs.fuelBar, refs.fuelSub,
@@ -195,6 +208,9 @@ export function buildGround(flight) {
         ? h('button', { class: 'btn primary', type: 'button', onClick: () => { refs.custom.value = String(shown(planKg)); act({ a: 'fuel', kg: planKg }, T('Camión pedido con el combustible del plan.', 'Truck requested with the planned fuel.')); } }, `${T('Combustible del plan', 'Planned fuel')} · ${kg(planKg)}`)
         : h('p', { class: 'muted' }, T('Sin plan de SimBrief no hay cantidad predeterminada.', 'Without a SimBrief plan there is no default amount.')),
       h('div', { class: 'gd-custom' }, refs.custom, h('span', { class: 'gd-unit' }, unit), h('button', { class: 'btn', type: 'button', onClick: requestCustom }, T('Pedir esta cantidad', 'Request this amount'))))),
+    panel(T('Plan en el tablet del Zibo', 'Plan on the Zibo tablet'), h('div', { class: 'stack' },
+      h('p', { class: 'muted' }, T('Envía el plan de SimBrief al Zibo y, dentro del avión, pulsa UPLINK en el tablet o en el FMC.', 'Send the SimBrief plan to the Zibo, then press UPLINK on the tablet or the FMC inside the aircraft.')),
+      h('button', { class: 'btn primary', type: 'button', onClick: sendUplink }, T('Enviar plan al Zibo', 'Send plan to the Zibo')), refs.upState)),
     panel(T('Embarque', 'Boarding'), h('div', { class: 'stack' }, refs.bState, refs.bSpeed, refs.bBtns)),
     panel(T('Pushback', 'Pushback'), h('div', { class: 'gd-pb' },
       h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'pb_planner' }) }, T('Planificar', 'Plan')),
@@ -237,6 +253,7 @@ export function buildGround(flight) {
     refs.txtL.textContent = kg(f.left); refs.txtR.textContent = kg(f.right); refs.txtC.textContent = f.center > 1 ? kg(f.center) : '';
     refs.fuelTxt.replaceChildren(h('b', {}, kg(f.total)), f.req > 0 ? h('span', { class: 'muted' }, ` → ${kg(f.req)} ${T('pedidos', 'requested')}`) : '', f.truck ? h('span', { class: 'gd-truck' }, ` · ${T('camión en el avión', 'truck at the aircraft')}`) : '');
     if (s.board) refs.paintBoard(s.board);
+    refs.paintUplink(s.uplink);
     refs.fuelBar.firstChild.style.width = `${Math.min(100, (f.total / TOTAL_MAX) * 100)}%`;
     refs.fuelBar.lastChild.style.left = f.req > 0 ? `${Math.min(100, (f.req / TOTAL_MAX) * 100)}%` : '-10px';
     refs.fuelSub.textContent = `${T('Peso total', 'Gross weight')} ${kg(s.weight)}`;

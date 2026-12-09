@@ -1147,3 +1147,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .gd-seg button.on { background: var(--accent); color: #fff; }
 
 .gd-eq.gd-static { cursor: default; pointer-events: none; }
+
+.gd-ok-txt { color: var(--ok); }
+.gd-err-txt { color: var(--danger, #c0392b); }

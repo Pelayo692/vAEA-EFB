@@ -17,6 +17,7 @@ import re
 import threading
 import time
 import urllib.request
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from XPPython3 import xp
@@ -128,6 +129,77 @@ class CloudLink(threading.Thread):
             wait = 1.0 if watch else 10.0
 
 
+
+# ── UPLINK del tablet del Zibo (b738x.xml). Idea y formato del plugin SimBrief2Zibo de Antonio Golfari (BSD-3-Clause);
+#    esta es una reescritura propia y reducida: sin rutas CO ROUTE, D-ATIS ni PDF.
+UPLINK_DROP = ('fetch', 'aircraft', 'times', 'impacts', 'crew', 'notams', 'weather', 'sigmets', 'tracks', 'database_updates', 'files', 'images',
+               'links', 'prefile', 'vatsim_prefile', 'ivao_prefile', 'pilotedge_prefile', 'poscon_prefile', 'map_data')
+USER_RE = re.compile(r'^[A-Za-z0-9_.-]{1,40}$')
+
+
+def _descent_winds(source, layout):
+    """Vientos de descenso: dependen del formato (layout) del OFP. Si no se reconocen se dejan en blanco."""
+    try:
+        if any(k in layout for k in ('RYR', 'LIDO', 'THY', 'ACA')):
+            text = source.split('DESCENT')[1].split('\n\n')[0]
+            return [tuple(l.split()[-3:]) for l in text.split('\n')[1:] if l.strip()]
+        if layout == 'KLM':
+            text = source.split('CRZ ALT')[1].split('DEFRTE')[0]
+            return [(*l.split()[-2:], '+15') for l in text.replace('FL', '').split('\n')[:3]]
+    except Exception:
+        pass
+    return [('', '', '')] * 5
+
+
+def build_uplink(xml_text, out_dir):
+    """Convierte el OFP de SimBrief en el b738x.xml que lee el UPLINK del Zibo. Devuelve un resumen."""
+    data = ET.fromstring(xml_text)
+    for tag in UPLINK_DROP:
+        for el in data.findall(tag):
+            data.remove(el)
+    for tag in ('origin', 'destination', 'alternate'):
+        el = data.find(tag)
+        if el is not None:
+            for sub in list(el):
+                if sub.tag in ('taf', 'notam'):
+                    el.remove(sub)
+    layout = (data.findtext('params/ofp_layout') or '').strip()
+    dest = (data.findtext('destination/icao_code') or '').strip()
+    orig = (data.findtext('origin/icao_code') or '').strip()
+    fixes = data.findall('navlog/fix')
+    try:
+        if fixes and (fixes[-1].findtext('ident') or '') == dest:
+            isa = int(fixes[-1].findtext('oat_isa_dev'))
+        else:
+            isa = int(data.findtext('general/avg_temp_dev'))
+    except (TypeError, ValueError):
+        isa = 0
+    metar = (data.findtext('destination/metar') or '').split()
+    if metar:
+        metar = metar[1:]
+        if metar:
+            metar[0] = metar[0].replace('Z', ' ')
+    plan = data.find('text/plan_html')
+    if plan is None:
+        raise ValueError('el OFP no trae plan_html')
+    winds = _descent_winds(plan.text or '', layout)
+    plan.text = (
+        '<div style="line-height:14px;font-size:13px"><pre><!--BKMK///OFP///0--><!--BKMK///Summary and Fuel///1--><b>[ OFP ]\n'
+        + '-' * 68 + '</b>\nOFP 1\n\n'
+        + f"AVG ISA       {'M' if isa < 0 else 'P'}{abs(isa):03d}\n\n"
+        + '<h2 style="page-break-after: always;"> </h2><!--BKMK///Wind Information///1-->' + '-' * 68 + '\n WIND INFORMATION \nDESCENT\n'
+        + '\n'.join(' '.join(w) for w in winds) + '\n\n'
+        + '<h2 style="page-break-after: always;"> </h2><!--BKMK///Airport WX List///0--><b>[ Airport WX List ]\n' + '-' * 68
+        + f"</b>\nDestination:\n{dest}\nSA  {' '.join(metar)}\n")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ET.ElementTree(data).write(out_dir / 'b738x.xml', encoding='utf-8', xml_declaration=True)
+    w = data.find('weights')
+    g = (lambda k: (w.findtext(k) if w is not None else None) or '?')
+    return {'origin': orig, 'destination': dest, 'callsign': data.findtext('atc/callsign') or '', 'units': data.findtext('params/units') or '',
+            'pax': g('pax_count_actual'), 'cargo': g('cargo'), 'zfw': g('est_zfw'), 'tow': g('est_tow'), 'layout': layout,
+            'winds': any(any(c for c in x) for x in winds)}
+
+
 class Shared:
     """Estado compartido entre el hilo del servidor y el bucle de X-Plane (la API de X-Plane solo se toca desde el bucle)."""
     state = {'ok': False}
@@ -181,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self._send(400, {'error': 'JSON no válido'})
         a = msg.get('a')
-        if a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop'):
+        if a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink'):
             Shared.inbox.put(msg)
             return self._send(200, {'queued': a})
         self._send(400, {'error': 'acción desconocida'})
@@ -225,6 +297,7 @@ def snapshot():
 
 class PythonInterface:
     def XPluginStart(self):
+        self.up = {'state': 'idle'}
         self.bd = {'active': False, 'pax_t': 0, 'cargo_t': 0, 'speed': 'real', 'wait': 0.0, 'pf': 0.0, 't': time.time()}
         self.pending = None
         self.snaps = {}
@@ -362,6 +435,7 @@ class PythonInterface:
             'asu': num(Z + 'engine/engine_air_start') > 0 or num(Z + 'engine/hide_asu', d=1) == 0,
             'asuRaw': {'hide': num(Z + 'engine/hide_asu', d=-1), 'start': num(Z + 'engine/engine_air_start', d=-1), 'starter': num(Z + 'engine/engine_air_starter', d=-1)},
             'board': self.board_state(),
+            'uplink': self.uplink_state(),
             'fuel': {'total': round(num('sim/flightmodel/weight/m_fuel_total'), 1), 'left': round(num('sim/flightmodel/weight/m_fuel', 0), 1),
                      'center': round(num('sim/flightmodel/weight/m_fuel', 1), 1), 'right': round(num('sim/flightmodel/weight/m_fuel', 2), 1),
                      'req': round(num(Z + 'tab/req_fuel'), 1), 'truck': num(Z + 'fueltruck_hide', d=1) == 0},
@@ -372,7 +446,7 @@ class PythonInterface:
 
     def run_msg(self, msg):
         a = msg.get('a') if isinstance(msg, dict) else None
-        if not (a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop')):
+        if not (a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink')):
             return
         try:
             if a in ACTIONS:
@@ -385,6 +459,8 @@ class PythonInterface:
                 self.fuel(max(0, min(float(msg.get('kg', 0)), 20800)))
             elif a == 'board':
                 self.board_cmd(msg)
+            elif a == 'uplink':
+                self.uplink_cmd(msg)
             elif a == 'board_stop':
                 self.bd['active'] = False
             Shared.stats['last_cmd'] = {'a': a, 'door': msg.get('door'), 'at': time.time()}
@@ -392,6 +468,43 @@ class PythonInterface:
         except Exception as e:
             log(f'orden del EFB fallida {a}: {e!r}')
 
+
+
+    # ---- UPLINK al tablet del Zibo
+    def uplink_cmd(self, msg):
+        user = str(msg.get('user', '')).strip()
+        if not USER_RE.match(user):
+            self.up = {'state': 'error', 'msg': 'Falta tu usuario o ID de SimBrief (Ajustes en la EFB).', 'at': time.time()}
+            return
+        if self.up.get('state') == 'working':
+            return
+        self.up = {'state': 'working', 'msg': 'Descargando el plan de SimBrief…', 'at': time.time()}
+        threading.Thread(target=self._uplink_job, args=(user,), daemon=True).start()
+
+    def _uplink_job(self, user):
+        try:
+            q = ('userid=' if user.isdigit() else 'username=') + user
+            with urllib.request.urlopen(f'https://www.simbrief.com/api/xml.fetcher.php?{q}', timeout=20) as r:
+                text = r.read().decode('utf-8', 'replace')
+            out = self.plans_dir()
+            info = build_uplink(text, out)
+            msg = f"Plan {info['origin']}-{info['destination']} listo. Pulsa UPLINK en el tablet del Zibo."
+            if not info['winds']:
+                msg += ' (sin vientos de descenso: formato de OFP no reconocido)'
+            self.up = {'state': 'ok', 'msg': msg, 'info': info, 'at': time.time()}
+            log(f"UPLINK: escrito {out / 'b738x.xml'} ({info['origin']}-{info['destination']}, {info['layout']})")
+        except Exception as e:
+            log(f'UPLINK fallido: {e!r}')
+            self.up = {'state': 'error', 'msg': 'No se pudo preparar el plan: ' + str(e)[:120], 'at': time.time()}
+
+    def plans_dir(self):
+        from pathlib import Path
+        return Path(xp.getPrefsPath()).parent.parent / 'FMS plans'
+
+    def uplink_state(self):
+        u = dict(self.up)
+        u.pop('info', None)
+        return u
 
     # ---- embarque propio (pasajeros y bodegas) con tiempos realistas
     BOARD_RATE = {'real': (0.2, 4.0, 30.0), 'fast': (1.2, 24.0, 5.0)}  # pax/s, kg/s, espera inicial (s)
