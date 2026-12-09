@@ -17,12 +17,27 @@ const ok = (...v) => v.every((x) => Number.isFinite(x));
 const weightIn = (kg, from = 'kg', u) => { if (kg === null || kg === undefined) return ''; const k = from === 'lb' ? C.conv.lbToKg(kg) : kg; return round(u === 'lb' ? C.conv.kgToLb(k) : k); };
 
 // ───── piezas del formato OPT ─────
-const inp = (value, { type = 'text', ph = '', upper = false, w = '' } = {}) => h('input', { class: `opt-in${upper ? ' upper' : ''}`, type, inputmode: type === 'number' ? 'decimal' : null, step: type === 'number' ? 'any' : null, value: value ?? '', placeholder: ph, maxlength: upper ? 4 : null, autocomplete: 'off', spellcheck: 'false', style: w ? { width: w } : null });
+// Todas las celdas de valor miden lo mismo: un control que ocupa toda la celda, con la unidad dentro y, debajo, la conversión.
+const inp = (value, { type = 'text', ph = '', upper = false, max = null } = {}) => h('input', { class: `opt-in${upper ? ' upper' : ''}`, type, inputmode: type === 'number' ? 'decimal' : null, step: type === 'number' ? 'any' : null, value: value ?? '', placeholder: ph, maxlength: max, autocomplete: 'off', spellcheck: 'false' });
 const sel = (opts, value) => h('select', { class: 'opt-in opt-sel' }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value) }, l)));
-const row = (label, ...ctl) => h('div', { class: 'opt-row' }, h('span', { class: 'opt-l' }, label), h('div', { class: 'opt-v' }, ...ctl));
-const sub = (el) => h('small', { class: 'opt-sub' }, el);
-const out = (label, value, cls = '') => h('div', { class: `opt-o ${cls}` }, h('small', {}, label), h('b', {}, value));
+const cell = (ctl, unit = '', sub = null) => h('div', { class: `opt-cell${unit ? ' has-unit' : ''}` }, h('div', { class: 'opt-box' }, ctl, unit ? h('span', { class: 'opt-unit' }, unit) : null), sub);
+const row = (label, ...ctl) => h('div', { class: 'opt-row' }, h('span', { class: 'opt-l' }, label), h('div', { class: 'opt-v' }, ...ctl.map((c) => (c?.classList?.contains('opt-cell') ? c : cell(c)))));
+const wnd = (el) => parseWind(el.value) || { dir: NaN, spd: NaN, gust: NaN };
+const updSubs = (I, oatSub, qnhSub) => {
+  const t = val(I.oat), q = val(I.qnh);
+  oatSub.textContent = ok(t) ? `(${Math.round(C.conv.cToF(t))} °F)` : '';
+  qnhSub.textContent = ok(q) ? (pUnit() === 'inhg' ? `(${Math.round(C.conv.inhgToHpa(q))} hPa)` : `(${C.conv.hpaToInhg(q).toFixed(2)} IN HG)`) : '';
+};
+const out = (label, value, cls = '', subtext = '') => h('div', { class: `opt-o ${cls}` }, h('small', {}, label), h('b', {}, value, subtext ? h('i', {}, subtext) : null));
 const vsp = (label, value) => h('div', { class: 'opt-vs' }, h('small', {}, label), h('b', {}, value, h('em', {}, ' KT')));
+const subEl = () => h('small', { class: 'opt-sub' });
+
+/** «320/8», «320/8G15» o «VRB/3» → { dir, spd, gust } (dir NaN si es variable) o null. */
+export const parseWind = (t) => {
+  const m = /^\s*(\d{3}|VRB)\s*\/\s*(\d{1,3})(?:\s*G\s*(\d{1,3}))?\s*$/i.exec(t || '');
+  return m ? { dir: m[1].toUpperCase() === 'VRB' ? NaN : Number(m[1]), spd: Number(m[2]), gust: m[3] ? Number(m[3]) : NaN } : null;
+};
+const windText = (w) => `${Number.isFinite(w.dir) ? String(w.dir).padStart(3, '0') : 'VRB'}/${w.spd}${w.gust ? `G${w.gust}` : ''}`;
 
 export function mount(root, ctx) {
   const { store } = ctx;
@@ -70,7 +85,6 @@ function dbStrip() {
 const CONDS = () => [['dry', '6-DRY'], ['wet', '5-GOOD (WET)'], ['4', '4-GOOD TO MEDIUM'], ['3', '3-MEDIUM'], ['2', '2-MEDIUM TO POOR'], ['1', '1-POOR']];
 const sameRwy = (a, b) => { const x = String(a || '').trim().toUpperCase(); return x === String(b || '').trim().toUpperCase() || matchRunway([x], b) === x; };
 const rwyOrder = (a, b) => a.localeCompare(b, 'en', { numeric: true });
-const dbInfoText = (r, kind) => (r ? (kind === 'ldg' ? `LDA ${fmtNum(r.lda)} m` : `TORA ${fmtNum(r.tora)} · CWY ${fmtNum(Math.max(0, r.toda - r.tora))} · SWY ${fmtNum(Math.max(0, r.asda - r.tora))} m`) + ` · ELEV ${fmtNum(r.elev)} ft · SLOPE ${r.slope > 0 ? '+' : ''}${r.slope}%` : '');
 
 // ───── pantalla común ─────
 function shell(flight, kind, cols, resultEl, toolbarExtra) {
@@ -91,7 +105,7 @@ async function metarInto(icao, I, apply) {
     const raw = (await fetchMetars([icao], true))[icao];
     if (!raw) { toast(T(`Sin METAR de ${icao}`, `No METAR for ${icao}`), 'error'); return; }
     const m = parseMetar(raw);
-    if (m.wind && !m.wind.vrb) { I.wd.value = m.wind.dir ?? ''; I.ws.value = m.wind.spd; if (I.wg) I.wg.value = m.wind.gust ?? ''; } else if (m.wind) { I.wd.value = ''; I.ws.value = m.wind.spd; }
+    if (m.wind) I.wind.value = windText({ dir: m.wind.vrb ? NaN : m.wind.dir, spd: m.wind.spd, gust: m.wind.gust || 0 });
     if (m.qnh_hpa !== null) I.qnh.value = round(pUnit() === 'inhg' ? C.conv.hpaToInhg(m.qnh_hpa) : m.qnh_hpa, pUnit() === 'inhg' ? 2 : 0);
     if (m.temp !== null) I.oat.value = m.temp;
     apply(); toast(T(`Datos del METAR de ${icao} aplicados`, `${icao} METAR data applied`), 'ok');
@@ -100,7 +114,7 @@ async function metarInto(icao, I, apply) {
 
 /** ARPT editable: se rellena con el aeropuerto del plan, pero se puede escribir otro (p. ej. para calcular un alternativo). */
 function airportField(planIcao, I, onAny, restore) {
-  I.arpt = inp(planIcao, { upper: true, ph: 'ICAO', w: '' });
+  I.arpt = inp(planIcao, { upper: true, ph: 'ICAO', max: 4 });
   const cur = () => I.arpt.value.trim().toUpperCase();
   I.arpt.addEventListener('input', () => { const v = I.arpt.value.toUpperCase(); if (v !== I.arpt.value) I.arpt.value = v; });
   let last = planIcao;
@@ -163,7 +177,7 @@ function takeoffScreen(flight, settings) {
   const I = {
     rwy: inp(tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wd: inp('', { type: 'number', ph: '°', w: '4.6em' }), ws: inp('', { type: 'number', ph: 'KT', w: '4.6em' }), oat: inp('', { type: 'number', w: '6.5em' }), qnh: inp('', { type: 'number', w: '6.5em' }),
+    wind: inp('', { ph: 'HHH/SS', max: 9, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     cg: inp(26, { type: 'number', w: '6.5em' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
@@ -191,14 +205,15 @@ function takeoffScreen(flight, settings) {
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Rellena peso, longitud de pista (TORA), elevación, OAT y QNH y pulsa CALC.', 'Fill in weight, runway length (TORA), elevation, OAT and QNH, then press CALC.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
-    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, thrust: mode === 'FULL' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: val(I.wd), ws: val(I.ws) });
+    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, thrust: mode === 'FULL' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd });
     last = { r, wKg };
     const name = r.derate === 'TO' ? (r.sel ? 'FLEX' : 'TO') : `R-${r.derate}`;
     res.append(
       h('div', { class: 'opt-mark' }, mode),
       h('div', { class: 'opt-ol' },
-        out('FLAP', String(r.flap)), out('ACCEL HT', `${fmtNum(r.accelFt)} ft MSL`), out('TRIM', r.trim.toFixed(1)),
-        out('RWY / INTX', `${I.rwy.value || '–'}/${S.intx.value === 'ALL' ? 'FULL' : S.intx.value === 'MAN' ? 'INTX' : S.intx.value}`), out('TORA', `${fmtNum(r.toraM)} m`), out(T('PISTA NECESARIA', 'RWY REQUIRED'), `${fmtNum(r.reqM)} m`, r.margin < 0 ? 'bad' : ''),
+        out('FLAP', String(r.flap)), out('ACCEL HT', `${fmtNum(r.accelFt)} ft MSL`), out('TRIM', r.trim.toFixed(1), '', `CG ${ok(cg) ? cg : 26}`),
+        out('RWY / INTX', `${I.rwy.value || '–'}/${S.intx.value === 'ALL' ? 'FULL' : S.intx.value === 'MAN' ? 'INTX' : S.intx.value}`), out('TORA', `${fmtNum(r.toraM)} m`),
+        h('div', { class: 'opt-o' }),
         out('TOGW', `${fmtNum(w)} ${u.toUpperCase()}`), out(name, r.n1.toFixed(1), 'hot'), out('SEL TEMP', r.sel ? `${r.sel} C` : '–')),
       h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${vref40(wKg)} KT`))));
     res.append(diagram(r, { rwy: I.rwy.value, tora, cwy: Math.max(0, val(I.cwy) || 0), swy: Math.max(0, val(I.swy) || 0), cond: S.cond.value }));
@@ -207,11 +222,9 @@ function takeoffScreen(flight, settings) {
     if (usePr() && pr.v1 && pr.vr && pr.v2) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
     notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 (CFM56-7B26) calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   };
-  const toraBox = h('span', { class: 'opt-tora' }, I.tora, h('em', {}, ' m'));
+  const toraBox = row('TORA', cell(I.tora, 'm'));
   let rwyRec = null;
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
-  const infoEl = h('div', { class: 'opt-dbinfo' });
-  const renamedTxt = () => (planRwy && icaoNow() === planIcao && I.rwy.value !== planRwy && sameRwy(I.rwy.value, planRwy) ? `${planRwy} → ${I.rwy.value} (${T('renumerada', 'renumbered')}) · ` : '');
   const rows = {};
   const dbAirport = () => RWY?.[icaoNow()] || null;
   const syncRwyUi = () => {
@@ -232,7 +245,6 @@ function takeoffScreen(flight, settings) {
     const keep = S.intx.value;
     S.intx.replaceChildren(h('option', { value: 'ALL' }, 'ALL'), ...(rwyRec?.intx || []).map((x) => h('option', { value: x.id }, `${x.id} · ${x.tora} m`)), ...(dbAirport() ? [] : [h('option', { value: 'MAN' }, T('OTRA (escribir longitud)', 'OTHER (type the length)'))]));
     S.intx.value = [...S.intx.options].some((o2) => o2.value === keep) ? keep : 'ALL';
-    infoEl.textContent = renamedTxt() + dbInfoText(rwyRec, 'tkof');
   };
   const refreshRunway = () => { syncRwyUi(); buildIntx(); applyDb(); };
   const applyDb = () => {
@@ -244,23 +256,24 @@ function takeoffScreen(flight, settings) {
   I.rwy.addEventListener('input', () => { buildIntx(); applyDb(); });
   rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); });
   S.intx.addEventListener('change', applyDb);
-  const windSubEl = h('small', { class: 'opt-sub' });
+  const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
   const updWind = () => {
-    const hdg = C.runwayHeading(I.rwy.value); const wd = val(I.wd), ws = val(I.ws);
-    windSubEl.textContent = hdg !== null && ok(wd, ws) ? windSub(C.windComponents(wd, ws, hdg), true) : '';
+    const hdg = C.runwayHeading(I.rwy.value); const w = wnd(I.wind);
+    windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true) : '';
+    updSubs(I, oatSub, qnhSub);
   };
   const onAny = () => { updWind(); calc(); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
-  const notesBox = h('textarea', { class: 'opt-proc', placeholder: T('PROCEDIMIENTO: (notas del despegue)', 'PROCEDURE: (takeoff notes)'), rows: 4 });
   const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === mode), dataset: { m }, onClick: () => { mode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); calc(); } }, m)));
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.tora.value = blank ? '' : planTora; I.elev.value = blank ? '' : planElev; I.slope.value = 0; I.cwy.value = 0; I.swy.value = 0; refreshRunway(); });
   const icao = () => icaoNow();
+  const procBox = h('div', { class: 'opt-proc' }, h('small', {}, 'PROCEDURE:'));
   const col1 = h('div', { class: 'opt-col' },
-    row('ARPT', I.arpt), (rows.elev = row('ELEV', I.elev, h('em', {}, ' ft'))), row('RWY', I.rwy, rwySel), row('INTX', S.intx, toraBox), infoEl, row('COND', S.cond),
-    row('WIND', I.wd, I.ws, windSubEl),
-    row('OAT', I.oat, h('em', {}, ' °C')), row('QNH', I.qnh, h('em', {}, pUnit() === 'inhg' ? ' inHg' : ' hPa')));
-  const col2 = h('div', { class: 'opt-col' }, row('RTG', S.rtg), row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('CG', I.cg, h('em', {}, ' % MAC')), (rows.cwy = row('CWY', I.cwy, h('em', {}, ' m'))), (rows.swy = row('SWY', I.swy, h('em', {}, ' m'))), (rows.slope = row('SLOPE', I.slope, h('em', {}, ' %'))));
-  const col3 = h('div', { class: 'opt-col' }, row(T('Peso de despegue', 'Takeoff Weight'), I.w, h('em', {}, ` ${u.toUpperCase()}`)), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), notesBox, h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));
+    row('ARPT', I.arpt), (rows.elev = row('ELEV', cell(I.elev, 'ft'))), row('RWY', [I.rwy, rwySel]), row('INTX', S.intx), toraBox, row('COND', S.cond),
+    row('WIND', cell(I.wind, 'KT', windSubEl)),
+    row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
+  const col2 = h('div', { class: 'opt-col' }, row('RTG', S.rtg), row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('CG', cell(I.cg, '% MAC')), (rows.cwy = row('CWY', cell(I.cwy, 'm'))), (rows.swy = row('SWY', cell(I.swy, 'm'))), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
+  const col3 = h('div', { class: 'opt-col' }, row('TOGW', cell(I.w, u.toUpperCase())), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), procBox, h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));
   refreshRunway();
   updWind(); calc();
   return h('div', {}, shell(flight, 'takeoff', [col1, col2, col3], res, {
@@ -279,7 +292,7 @@ function landingScreen(flight, settings, enroute) {
   const I = {
     rwy: inp(lr?.planned || o?.destination?.rwy || '', { upper: true, ph: '32L', w: '5.2em' }), elev: inp(round(o?.destination?.elevFt), { type: 'number', w: '6em' }),
     lda: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wd: inp('', { type: 'number', ph: '°', w: '4.6em' }), ws: inp('', { type: 'number', ph: 'KT', w: '4.6em' }), wg: inp('', { type: 'number', ph: 'G', w: '4em' }), oat: inp('', { type: 'number', w: '6.5em' }), qnh: inp('', { type: 'number', w: '6.5em' }),
+    wind: inp('', { ph: 'HHH/SS', max: 9, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     w: inp(weightIn(o?.weights?.ldw ?? null, o?.units || 'kg', u), { type: 'number' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
   const S = {
@@ -298,7 +311,7 @@ function landingScreen(flight, settings, enroute) {
     const w = val(I.w), elev = val(I.elev), lda = val(I.lda), qv = val(I.qnh), oat = val(I.oat);
     if (!ok(w, elev, lda, qv)) { res.append(h('div', { class: 'opt-empty' }, T('Rellena peso, longitud de pista (LDA), elevación y QNH y pulsa CALC.', 'Fill in weight, runway length (LDA), elevation and QNH, then press CALC.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
-    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: val(I.wd), ws: val(I.ws), wg: val(I.wg), ab: S.ab.value, enroute, slope: val(I.slope) || 0 });
+    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd, wg: wnd(I.wind).gust, ab: S.ab.value, enroute, slope: val(I.slope) || 0 });
     last = { r };
     res.append(
       h('div', { class: 'opt-mark' }, enroute ? 'ENR' : 'DISP'),
@@ -315,8 +328,6 @@ function landingScreen(flight, settings, enroute) {
     notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   };
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
-  const infoEl = h('div', { class: 'opt-dbinfo' });
-  const renamedTxt = () => (planRwy && icaoNow() === planIcao && I.rwy.value !== planRwy && sameRwy(I.rwy.value, planRwy) ? `${planRwy} → ${I.rwy.value} (${T('renumerada', 'renumbered')}) · ` : '');
   const rows = {};
   const dbAirport = () => RWY?.[icaoNow()] || null;
   const applyDbL = () => {
@@ -333,19 +344,18 @@ function landingScreen(flight, settings, enroute) {
     }
     const rec = lookupRunway(RWY, icaoNow(), I.rwy.value);
     if (rec) { I.lda.value = rec.lda; I.elev.value = rec.elev; I.slope.value = rec.slope; }
-    infoEl.textContent = renamedTxt() + dbInfoText(rec, 'ldg');
   };
   I.rwy.addEventListener('input', applyDbL);
   rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); });
-  const windSubEl = h('small', { class: 'opt-sub' });
-  const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const wd = val(I.wd), ws = val(I.ws); windSubEl.textContent = hdg !== null && ok(wd, ws) ? windSub(C.windComponents(wd, ws, hdg), true) : ''; };
+  const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
+  const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wnd(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true) : ''; updSubs(I, oatSub, qnhSub); };
   const onAny = () => { updWind(); calc(); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
   const icao = () => icaoNow();
-  const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), (rows.elev = row('ELEV', I.elev, h('em', {}, ' ft'))), row('RWY', I.rwy, rwySel), (rows.lda = row('LDA', I.lda, h('em', {}, ' m'))), infoEl, row('COND', S.cond), row('WIND', I.wd, I.ws, I.wg, windSubEl), row('OAT', I.oat, h('em', {}, ' °C')), row('QNH', I.qnh, h('em', {}, pUnit() === 'inhg' ? ' inHg' : ' hPa')));
-  const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/B', S.ab), (rows.slope = row('SLOPE', I.slope, h('em', {}, ' %'))));
-  const col3 = h('div', { class: 'opt-col' }, row(T('Peso de aterrizaje', 'Landing Weight'), I.w, h('em', {}, ` ${u.toUpperCase()}`)), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
+  const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), (rows.elev = row('ELEV', cell(I.elev, 'ft'))), row('RWY', [I.rwy, rwySel]), (rows.lda = row('LDA', cell(I.lda, 'm'))), row('COND', S.cond), row('WIND', cell(I.wind, 'KT', windSubEl)), row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
+  const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/B', S.ab), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
+  const col3 = h('div', { class: 'opt-col' }, row('LDW', cell(I.w, u.toUpperCase())), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
   applyDbL();
   updWind(); calc();
   return h('div', {}, shell(flight, 'landing', [col1, col2, col3], res, {

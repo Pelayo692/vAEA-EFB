@@ -1242,3 +1242,18 @@ main.opening { animation: app-open .22s var(--ease); }
 
 .opt-dbinfo { color: #8fa6c8; font-size: 12px; padding-left: 88px; margin-top: -2px; min-height: 0; } .opt-dbinfo:empty { display: none; }
 .opt-v .opt-sel[aria-label=RWY] { width: auto; min-width: 8em; }
+
+/* OPT: todas las celdas de valor tienen el mismo ancho; la unidad va dentro y la conversión debajo */
+.opt-row { grid-template-columns: 74px 1fr; }
+.opt-v { display: block; }
+.opt-cell { width: 100%; }
+.opt-box { position: relative; width: 100%; }
+.opt-box > .opt-in { width: 100% !important; box-sizing: border-box; }
+.opt-box > .opt-in[style*="display: none"] { display: none !important; }
+.opt-cell.has-unit .opt-in { padding-right: 3.4em; text-align: left; }
+.opt-unit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #9aa5b8; font-size: 12.5px; pointer-events: none; }
+.opt-sub { display: block; text-align: right; min-height: 0; }
+.opt-sub:empty { display: none; }
+.opt-proc { display: block; min-height: 78px; }
+.opt-proc small { color: #8b95a6; }
+.opt-o b i { display: block; font-style: normal; font-size: 12px; color: #8b95a6; font-weight: 500; }
