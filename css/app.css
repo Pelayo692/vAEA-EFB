@@ -1298,3 +1298,10 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-unit { font-size: 13.5px; }
 .opt-sub, .opt-sub:empty { font-size: 12.5px; }
 .opt-cell.has-unit .opt-in { padding-right: 3.6em; }
+
+/* OPT: filas justas para la conversión, etiqueta pegada a su casilla, todas las casillas del mismo tamaño, V1/VR/V2 sin barras de color */
+.opt-col { gap: 4px; }
+.opt-row { grid-template-columns: 56px 1fr; gap: 0 8px; min-height: 53px; }
+.opt-row.rev { grid-template-columns: 1fr 56px; }
+.opt-sub, .opt-sub:empty { min-height: 16px; margin-top: 2px; }
+.opt-vs { border-left: 0; padding-left: 0; }
