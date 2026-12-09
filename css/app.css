@@ -1129,3 +1129,29 @@ main.opening { animation: app-open .22s var(--ease); }
 .gd-lrow b.on { color: var(--ok); }
 .gd-lrow b.w { color: var(--warn); }
 @media (max-width: 860px) { .gd-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Inicio: Liquid Glass (iPadOS 26) ──────────────────────────────────── */
+.home { --glass: rgba(255,255,255,.14); --glass-edge: linear-gradient(155deg, rgba(255,255,255,.75), rgba(255,255,255,.08) 38%, rgba(255,255,255,.04) 62%, rgba(255,255,255,.45)); gap: 10px; }
+.home-clock b { font-weight: 300; font-size: clamp(40px, 5vw, 56px); letter-spacing: -.02em; }
+.home-clock > span { font-size: 15px; font-weight: 500; }
+.home-clock small { font-weight: 400; }
+.home-chip, .home-right .profile-btn { position: relative; background: var(--glass); backdrop-filter: blur(22px) saturate(1.9) brightness(1.08); -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.08); border: 0; box-shadow: 0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.08); }
+.home-chip::before, .home-right .profile-btn::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--glass-edge); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+.home-right .profile-btn { border-radius: 50%; display: grid; place-items: center; padding: 3px; }
+.home-chip:hover { background: rgba(255,255,255,.22); }
+
+.app-grid { --tile: clamp(84px, 9.5vw, 116px); grid-template-columns: repeat(auto-fit, var(--tile)); justify-content: center; gap: clamp(40px, 5vw, 64px) clamp(36px, 5vw, 72px); padding-top: clamp(36px, 7vh, 80px); max-width: 980px; margin: 0 auto; width: 100%; }
+.app-icon { gap: 10px; }
+.app-icon .tile { border-radius: 25%; corner-shape: squircle; background-blend-mode: normal; box-shadow: 0 18px 30px -8px rgba(0,0,0,.45), 0 4px 10px rgba(0,0,0,.18), inset 0 1.5px 0 rgba(255,255,255,.55), inset 0 -2px 6px rgba(255,255,255,.14), inset 0 0 14px rgba(255,255,255,.1); transition: transform .35s cubic-bezier(.34,1.56,.64,1), filter .2s; }
+.app-icon .tile::before { background: radial-gradient(90% 60% at 30% -8%, rgba(255,255,255,.6), rgba(255,255,255,0) 62%), linear-gradient(to bottom, rgba(255,255,255,.12), rgba(255,255,255,0) 40%, rgba(0,0,0,.14)); }
+.app-icon .tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: var(--glass-edge); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+.app-icon .tile .art { width: 66%; height: 66%; filter: drop-shadow(0 3px 5px rgba(0,0,0,.3)); }
+.app-icon .tile.logo-tile { box-shadow: 0 18px 30px -8px rgba(0,0,0,.5), 0 4px 10px rgba(0,0,0,.18); }
+.app-icon:hover .tile { transform: translateY(-4px) scale(1.04); filter: brightness(1.06) saturate(1.1); }
+.app-icon:active .tile { transform: scale(.9); transition-duration: .12s; }
+.app-icon .lbl { font-size: clamp(13px, 1.2vw, 15px); font-weight: 500; letter-spacing: .005em; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+@media (max-width: 560px) {
+  .app-grid { --tile: clamp(64px, 18vw, 80px); grid-template-columns: repeat(3, var(--tile)); gap: 30px 30px; padding-top: 24px; }
+  .home-clock b { font-size: 36px; }
+}
+@media (prefers-reduced-motion: reduce) { .app-icon .tile { transition: none; } }
