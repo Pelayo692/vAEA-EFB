@@ -38,7 +38,7 @@ async function pollCloud() {
 }
 
 async function poll() {
-  if (busy) return;
+  if (busy || (typeof document !== 'undefined' && document.hidden)) return;
   busy = true;
   try {
     // En el propio ordenador se prefiere el camino directo. Si falla, se prueba la nube (y se reintenta lo local cada pocos ciclos).

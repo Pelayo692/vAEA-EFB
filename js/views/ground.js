@@ -3,6 +3,7 @@ import { h, svg, toast } from '../util.js';
 import { panel, note } from '../ui.js';
 import { watchXPlane, sendXPlane } from '../xplane.js';
 import { lang } from '../i18n.js';
+import { weightOut, wUnit } from '../fmt.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const kg = (v) => `${Math.round(v).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} kg`;
@@ -16,6 +17,8 @@ const DOORS = [
   ['L2', -1, 452, T('Entrada trasera izq.', 'Aft left entry')], ['R2', 1, 452, T('Servicio trasera der.', 'Aft right service')],
   ['FwdCargo', 1, 205, T('Bodega delantera', 'Forward cargo')], ['AftCargo', 1, 385, T('Bodega trasera', 'Aft cargo')],
 ];
+
+const DOOR_TAG = { L1: 'L1', R1: 'R1', L2: 'L2', R2: 'R2', FwdCargo: T('Bodega', 'Cargo'), AftCargo: T('Bodega', 'Cargo') };
 
 const FUSE = 'M300 28C320 28 329 62 329 104V478C329 520 318 552 300 580C282 552 271 520 271 478V104C271 62 280 28 300 28Z';
 const WING_L = 'M271 232L58 342L50 330L56 322L66 338L271 300Z';
@@ -64,12 +67,14 @@ export function buildGround(flight) {
     S('path', { d: 'M300 90V570', class: 'gd-axis' }),
     refs.txtL, refs.txtR, refs.txtC);
 
-  // Puertas
+  // Puertas: más grandes, con su nombre al lado y una zona táctil amplia
   for (const [id, side, y, label] of DOORS) {
     const x = 300 + side * 29;
     const g = S('g', { class: 'gd-door', transform: `translate(${x} ${y})` },
-      S('g', { class: 'flap', transform: `translate(${side * 10} 0) rotate(${side * 26})` }, S('rect', { x: -3, y: -11, width: 6, height: 22, rx: 2 })),
-      S('rect', { class: 'frame', x: -4, y: -11, width: 8, height: 22, rx: 2 }));
+      S('rect', { class: 'hit', x: -20, y: -26, width: 40, height: 52 }),
+      S('g', { class: 'flap', transform: `translate(${side * 12} 0) rotate(${side * 28})` }, S('rect', { x: -4, y: -17, width: 8, height: 34, rx: 3 })),
+      S('rect', { class: 'frame', x: -6, y: -17, width: 12, height: 34, rx: 3 }),
+      S('text', { class: 'tag', x: side * 30, y: 5, 'text-anchor': side > 0 ? 'start' : 'end' }, DOOR_TAG[id]));
     refs.door[id] = clickable(g, label, () => act({ a: (refs.s?.doors?.[id] || 0) > 0 ? 'door_close' : 'door_open', door: id }));
     plane.append(refs.door[id]);
   }
@@ -77,25 +82,34 @@ export function buildGround(flight) {
   // Equipos: fantasma cuando están retirados, sólidos y conectados cuando están en el avión
   const eq = (key, x, y, label, fn, shape, link) => {
     const g = S('g', { class: 'gd-eq', transform: `translate(${x} ${y})` }, link ? S('path', { d: link, class: 'gd-link' }) : null, ...shape,
-      S('text', { x: 0, y: 34, class: 'gd-eqlbl' }, label));
+      S('text', { x: 0, y: 42, class: 'gd-eqlbl' }, label));
     refs.eq[key] = clickable(g, label, fn);
     plane.append(refs.eq[key]);
   };
-  const box = (w, h2) => S('rect', { x: -w / 2, y: -h2 / 2, width: w, height: h2, rx: 5, class: 'gd-eqbody' });
-  const bolt = S('path', { d: 'M2 -9L-6 2H0L-2 10L6 -2H0Z', class: 'gd-eqmark' });
+  const wheel2 = (x, y, r = 5) => S('circle', { cx: x, cy: y, r, class: 'gd-eqwheel' });
+  const bolt = (x = 0, y = 0) => S('path', { d: `M${x + 3} ${y - 11}L${x - 7} ${y + 3}H${x}L${x - 3} ${y + 12}L${x + 7} ${y - 3}H${x}Z`, class: 'gd-eqmark' });
 
-  eq('gpu', 214, 84, T('GPU', 'GPU'), () => act({ a: 'gpu' }), [box(42, 26), bolt], 'M21 4C40 14 50 30 64 44');
-  eq('stairs', 214, 166, T('Escalera', 'Airstairs'), () => act({ a: 'stairs' }),
-    [S('path', { d: 'M-26 -10L26 -4V8L-26 14Z', class: 'gd-eqbody' }), S('path', { d: 'M-14 -8V12M-4 -6V10M6 -5V9M16 -4V8', class: 'gd-eqmark thin' })]);
-  eq('asu', 506, 214, T('Aire arranque', 'Air start'), () => act({ a: 'asu' }),
-    [box(44, 28), S('circle', { cx: 0, cy: 0, r: 7, class: 'gd-eqmark thin' }), S('path', { d: 'M-4 0H4M0 -4V4', class: 'gd-eqmark thin' })], 'M-24 -2C-46 -6 -58 6 -78 24');
-  eq('fuel', 498, 396, T('Camión', 'Fuel truck'), () => act({ a: 'fuel_truck' }),
-    [S('rect', { x: -36, y: -14, width: 54, height: 28, rx: 6, class: 'gd-eqbody' }), S('rect', { x: 20, y: -9, width: 16, height: 20, rx: 4, class: 'gd-eqbody' }),
-     S('circle', { cx: -22, cy: 15, r: 5, class: 'gd-eqmark' }), S('circle', { cx: 24, cy: 15, r: 5, class: 'gd-eqmark' }), S('path', { d: 'M-27 -4Q-9 -9 9 -4', class: 'gd-eqmark thin' })],
-    'M-36 -4C-80 -2 -96 -34 -108 -60');
-  eq('tug', 300, -30, T('Tractor', 'Tug'), () => act({ a: refs.s?.pb?.started ? 'pb_stop' : 'pb_start' }),
-    [S('rect', { x: -26, y: -11, width: 52, height: 22, rx: 7, class: 'gd-eqbody' }), S('rect', { x: -9, y: -7, width: 18, height: 14, rx: 3, class: 'gd-eqmark thin' }),
-     S('circle', { cx: -16, cy: 12, r: 4, class: 'gd-eqmark' }), S('circle', { cx: 16, cy: 12, r: 4, class: 'gd-eqmark' })]);
+  // GPU: carro de energía con rueda de remolque, rayo y bobina de cable
+  eq('gpu', 206, 82, T('GPU', 'GPU'), () => act({ a: 'gpu' }),
+    [S('rect', { x: -30, y: -17, width: 60, height: 32, rx: 6, class: 'gd-eqbody' }), bolt(-6, -1), S('rect', { x: 8, y: -10, width: 16, height: 18, rx: 3, class: 'gd-eqbody thinline' }),
+     S('path', { d: 'M-30 -4H-42L-48 6', class: 'gd-eqmark thin' }), wheel2(-16, 18), wheel2(16, 18)], 'M30 -2C52 6 62 24 82 44');
+  // Escalera: peldaños con barandillas, apoyada en la puerta delantera izquierda
+  eq('stairs', 206, 150, T('Escalera', 'Airstairs'), () => act({ a: 'stairs' }),
+    [S('path', { d: 'M-34 -16L38 -9V13L-34 20Z', class: 'gd-eqbody' }), S('path', { d: 'M-22 -14V18M-10 -13V16M2 -12V14M14 -11V12M26 -10V10', class: 'gd-eqmark thin' }),
+     S('path', { d: 'M-34 -18L38 -11M-34 22L38 15', class: 'gd-eqmark thin' })]);
+  // ASU: carro con ventilador y manguera de aire al motor
+  eq('asu', 506, 206, T('ASU', 'ASU'), () => act({ a: 'asu' }),
+    [S('rect', { x: -30, y: -17, width: 60, height: 32, rx: 6, class: 'gd-eqbody' }), S('circle', { cx: -8, cy: -1, r: 11, class: 'gd-eqbody thinline' }),
+     S('path', { d: 'M-8 -10V8M-17 -1H1M-14 -8L-2 6M-14 6L-2 -8', class: 'gd-eqmark thin' }), S('rect', { x: 10, y: -8, width: 14, height: 16, rx: 3, class: 'gd-eqbody thinline' }),
+     wheel2(-16, 18), wheel2(16, 18)], 'M-30 -2C-52 -2 -64 8 -82 26');
+  // Camión de combustible: cisterna con bandas, cabina y rueda
+  eq('fuel', 504, 412, T('Camión', 'Fuel truck'), () => act({ a: 'fuel_truck' }),
+    [S('rect', { x: -42, y: -17, width: 62, height: 34, rx: 15, class: 'gd-eqbody' }), S('path', { d: 'M-24 -16V16M-6 -16V16', class: 'gd-eqmark thin' }),
+     S('path', { d: 'M24 -9H36L42 2V13H24Z', class: 'gd-eqbody' }), wheel2(-26, 19, 6), wheel2(2, 19, 6), wheel2(32, 19, 6)], 'M-42 0C-86 0 -104 -40 -118 -72');
+  // Tractor de pushback: cuerpo bajo, cabina y barra al tren de morro
+  eq('tug', 300, -26, T('Tractor', 'Pushback tug'), () => act({ a: refs.s?.pb?.started ? 'pb_stop' : 'pb_start' }),
+    [S('rect', { x: -32, y: -13, width: 64, height: 26, rx: 8, class: 'gd-eqbody' }), S('rect', { x: -14, y: -9, width: 28, height: 14, rx: 4, class: 'gd-eqbody thinline' }),
+     wheel2(-20, 15, 5.5), wheel2(20, 15, 5.5), S('path', { d: 'M0 13V34', class: 'gd-eqmark thin' })], null);
 
   // Ruedas y calzos
   const wheel = (x, y) => S('rect', { x: x - 3, y: y - 9, width: 6, height: 18, rx: 2, class: 'gd-wheel' });
@@ -113,14 +127,26 @@ export function buildGround(flight) {
   refs.fuelSub = h('div', { class: 'muted gd-fsub' });
   const planFuel = flight?.ofp?.fuel?.ramp;
   const planKg = planFuel ? (flight?.ofp?.units === 'lb' ? planFuel * 0.45359237 : planFuel) : null;
+  const unit = wUnit();
+  const toKg = (v) => (unit === 'lb' ? v * 0.45359237 : v);
+  const shown = (kgv) => Math.round(weightOut(kgv));
+  refs.custom = h('input', { class: 'gd-in', type: 'number', inputmode: 'numeric', min: '0', max: String(Math.round(weightOut(TOTAL_MAX))), step: '100', placeholder: String(shown(planKg || 8000)), 'aria-label': T('Combustible a pedir', 'Fuel to request') });
+  const requestCustom = () => {
+    const v = Number(refs.custom.value);
+    if (!Number.isFinite(v) || v <= 0) { toast(T('Escribe la cantidad de combustible que quieres.', 'Enter the amount of fuel you want.'), 'error'); refs.custom.focus(); return; }
+    const k = Math.min(TOTAL_MAX, toKg(v));
+    act({ a: 'fuel', kg: Math.round(k) }, `${T('Camión pedido', 'Truck requested')}: ${shown(k).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} ${unit}`);
+  };
+  refs.custom.addEventListener('keydown', (e) => { if (e.key === 'Enter') requestCustom(); });
   refs.list = h('div', { class: 'gd-legend' });
 
   const side = h('div', { class: 'gd-side stack' },
     panel(T('Combustible', 'Fuel'), h('div', { class: 'stack' },
       refs.fuelTxt, refs.fuelBar, refs.fuelSub,
       planKg
-        ? h('button', { class: 'btn primary', type: 'button', onClick: () => act({ a: 'fuel', kg: planKg }, T('Camión pedido con el combustible del plan.', 'Truck requested with the planned fuel.')) }, `${T('Pedir el combustible del plan', 'Request planned fuel')} · ${kg(planKg)}`)
-        : h('p', { class: 'muted' }, T('Sin plan de SimBrief no hay cantidad que pedir.', 'Without a SimBrief plan there is no amount to request.')))),
+        ? h('button', { class: 'btn primary', type: 'button', onClick: () => { refs.custom.value = String(shown(planKg)); act({ a: 'fuel', kg: planKg }, T('Camión pedido con el combustible del plan.', 'Truck requested with the planned fuel.')); } }, `${T('Combustible del plan', 'Planned fuel')} · ${kg(planKg)}`)
+        : h('p', { class: 'muted' }, T('Sin plan de SimBrief no hay cantidad predeterminada.', 'Without a SimBrief plan there is no default amount.')),
+      h('div', { class: 'gd-custom' }, refs.custom, h('span', { class: 'gd-unit' }, unit), h('button', { class: 'btn', type: 'button', onClick: requestCustom }, T('Pedir esta cantidad', 'Request this amount'))))),
     panel(T('Pushback', 'Pushback'), h('div', { class: 'gd-pb' },
       h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'pb_planner' }) }, T('Planificar', 'Plan')),
       h('button', { class: 'btn primary', type: 'button', onClick: () => act({ a: 'pb_start' }) }, T('Iniciar', 'Start')),
@@ -151,6 +177,7 @@ export function buildGround(flight) {
     refs.eq.gpu.classList.toggle('on', !!s.gpu.on);
     refs.eq.chocks.classList.toggle('on', !!s.chocks);
     refs.eq.stairs.classList.toggle('on', !!s.stairs);
+    refs.eq.asu.classList.toggle('on', !!s.asu);
     refs.eq.fuel.classList.toggle('on', !!f.truck);
     refs.eq.tug.classList.toggle('on', !!s.pb?.started);
     // Combustible dentro de las alas y el depósito central
@@ -171,6 +198,7 @@ export function buildGround(flight) {
       row(T('GPU', 'GPU'), s.gpu.on, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
       row(T('Calzos y conos', 'Chocks and cones'), s.chocks, T('Puestos', 'In place'), T('Quitados', 'Removed')),
       row(T('Escalera', 'Airstairs'), s.stairs, T('Sacada', 'Extended'), T('Guardada', 'Stowed')),
+      row(T('Aire de arranque (ASU)', 'Air start (ASU)'), !!s.asu, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
       row(T('Camión de combustible', 'Fuel truck'), f.truck, T('En el avión', 'At the aircraft'), T('Retirado', 'Away')),
       row(T('Tractor de pushback', 'Pushback tug'), !!s.pb?.started, T('En marcha', 'Running'), T('Parado', 'Idle')));
   };

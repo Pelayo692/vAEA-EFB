@@ -77,21 +77,50 @@ export async function handleCallback() {
   }
 }
 
+let refreshing = null;      // renovación en curso: las demás peticiones esperan a la misma, no lanzan otra
+let refreshFailAt = 0;      // última renovación fallida por un motivo no definitivo (red, servidor): no se reintenta en seguida
+
+/** Renueva con el refresh token. Una sola a la vez: dos renovaciones simultáneas con el mismo refresh token hacen que
+ *  vAMSYS invalide la sesión y el piloto tenga que volver a entrar. Devuelve el token nuevo, o null si no se pudo. */
+async function renew(old) {
+  if (refreshing) return refreshing;
+  if (Date.now() - refreshFailAt < 30_000) return null;
+  refreshing = (async () => {
+    try {
+      // Otra pestaña puede haber renovado ya: se usa el token guardado si es más nuevo que el que tenía esta.
+      const stored = readTok();
+      if (stored && stored.refresh_token !== old.refresh_token && stored.expires_at > old.expires_at) return stored;
+      const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: old.refresh_token });
+      writeTok(t);
+      return t;
+    } catch (e) {
+      // Solo un rechazo claro del refresh token (400/401) cierra la sesión; un fallo de red o del servidor no.
+      if (e.status === 400 || e.status === 401) { const cur = readTok(); if (!cur || cur.refresh_token === old.refresh_token) writeTok(null); }
+      else refreshFailAt = Date.now();
+      return null;
+    } finally { refreshing = null; }
+  })();
+  return refreshing;
+}
+
+/** Fuerza una renovación (p. ej. tras un 401 de la API). Devuelve el access token nuevo o null. */
+export async function refreshAccessToken() {
+  const t = readTok();
+  if (!t?.refresh_token) return null;
+  refreshFailAt = 0;
+  return (await renew(t))?.access_token || null;
+}
+
 /** Token de acceso válido; renueva con el refresh token si falta menos de un día. */
 export async function getAccessToken() {
   let t = readTok();
   if (!t) throw Object.assign(new Error('Sin sesión'), { status: 401 });
   if (t.refresh_token && t.expires_at - Date.now() < 86400_000) {
-    try {
-      t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh_token });
-      writeTok(t);
-    } catch (e) {
-      if (t.expires_at <= Date.now()) { writeTok(null); throw Object.assign(new Error('La sesión ha caducado'), { status: 401 }); }
-    }
-  } else if (t.expires_at <= Date.now()) {
-    writeTok(null);
-    throw Object.assign(new Error('La sesión ha caducado'), { status: 401 });
+    const n = await renew(t);
+    if (n) t = n;
+    else if (!readTok()) throw Object.assign(new Error('La sesión ha caducado'), { status: 401 });
   }
+  if (t.expires_at <= Date.now() && !t.refresh_token) { writeTok(null); throw Object.assign(new Error('La sesión ha caducado'), { status: 401 }); }
   return t.access_token;
 }
 

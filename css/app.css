@@ -1081,6 +1081,9 @@ main.opening { animation: app-open .22s var(--ease); }
 .gd-ftext.c { font-size: 13px; }
 .gd-wheel { fill: var(--muted); }
 .gd-door { cursor: pointer; outline: none; }
+.gd-door .hit { fill: transparent; }
+.gd-door .tag { font: 600 13px var(--font); fill: var(--muted); pointer-events: none; }
+.gd-door.open .tag { fill: var(--warn); }
 .gd-door .frame { fill: var(--surface); stroke: var(--muted); stroke-width: 2; transition: fill .15s var(--ease); }
 .gd-door .flap { display: none; }
 .gd-door.open .frame { fill: var(--warn); stroke: var(--warn); }
@@ -1090,6 +1093,10 @@ main.opening { animation: app-open .22s var(--ease); }
 .gd-eq { cursor: pointer; outline: none; opacity: .42; transition: opacity .2s var(--ease); }
 .gd-eq .gd-eqbody { fill: var(--surface); stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; }
 .gd-eq .gd-eqmark { fill: var(--muted); stroke: none; }
+.gd-eq .gd-eqwheel { fill: var(--muted); }
+.gd-eq .gd-eqbody.thinline { stroke-dasharray: none; stroke-width: 1.5; fill: none; }
+.gd-eq.on .gd-eqbody.thinline { fill: none; }
+.gd-eq.on .gd-eqwheel { fill: var(--ok); }
 .gd-eq .gd-eqmark.thin { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
 .gd-eq .gd-link { display: none; fill: none; stroke: var(--ok); stroke-width: 3; stroke-linecap: round; }
 .gd-eq .gd-eqlbl { font: 600 12px var(--font); fill: var(--muted); text-anchor: middle; }
@@ -1103,6 +1110,10 @@ main.opening { animation: app-open .22s var(--ease); }
 .gd-eq.on .gd-chock { fill: var(--warn); }
 .gd-eq:hover, .gd-eq:focus-visible { opacity: 1; }
 .gd-eq:focus-visible .gd-eqbody { stroke: var(--accent-fg); }
+.gd-custom { display: flex; align-items: center; gap: 8px; }
+.gd-in { width: 7.5em; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-2); font-size: 18px; }
+.gd-unit { color: var(--muted); }
+.gd-custom .btn { flex: 1 1 auto; }
 .gd-hint { font-size: 14px; text-align: center; }
 .gd-side { align-content: start; }
 .gd-ftxt { font-size: 22px; }

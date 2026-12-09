@@ -147,19 +147,33 @@ async function sha(text) {
 }
 const liveStub = async (env, code) => env.LIVE.get(env.LIVE.idFromName(await sha(code)));
 
+// Quién es cada token, recordado unos minutos: la EFB consulta cada pocos segundos y no hay que preguntar a vAMSYS cada vez
+// (con tanta consulta vAMSYS puede limitar o rechazar la petición y el piloto acabaría teniendo que entrar de nuevo).
+const WHO_TTL = 5 * 60_000;
+const whoCache = new Map();
+export const clearWhoCache = () => whoCache.clear(); // para las pruebas
+
 /** Quién es el piloto del token (vAMSYS). Devuelve { key } o { error, status }. */
 async function whoIs(req, env) {
   const auth = req.headers.get('Authorization') || '';
   if (!/^Bearer .{10,}/.test(auth)) return { error: 'auth', status: 401 };
+  const ck = await sha(auth);
+  const hit = whoCache.get(ck);
+  if (hit && Date.now() - hit.at < WHO_TTL) return hit.res;
   let profile;
   try {
     const r = await fetch(`${env.VAMSYS_API || 'https://vamsys.io/api/v3/pilot'}/profile`, { headers: { Authorization: auth, Accept: 'application/json' } });
-    if (!r.ok) return { error: 'auth', status: 401 };
+    // Solo un 401/403 de vAMSYS significa «sesión no válida»; un límite de uso (429) o un fallo suyo (5xx) no.
+    if (r.status === 401 || r.status === 403) return { error: 'auth', status: 401 };
+    if (!r.ok) return { error: 'upstream', status: 502 };
     profile = (await r.json())?.data;
   } catch { return { error: 'upstream', status: 502 }; }
   if (!profile?.id) return { error: 'auth', status: 401 };
   if (env.AIRLINE_ID && String(profile.airline_id) !== String(env.AIRLINE_ID)) return { error: 'airline', status: 403 };
-  return { key: `pilot:${profile.airline_id ?? 0}:${profile.id}` };
+  const res = { key: `pilot:${profile.airline_id ?? 0}:${profile.id}` };
+  if (whoCache.size > 200) whoCache.clear();
+  whoCache.set(ck, { at: Date.now(), res });
+  return res;
 }
 
 export default {

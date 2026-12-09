@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { clean, Live, makeCode, cleanLive } from '../worker/sync-worker.js';
+import worker, { clean, Live, makeCode, cleanLive, clearWhoCache } from '../worker/sync-worker.js';
 
 const kv = () => { const m = new Map(); return { get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); }, m }; };
 const env = (extra = {}) => ({ ALLOWED_ORIGIN: 'https://efb.example.com', PREFS: kv(), ...extra });
 const realFetch = globalThis.fetch;
 const asPilot = (id, airline = 7521) => { globalThis.fetch = async (url, init) => (/Bearer good-/.test(init.headers.Authorization) ? new Response(JSON.stringify({ data: { id, airline_id: airline } }), { status: 200 }) : new Response('{}', { status: 403 })); };
 const req = (method, token, body, origin = 'https://efb.example.com') => new Request('https://sync.example.workers.dev/prefs', { method, headers: { Origin: origin, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
-const t = (name, fn) => test(name, async () => { try { await fn(); } finally { globalThis.fetch = realFetch; } });
+const t = (name, fn) => test(name, async () => { clearWhoCache(); try { await fn(); } finally { globalThis.fetch = realFetch; } });
 
 t('worker: guarda y devuelve las preferencias de cada piloto por separado', async () => {
   const e = env(); asPilot(1);
@@ -135,4 +135,16 @@ t('worker: ground — el plugin sube el estado y recibe las órdenes; la EFB las
   assert.deepEqual((await (await plugin({ ok: true })).json()).cmds, []);
   asPilot(6);
   assert.equal((await (await worker.fetch(new Request('https://x/ground', { headers: { Origin: 'https://efb.example.com', Authorization: 'Bearer good-bbbbbbbbbb' } }), e)).json()).paired, false);
+});
+
+t('worker: recuerda quién es el piloto y distingue un límite de vAMSYS de una sesión no válida', async () => {
+  const e = env(); let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ data: { id: 3, airline_id: 7521 } }), { status: 200 }); };
+  for (let i = 0; i < 5; i++) assert.equal((await worker.fetch(req('GET', 'good-cccccccccc'), e)).status, 200);
+  assert.equal(calls, 1);
+  clearWhoCache();
+  globalThis.fetch = async () => new Response('{}', { status: 429 });
+  assert.equal((await worker.fetch(req('GET', 'good-dddddddddd'), e)).status, 502);
+  globalThis.fetch = async () => new Response('{}', { status: 401 });
+  assert.equal((await worker.fetch(req('GET', 'good-eeeeeeeeee'), e)).status, 401);
 });

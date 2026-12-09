@@ -356,6 +356,7 @@ class PythonInterface:
             'gpu': {'on': num(Z + 'fmod/gpu_deployed') > 0, 'avail': num(Z + 'gpu_available') > 0},
             'chocks': num(Z + 'fms/chock_status') > 0,
             'stairs': num(Z + 'airstairs_hide', d=1) == 0,
+            'asu': num(Z + 'engine/hide_asu', d=1) == 0,
             'fuel': {'total': round(num('sim/flightmodel/weight/m_fuel_total'), 1), 'left': round(num('sim/flightmodel/weight/m_fuel', 0), 1),
                      'center': round(num('sim/flightmodel/weight/m_fuel', 1), 1), 'right': round(num('sim/flightmodel/weight/m_fuel', 2), 1),
                      'req': round(num(Z + 'tab/req_fuel'), 1), 'truck': num(Z + 'fueltruck_hide', d=1) == 0},

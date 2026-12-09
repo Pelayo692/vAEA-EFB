@@ -3,14 +3,19 @@
 // candidatos tolerantes: si tu API usa otros, añade la ruta a la lista correspondiente.
 import { CONFIG } from './config.js';
 import { netFetch } from './net.js';
-import { getAccessToken, logout } from './auth.js';
+import { getAccessToken, refreshAccessToken, logout } from './auth.js';
 import { airportById } from './airports.js';
 import { pick, num, arr, toMs } from './util.js';
 
 async function api(path) {
-  const token = await getAccessToken();
-  const res = await netFetch(CONFIG.vamsys.apiBase + path, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
-  if (res.status === 401) { logout(); throw Object.assign(new Error('La sesión ha caducado'), { status: 401 }); }
+  const call = (token) => netFetch(CONFIG.vamsys.apiBase + path, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+  let res = await call(await getAccessToken());
+  if (res.status === 401) {
+    // Un 401 suelto no cierra la sesión: se renueva el token y se reintenta una vez. Solo si no hay forma de renovarlo se pide entrar de nuevo.
+    const fresh = await refreshAccessToken();
+    if (fresh) res = await call(fresh);
+    if (res.status === 401) { logout(); throw Object.assign(new Error('La sesión ha caducado'), { status: 401 }); }
+  }
   if (!res.ok) throw Object.assign(new Error(`vAMSYS respondió HTTP ${res.status}`), { status: res.status });
   return res.json();
 }
