@@ -357,7 +357,7 @@ class PythonInterface:
             'doors': {k: round(num('737u/doors/' + dr), 2) for k, dr in DOOR_DR.items()},
             'gpu': {'on': num(Z + 'fmod/gpu_deployed') > 0, 'avail': num(Z + 'gpu_available') > 0},
             'chocks': num(Z + 'fms/chock_status') > 0,
-            'stairs': num(Z + 'airstairs_hide', d=1) == 0,
+            'stairs': num(Z + 'airstairs_hide', d=1) == 0 or num(Z + 'fwd_stairs_hide', d=1) == 0,
             'stairsAft': num(Z + 'aft_stairs_hide', d=1) == 0,
             'asu': num(Z + 'engine/engine_air_start') > 0 or num(Z + 'engine/hide_asu', d=1) == 0,
             'asuRaw': {'hide': num(Z + 'engine/hide_asu', d=-1), 'start': num(Z + 'engine/engine_air_start', d=-1), 'starter': num(Z + 'engine/engine_air_starter', d=-1)},
@@ -478,9 +478,6 @@ class PythonInterface:
                 # el Zibo saca solo la escalera trasera al abrirse L2 (si los servicios de tierra están activos)
                 self.cmdf('sim/flight_controls/door_open_4')()
                 opened.add('L2')
-            if self._getn(Z + 'airstairs_hide') >= 1 and 'stairs' not in opened:
-                self.cmdf(Z + 'airstairs_toggle')()
-                opened.add('stairs')
         if cargo_work:
             for key, n in (('FwdCargo', 9), ('AftCargo', 10)):
                 if not self._door_open(key):
@@ -495,8 +492,6 @@ class PythonInterface:
                 self.cmdf('sim/flight_controls/door_close_1')()
             if 'L2' in opened:
                 self.cmdf('sim/flight_controls/door_close_4')()
-            if 'stairs' in opened and self._getn(Z + 'airstairs_hide') < 1:
-                self.cmdf(Z + 'airstairs_toggle')()
             opened.discard('L1')
             opened.discard('L2')
             opened.discard('stairs')

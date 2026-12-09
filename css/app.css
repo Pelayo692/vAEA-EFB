@@ -1145,3 +1145,5 @@ main.opening { animation: app-open .22s var(--ease); }
 .gd-seg { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.08); }
 .gd-seg button { flex: 1; border: 0; background: transparent; color: inherit; padding: 8px 6px; border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer; }
 .gd-seg button.on { background: var(--accent); color: #fff; }
+
+.gd-eq.gd-static { cursor: default; pointer-events: none; }

@@ -83,7 +83,8 @@ export function buildGround(flight) {
   const eq = (key, x, y, label, fn, shape, link) => {
     const g = S('g', { class: 'gd-eq', transform: `translate(${x} ${y})` }, link ? S('path', { d: link, class: 'gd-link' }) : null, ...shape,
       S('text', { x: 0, y: 42, class: 'gd-eqlbl' }, label));
-    refs.eq[key] = clickable(g, label, fn);
+    if (fn) refs.eq[key] = clickable(g, label, fn);
+    else { g.classList.add('gd-static'); g.append(S('title', {}, label)); refs.eq[key] = g; }
     plane.append(refs.eq[key]);
   };
   const wheel2 = (x, y, r = 5) => S('circle', { cx: x, cy: y, r, class: 'gd-eqwheel' });
@@ -94,11 +95,11 @@ export function buildGround(flight) {
     [S('rect', { x: -30, y: -17, width: 60, height: 32, rx: 6, class: 'gd-eqbody' }), bolt(-6, -1), S('rect', { x: 8, y: -10, width: 16, height: 18, rx: 3, class: 'gd-eqbody thinline' }),
      S('path', { d: 'M-30 -4H-42L-48 6', class: 'gd-eqmark thin' }), wheel2(-16, 18), wheel2(16, 18)], 'M30 -2C52 6 62 24 82 44');
   // Escalera: peldaños con barandillas, apoyada en la puerta delantera izquierda
-  eq('stairs', 206, 150, T('Escalera', 'Airstairs'), () => act({ a: 'stairs' }),
+  eq('stairs', 206, 150, T('Escalera', 'Airstairs'), null,
     [S('path', { d: 'M-34 -16L38 -9V13L-34 20Z', class: 'gd-eqbody' }), S('path', { d: 'M-22 -14V18M-10 -13V16M2 -12V14M14 -11V12M26 -10V10', class: 'gd-eqmark thin' }),
      S('path', { d: 'M-34 -18L38 -11M-34 22L38 15', class: 'gd-eqmark thin' })]);
-  // Escalera trasera: aparece sola con la puerta L2 abierta (clic: abre o cierra L2)
-  eq('stairsAft', 184, 452, T('Escalera', 'Airstairs'), () => act({ a: (refs.s?.doors?.L2 || 0) > 0 ? 'door_close' : 'door_open', door: 'L2' }),
+  // Escalera trasera: aparece sola con la puerta L2 abierta (solo informa)
+  eq('stairsAft', 184, 452, T('Escalera', 'Airstairs'), null,
     [S('path', { d: 'M-34 -16L38 -9V13L-34 20Z', class: 'gd-eqbody' }), S('path', { d: 'M-22 -14V18M-10 -13V16M2 -12V14M14 -11V12M26 -10V10', class: 'gd-eqmark thin' }),
      S('path', { d: 'M-34 -18L38 -11M-34 22L38 15', class: 'gd-eqmark thin' })]);
   // ASU: carro con ventilador y manguera de aire a la cabina, por el lado derecho
