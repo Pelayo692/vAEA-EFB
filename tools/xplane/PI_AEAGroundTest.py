@@ -482,15 +482,21 @@ class PythonInterface:
                     self.cmdf(f'sim/flight_controls/door_open_{n}')()
                     opened.add(key)
 
-    def _close_opened(self):
-        """Al terminar, cierra solo lo que abrió el embarque."""
+    def _close_opened(self, which=('pax', 'cargo')):
+        """Cierra lo que abrió el embarque: 'pax' = L1 y escalera, 'cargo' = bodegas."""
         opened = self.bd.get('opened') or set()
-        for key, n in (('L1', 1), ('FwdCargo', 9), ('AftCargo', 10)):
-            if key in opened:
-                self.cmdf(f'sim/flight_controls/door_close_{n}')()
-        if 'stairs' in opened and self._getn(Z + 'airstairs_hide') < 1:
-            self.cmdf(Z + 'airstairs_toggle')()
-        self.bd['opened'] = set()
+        if 'pax' in which:
+            if 'L1' in opened:
+                self.cmdf('sim/flight_controls/door_close_1')()
+            if 'stairs' in opened and self._getn(Z + 'airstairs_hide') < 1:
+                self.cmdf(Z + 'airstairs_toggle')()
+            opened.discard('L1')
+            opened.discard('stairs')
+        if 'cargo' in which:
+            for key, n in (('FwdCargo', 9), ('AftCargo', 10)):
+                if key in opened:
+                    self.cmdf(f'sim/flight_controls/door_close_{n}')()
+                opened.discard(key)
 
     def board_cmd(self, msg):
         pax, cargo, cap = self.board_now()
@@ -551,9 +557,15 @@ class PythonInterface:
             fwd = round(ncargo * 0.45)
             self._setn(Z + 'tab/zone_cargo1_payload', fwd)
             self._setn(Z + 'tab/zone_cargo2_payload', round(ncargo) - fwd)
-        if npax == b['pax_t'] and abs(ncargo - b['cargo_t']) < 1:
+        pax_done = npax == b['pax_t']
+        cargo_done = abs(ncargo - b['cargo_t']) < 1
+        # Lo que termine antes se recoge sin esperar al resto
+        if pax_done:
+            self._close_opened(('pax',))
+        if cargo_done:
+            self._close_opened(('cargo',))
+        if pax_done and cargo_done:
             b['active'] = False
-            self._close_opened()
             log('embarque terminado')
 
     # ---- acciones
