@@ -564,4 +564,10 @@ export const EN = {
   "Antideslizante": "Skid resistant",
   "Optimum": "Optimum",
   "Flap (optimum)": "Flap (optimum)",
+  "Intersección": "Intersection",
+  "Longitud desde la intersección": "Length from the intersection",
+  "Desde la intersección": "From the intersection",
+  "Otra (escribir longitud)": "Other (type the length)",
+  "Pista completa": "Full runway",
+  "Aún no hay base de datos de intersecciones: escribe la longitud si sales desde una.": "There is no intersection database yet: type the length if you depart from one.",
 };

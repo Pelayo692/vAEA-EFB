@@ -1,10 +1,18 @@
 import { h, clear, toast } from '../util.js';
-import { panel, field, numInput, textInput, seg, tabs, note, result, loading } from '../ui.js';
+import { panel, field, numInput, textInput, selectInput, seg, tabs, note, result, loading } from '../ui.js';
 import * as C from '../calc.js';
 import { wUnit, pUnit, weightOut, fmtNum } from '../fmt.js';
 import { fetchMetars } from '../wx.js';
 import { parseMetar } from '../metar.js';
 import { computeTakeoff, computeLanding, AUTOBRAKES, vref40, FLAPS, THRUST } from '../opt.js';
+
+// Pistas e intersecciones: data/runways.json (cuando llegue la base de datos). Forma: { LEMD: { '18L': { lengthM: 3500, intx: [{ id: 'A5', toraM: 3100 }] } } }
+let RWYDB = null;
+async function runwayDb() {
+  if (RWYDB) return RWYDB;
+  try { RWYDB = await (await fetch('data/runways.json')).json(); } catch { RWYDB = {}; }
+  return RWYDB;
+}
 
 let PROFILES = null;
 async function profiles() {
@@ -61,6 +69,27 @@ async function takeoffTab(store) {
     w: numInput(round(tow0)), cg: numInput(26),
   };
   const st = { flap: 'OPT', thrust: 'OPT', cond: 'dry' };
+  const db = await runwayDb();
+  const fullM = pr?.lengthFt ? Math.round(C.conv.ftToM(pr.lengthFt)) : NaN;
+  const intxSel = h('select', { class: 'select' });
+  const intxList = () => (db[flight?.dep?.icao]?.[I.rwy.value]?.intx || []);
+  function intxFill() {
+    const dbRwy = db[flight?.dep?.icao]?.[I.rwy.value];
+    const full = Number.isFinite(fullM) && fullM > 0 ? fullM : dbRwy?.lengthM;
+    const keep = intxSel.value;
+    intxSel.replaceChildren(
+      h('option', { value: 'full' }, `Pista completa${full ? ` · ${full} m` : ''}`),
+      ...intxList().map((x) => h('option', { value: x.id }, `Intersección ${x.id} · ${x.toraM} m`)),
+      h('option', { value: 'manual' }, 'Otra (escribir longitud)'));
+    if ([...intxSel.options].some((o2) => o2.value === keep)) intxSel.value = keep;
+  }
+  function intxApply() {
+    const v = intxSel.value;
+    if (v === 'full') { const dbRwy = db[flight?.dep?.icao]?.[I.rwy.value]; const full = Number.isFinite(fullM) && fullM > 0 ? fullM : dbRwy?.lengthM; if (full) I.avail.value = String(full); }
+    else if (v !== 'manual') { const x = intxList().find((y) => y.id === v); if (x) I.avail.value = String(x.toraM); }
+    bugCard();
+  }
+  intxSel.addEventListener('change', intxApply);
   const out = h('div', { class: 'stack' });
   const fmt = (v) => fmtNum(v);
 
@@ -86,7 +115,7 @@ async function takeoffTab(store) {
         h('div', {}, h('small', {}, 'Viento'), h('b', {}, ok(val(I.ws)) ? `${r.head >= 0 ? 'cara' : 'cola'} ${fmt(Math.abs(r.head))} · cruzado ${fmt(Math.abs(r.cross))} kt` : 'sin dato')),
         h('div', {}, h('small', {}, 'Temperatura / QNH'), h('b', {}, `${fmt(oat)} °C · ${pUnit() === 'inhg' ? fmt(qv, 2) : fmt(qv)}`)),
         h('div', {}, h('small', {}, 'Peso'), h('b', {}, `${fmt(w)} ${u}`)),
-        h('div', {}, h('small', {}, 'Pista disponible'), h('b', {}, `${fmt(runway)} m`)),
+        h('div', {}, h('small', {}, intxSel.value === 'full' ? 'Pista disponible' : 'Desde la intersección'), h('b', {}, `${fmt(runway)} m`)),
         h('div', {}, h('small', {}, 'Pista necesaria'), h('b', { class: r.margin < 0 ? 'bad-t' : '' }, `${fmt(r.reqM)} m`)),
         h('div', {}, h('small', {}, 'Altura de aceleración'), h('b', {}, `${fmt(r.accelFt)} ft MSL`)))));
     if (r.overweight) out.append(note(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmt(weightOut(r.limitKg, 'kg'))} ${u}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, 'bad'));
@@ -96,6 +125,8 @@ async function takeoffTab(store) {
   }
 
   Object.values(I).forEach((el) => el.addEventListener('input', bugCard));
+  I.rwy.addEventListener('input', () => { intxFill(); intxApply(); });
+  intxFill();
   const fSeg = seg([['OPT', 'Optimum'], ...FLAPS.map((f) => [f, `Flap ${f}`])], st.flap, (v) => { st.flap = v === 'OPT' ? v : Number(v); bugCard(); }, { label: 'Flap' });
   const tSeg = seg([['OPT', 'Optimum'], ['FULL', 'Full'], ...Object.keys(THRUST).filter((k) => k !== 'TO').map((k) => [k, k])], st.thrust, (v) => { st.thrust = v; bugCard(); }, { label: 'Empuje' });
   const wSeg = seg([['dry', 'Seca'], ['wet', 'Mojada'], ['skid', 'Antideslizante']], 'dry', (v) => { st.cond = v; bugCard(); }, { label: 'Pista' });
@@ -120,7 +151,7 @@ async function takeoffTab(store) {
     h('div', { class: 'row between' }, h('span'), metarBtn),
     h('div', { class: 'grid two' },
       h('div', { class: 'stack' },
-        panel('Pista y tiempo', h('div', { class: 'fields' }, f('Pista', I.rwy), f('Longitud disponible', I.avail, 'm'), f('Elevación', I.elev, 'ft'), f('Viento (dirección)', I.wd, '°'), f('Viento (velocidad)', I.ws, 'kt'), f('Temperatura', I.oat, '°C'), f('QNH', I.qnh, pUnit() === 'inhg' ? 'inHg' : 'hPa'))),
+        panel('Pista y tiempo', h('div', { class: 'fields' }, f('Pista', I.rwy), f('Intersección', intxSel), f('Longitud desde la intersección', I.avail, 'm', db[flight?.dep?.icao] ? '' : 'Aún no hay base de datos de intersecciones: escribe la longitud si sales desde una.'), f('Elevación', I.elev, 'ft'), f('Viento (dirección)', I.wd, '°'), f('Viento (velocidad)', I.ws, 'kt'), f('Temperatura', I.oat, '°C'), f('QNH', I.qnh, pUnit() === 'inhg' ? 'inHg' : 'hPa'))),
         panel('Avión', h('div', { class: 'fields' }, f('Peso de despegue', I.w, u), f('CG', I.cg, '% MAC', 'Cópialo de tu hoja de carga o del FMC')),
           )),
       h('div', { class: 'stack' },
