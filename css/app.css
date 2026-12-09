@@ -1324,3 +1324,8 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-tw .opt-in { text-align: right; }
 .opt-tw .opt-cell.has-unit .opt-in { padding-right: 2.9em; }
 .opt-tw .opt-cell .opt-in, .opt-tw .opt-cell.has-unit .opt-in { text-align: right; }
+
+/* OPT: sin línea entre la columna central y el panel derecho; etiquetas y unidades en blanco y grueso */
+.opt-col:nth-child(2) { border-right: 0; }
+.opt-l, .opt-row .opt-l, .opt-tw .opt-l { color: #fff; font-weight: 700; font-size: 17px; }
+.opt-unit { color: #fff; font-weight: 700; font-size: 14px; }
