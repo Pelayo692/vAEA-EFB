@@ -72,6 +72,16 @@ export function parseTafBlock(text) {
 }
 
 /** Posición de un aeropuerto (para dibujar la ruta en vuelos manuales). null si no se conoce. */
+/** Elevación del aeropuerto en ft (NOAA da metros), o null si no la hay. */
+export async function fetchAirportElevFt(icao) {
+  try {
+    const j = await cached(`a:${icao}`, () => getJson(`${BASE}/airport?ids=${encodeURIComponent(icao)}&format=json`), false);
+    const a = Array.isArray(j) ? j[0] : j;
+    const m = Number(a?.elev);
+    return a?.elev !== undefined && a?.elev !== null && Number.isFinite(m) ? Math.round(m * 3.28084) : null;
+  } catch { return null; }
+}
+
 export async function fetchAirportPos(icao) {
   try {
     const j = await cached(`a:${icao}`, () => getJson(`${BASE}/airport?ids=${encodeURIComponent(icao)}&format=json`), false);

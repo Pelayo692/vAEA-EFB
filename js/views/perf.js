@@ -3,7 +3,7 @@
 import { h, clear, toast } from '../util.js';
 import * as C from '../calc.js';
 import { pUnit, weightOut, fmtNum } from '../fmt.js';
-import { fetchMetars } from '../wx.js';
+import { fetchMetars, fetchAirportElevFt } from '../wx.js';
 import { parseMetar } from '../metar.js';
 import { lang } from '../i18n.js';
 import { computeTakeoff, computeLanding, vref40 } from '../opt.js';
@@ -62,7 +62,7 @@ function shell(flight, kind, cols, resultEl, toolbarExtra) {
 }
 
 async function metarInto(icao, I, apply) {
-  if (!icao) { toast(T('No hay aeropuerto en el vuelo actual', 'There is no airport in the current flight'), 'error'); return; }
+  if (!icao) { toast(T('Escribe un aeropuerto (ICAO) primero', 'Type an airport (ICAO) first'), 'error'); return; }
   try {
     const raw = (await fetchMetars([icao], true))[icao];
     if (!raw) { toast(T(`Sin METAR de ${icao}`, `No METAR for ${icao}`), 'error'); return; }
@@ -72,6 +72,25 @@ async function metarInto(icao, I, apply) {
     if (m.temp !== null) I.oat.value = m.temp;
     apply(); toast(T(`Datos del METAR de ${icao} aplicados`, `${icao} METAR data applied`), 'ok');
   } catch { toast(T('No se pudo descargar el METAR', 'Could not download the METAR'), 'error'); }
+}
+
+/** ARPT editable: se rellena con el aeropuerto del plan, pero se puede escribir otro (p. ej. para calcular un alternativo). */
+function airportField(planIcao, I, onAny, restore) {
+  I.arpt = inp(planIcao, { upper: true, ph: 'ICAO', w: '' });
+  const cur = () => I.arpt.value.trim().toUpperCase();
+  I.arpt.addEventListener('input', () => { const v = I.arpt.value.toUpperCase(); if (v !== I.arpt.value) I.arpt.value = v; });
+  I.arpt.addEventListener('change', async () => {
+    const c = cur();
+    if (c === planIcao) { restore(); onAny(); return; }
+    restore(true); // otro aeropuerto: se vacían pista, longitud y elevación del plan
+    onAny();
+    if (/^[A-Z0-9]{4}$/.test(c)) {
+      const e = await fetchAirportElevFt(c);
+      if (cur() !== c) return;
+      if (e !== null) { I.elev.value = String(e); onAny(); } else toast(T(`No encuentro la elevación de ${c}: escríbela a mano.`, `Could not find the elevation of ${c}: type it in.`), 'info');
+    }
+  });
+  return cur;
 }
 
 const windSub = (r, has) => (has ? `(${Math.abs(Math.round(r.head))} ${r.head >= 0 ? 'HW' : 'TW'} / ${Math.abs(Math.round(r.cross))} XW) KT` : '');
@@ -111,7 +130,7 @@ function takeoffScreen(flight, settings) {
   const u = settings.weight;
   const tlr = o?.tlr?.takeoff;
   const pr = tlr?.runways?.find((r) => r.ident === tlr.planned) || tlr?.runways?.[0];
-  const icao = flight?.dep?.icao || '';
+  const planIcao = flight?.dep?.icao || '';
   const I = {
     rwy: inp(tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
@@ -127,7 +146,10 @@ function takeoffScreen(flight, settings) {
     ac: sel([['AUTO', 'A/C AUTO'], ['ON', 'A/C ON'], ['OFF', 'A/C OFF']], 'AUTO'),
     ai: sel([['OFF', 'A/ICE OFF'], ['ENG', 'A/ICE ENG'], ['ENGWING', 'A/ICE ENG+WING']], 'OFF'),
   };
+  const planTora = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = tlr?.planned || o?.origin?.rwy || '', planElev = round(o?.origin?.elevFt);
   let mode = 'ATM';
+  let icaoNow = () => planIcao;
+  const usePr = () => (icaoNow() === planIcao ? pr : null);
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
   let last = null;
@@ -136,7 +158,7 @@ function takeoffScreen(flight, settings) {
     clear(res); clear(notes);
     const w = val(I.w), elev = val(I.elev), oat = val(I.oat), qv = val(I.qnh), cg = val(I.cg);
     const tora = S.intx.value === 'ALL' && !(val(I.tora) > 0) ? NaN : val(I.tora);
-    toraBox.style.display = S.intx.value === 'MAN' || !(pr?.lengthFt) ? '' : 'none';
+    toraBox.style.display = S.intx.value === 'MAN' || !(usePr()?.lengthFt) ? '' : 'none';
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Rellena peso, longitud de pista (TORA), elevación, OAT y QNH y pulsa CALC.', 'Fill in weight, runway length (TORA), elevation, OAT and QNH, then press CALC.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
@@ -152,7 +174,7 @@ function takeoffScreen(flight, settings) {
       h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${vref40(wKg)} KT`))));
     res.append(diagram(r, { rwy: I.rwy.value, tora, cwy: Math.max(0, val(I.cwy) || 0), swy: Math.max(0, val(I.swy) || 0), cond: S.cond.value }));
     if (r.overweight) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${u}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${u}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));
-    if (pr && pr.v1 && pr.vr && pr.v2) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
+    if (usePr() && pr.v1 && pr.vr && pr.v2) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
     notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 (CFM56-7B26) calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   };
   const toraBox = h('span', { class: 'opt-tora' }, I.tora, h('em', {}, ' m'));
@@ -165,16 +187,18 @@ function takeoffScreen(flight, settings) {
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   const notesBox = h('textarea', { class: 'opt-proc', placeholder: T('PROCEDIMIENTO: (notas del despegue)', 'PROCEDURE: (takeoff notes)'), rows: 4 });
   const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === mode), dataset: { m }, onClick: () => { mode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); calc(); } }, m)));
+  icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.tora.value = blank ? '' : planTora; I.elev.value = blank ? '' : planElev; });
+  const icao = () => icaoNow();
   const col1 = h('div', { class: 'opt-col' },
-    row('ARPT', h('div', { class: 'opt-static' }, icao || '–')), row('ELEV', I.elev, h('em', {}, ' ft')), row('RWY', I.rwy), row('INTX', S.intx, toraBox), row('COND', S.cond),
+    row('ARPT', I.arpt), row('ELEV', I.elev, h('em', {}, ' ft')), row('RWY', I.rwy), row('INTX', S.intx, toraBox), row('COND', S.cond),
     row('WIND', I.wd, I.ws, windSubEl),
     row('OAT', I.oat, h('em', {}, ' °C')), row('QNH', I.qnh, h('em', {}, pUnit() === 'inhg' ? ' inHg' : ' hPa')));
   const col2 = h('div', { class: 'opt-col' }, row('RTG', S.rtg), row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('CG', I.cg, h('em', {}, ' % MAC')), row('CWY', I.cwy, h('em', {}, ' m')), row('SWY', I.swy, h('em', {}, ' m')));
   const col3 = h('div', { class: 'opt-col' }, row(T('Peso de despegue', 'Takeoff Weight'), I.w, h('em', {}, ` ${u.toUpperCase()}`)), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), notesBox, h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));
   updWind(); calc();
   return h('div', {}, shell(flight, 'takeoff', [col1, col2, col3], res, {
-    metar: () => metarInto(icao, I, onAny),
-    send: () => copy(last ? `${icao} ${I.rwy.value} TOGW ${I.w.value}${u} FLAP ${last.r.flap} ${last.r.derate === 'TO' ? 'TO' : `R-${last.r.derate}`} N1 ${last.r.n1} SEL ${last.r.sel ?? '-'} V1 ${last.r.v1} VR ${last.r.vr} V2 ${last.r.v2} TRIM ${last.r.trim.toFixed(1)}` : ''),
+    metar: () => metarInto(icao(), I, onAny),
+    send: () => copy(last ? `${icao()} ${I.rwy.value} TOGW ${I.w.value}${u} FLAP ${last.r.flap} ${last.r.derate === 'TO' ? 'TO' : `R-${last.r.derate}`} N1 ${last.r.n1} SEL ${last.r.sel ?? '-'} V1 ${last.r.v1} VR ${last.r.vr} V2 ${last.r.v2} TRIM ${last.r.trim.toFixed(1)}` : ''),
   }), notes);
 }
 
@@ -184,7 +208,7 @@ function landingScreen(flight, settings, enroute) {
   const u = settings.weight;
   const lr = o?.tlr?.landing;
   const pr = lr?.runways?.find((r) => r.ident === lr.planned) || lr?.runways?.[0];
-  const icao = flight?.arr?.icao || '';
+  const planIcao = flight?.arr?.icao || '';
   const I = {
     rwy: inp(lr?.planned || o?.destination?.rwy || '', { upper: true, ph: '32L', w: '5.2em' }), elev: inp(round(o?.destination?.elevFt), { type: 'number', w: '6em' }),
     lda: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
@@ -196,6 +220,9 @@ function landingScreen(flight, settings, enroute) {
     flap: sel([['OPT', 'OPTIMUM'], [15, 'FLAP 15'], [30, 'FLAP 30'], [40, 'FLAP 40']], 'OPT'),
     ab: sel([['OPT', 'A/B OPTIMUM'], ['1', 'A/B 1'], ['2', 'A/B 2'], ['3', 'A/B 3'], ['MAX', 'A/B MAX']], 'OPT'),
   };
+  const planLda = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = lr?.planned || o?.destination?.rwy || '', planElev = round(o?.destination?.elevFt);
+  let icaoNow = () => planIcao;
+  const usePr = () => (icaoNow() === planIcao ? pr : null);
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
   let last = null;
@@ -217,19 +244,21 @@ function landingScreen(flight, settings, enroute) {
       ? h('div', { class: 'opt-info' }, T(`Cabe con margen: sobran ${fmtNum(r.margin)} m con autofreno ${r.ab}.`, `Fits with margin: ${fmtNum(r.margin)} m to spare with autobrake ${r.ab}.`))
       : h('div', { class: 'opt-warn' }, T(`No cabe ni con autofreno MAX: faltan ${fmtNum(-r.margin)} m. Cambia de pista, espera mejor viento o aterriza con menos peso.`, `It does not fit even with autobrake MAX: ${fmtNum(-r.margin)} m short. Change runway, wait for better wind or land at a lower weight.`)));
     notes.append(h('div', { class: 'opt-info' }, r.list.map((x) => `A/B ${x.ab}: ${fmtNum(x.req)} m`).join('  ·  ')));
-    if (pr && pr.maxWeight) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${lr.planned || pr.ident}: ${T('peso máximo de aterrizaje', 'maximum landing weight')} ${fmtNum(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (${T('mojada', 'wet')} ${fmtNum(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
+    if (usePr() && pr.maxWeight) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${lr.planned || pr.ident}: ${T('peso máximo de aterrizaje', 'maximum landing weight')} ${fmtNum(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (${T('mojada', 'wet')} ${fmtNum(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
     notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   };
   const windSubEl = h('small', { class: 'opt-sub' });
   const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const wd = val(I.wd), ws = val(I.ws); windSubEl.textContent = hdg !== null && ok(wd, ws) ? windSub(C.windComponents(wd, ws, hdg), true) : ''; };
   const onAny = () => { updWind(); calc(); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
-  const col1 = h('div', { class: 'opt-col' }, row('ARPT', h('div', { class: 'opt-static' }, icao || '–')), row('ELEV', I.elev, h('em', {}, ' ft')), row('RWY', I.rwy), row('LDA', I.lda, h('em', {}, ' m')), row('COND', S.cond), row('WIND', I.wd, I.ws, I.wg, windSubEl), row('OAT', I.oat, h('em', {}, ' °C')), row('QNH', I.qnh, h('em', {}, pUnit() === 'inhg' ? ' inHg' : ' hPa')));
+  icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; });
+  const icao = () => icaoNow();
+  const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('ELEV', I.elev, h('em', {}, ' ft')), row('RWY', I.rwy), row('LDA', I.lda, h('em', {}, ' m')), row('COND', S.cond), row('WIND', I.wd, I.ws, I.wg, windSubEl), row('OAT', I.oat, h('em', {}, ' °C')), row('QNH', I.qnh, h('em', {}, pUnit() === 'inhg' ? ' inHg' : ' hPa')));
   const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/B', S.ab));
   const col3 = h('div', { class: 'opt-col' }, row(T('Peso de aterrizaje', 'Landing Weight'), I.w, h('em', {}, ` ${u.toUpperCase()}`)), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
   updWind(); calc();
   return h('div', {}, shell(flight, 'landing', [col1, col2, col3], res, {
-    metar: () => metarInto(icao, I, onAny),
-    send: () => copy(last ? `${icao} ${I.rwy.value} LDW ${I.w.value}${u} FLAP ${last.r.flap} A/B ${last.r.ab} VREF ${last.r.vref} VAPP ${last.r.vapp} REQ ${last.r.req}m` : ''),
+    metar: () => metarInto(icao(), I, onAny),
+    send: () => copy(last ? `${icao()} ${I.rwy.value} LDW ${I.w.value}${u} FLAP ${last.r.flap} A/B ${last.r.ab} VREF ${last.r.vref} VAPP ${last.r.vapp} REQ ${last.r.req}m` : ''),
   }), notes);
 }
