@@ -251,7 +251,7 @@ function takeoffScreen(flight, settings) {
   const buildIntx = () => {
     rwyRec = lookupRunway(RWY, icaoNow(), I.rwy.value);
     const keep = S.intx.value;
-    S.intx.replaceChildren(h('option', { value: 'ALL' }, 'ALL'), ...(rwyRec?.intx || []).map((x) => h('option', { value: x.id }, `${x.id} · ${x.tora} m`)));
+    S.intx.replaceChildren(h('option', { value: 'ALL' }, 'ALL'), ...[...(rwyRec?.intx || [])].sort((p, q) => q.tora - p.tora || p.id.localeCompare(q.id, 'en', { numeric: true })).map((x) => h('option', { value: x.id }, `${x.id} · ${x.tora} m`)));
     S.intx.value = [...S.intx.options].some((o2) => o2.value === keep) ? keep : 'ALL';
   };
   const refreshRunway = () => { syncRwyUi(); buildIntx(); applyDb(); };
