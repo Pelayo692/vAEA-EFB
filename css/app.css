@@ -1290,3 +1290,11 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-row { min-height: 64px; align-items: start; }
 .opt-row .opt-l { line-height: 38px; }
 .opt-sub, .opt-sub:empty { display: block; min-height: 16px; line-height: 16px; margin-top: 3px; }
+
+/* OPT: casillas más finas, letra más grande y gruesa, un poco más de hueco entre filas (proporciones de la captura del OPT real) */
+.opt-in, .opt-static { padding: 4px 10px; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.opt-row { min-height: 68px; }
+.opt-row .opt-l { line-height: 32px; font-size: 16px; }
+.opt-unit { font-size: 13.5px; }
+.opt-sub, .opt-sub:empty { font-size: 12.5px; }
+.opt-cell.has-unit .opt-in { padding-right: 3.6em; }
