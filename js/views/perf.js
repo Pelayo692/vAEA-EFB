@@ -188,7 +188,7 @@ function takeoffScreen(flight, settings) {
     rwy: inp(tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
     wind: inp('', { ph: 'HHH/SS', max: 9, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
-    cg: inp(26, { type: 'number', w: '6.5em' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
+    cg: inp('', { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
   windAuto(I.wind);
@@ -229,7 +229,7 @@ function takeoffScreen(flight, settings) {
     res.append(
       h('div', { class: 'opt-mark' }, mode()),
       h('div', { class: 'opt-ol' },
-        out('FLAP', String(r.flap)), out('MFRA', `${fmtNum(mfra)} ft MSL`, '', '(1000 AGL)'), out('TRIM', r.trim.toFixed(1), '', `CG ${ok(cg) ? cg : 26} %`),
+        out('FLAP', String(r.flap)), out('MFRA', `${fmtNum(mfra)} ft MSL`, '', '(1000 AGL)'), out('TRIM', r.trim.toFixed(1), '', ok(cg) ? `CG ${cg} %` : ''),
         out('RWY / INTX', `${I.rwy.value || '–'}/${S.intx.value === 'ALL' ? 'FULL' : S.intx.value}`), h('div', { class: 'opt-o' }), h('div', { class: 'opt-o' }),
         out('TOGW', `${fmtNum(w)} ${u.toUpperCase()}`), out(name, r.n1.toFixed(1), 'hot'), out('SEL TEMP', r.sel ? `${r.sel} C` : '–')),
       h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${vref40(wKg)} KT`))));
@@ -292,7 +292,7 @@ function takeoffScreen(flight, settings) {
   const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); calc(); } }, m)));
   const field = (label, ctl) => h('div', { class: 'opt-fld' }, h('small', {}, label), ctl);
   const col3 = h('div', { class: 'opt-col opt-side' },
-    h('div', { class: 'opt-two' }, field(T('Peso de despegue:', 'Takeoff Weight:'), cell(I.w, u.toUpperCase())), field('CG(%):', cell(I.cg))),
+    h('div', { class: 'opt-two' }, field(T('Peso de despegue:', 'Takeoff Weight:'), cell(I.w, u.toUpperCase())), field('CG:', cell(I.cg, '%'))),
     slot('ENGINE FAILURE PROCEDURE', 'EOSID'),
     slot('NOISE ABATEMENT', 'NADP'),
     h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));

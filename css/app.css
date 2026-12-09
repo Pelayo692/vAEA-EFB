@@ -1313,3 +1313,7 @@ main.opening { animation: app-open .22s var(--ease); }
 
 /* OPT: en la columna izquierda la etiqueta se pega a la casilla con la misma distancia que en la central */
 .opt-row:not(.rev) .opt-l { text-align: right; }
+
+/* OPT: más aire entre peso/CG y el cuadro del procedimiento de fallo de motor */
+.opt-side { gap: 22px; }
+.opt-two { margin-bottom: 4px; }
