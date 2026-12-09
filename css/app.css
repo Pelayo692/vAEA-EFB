@@ -1364,3 +1364,9 @@ main.opening { animation: app-open .22s var(--ease); }
 /* Peso y CG: exactamente igual que viento, temperatura y presión (número a la izquierda, unidad a la derecha) */
 .opt-tw .opt-unit { left: auto; right: 10px; }
 .opt-tw .opt-cell .opt-in, .opt-tw .opt-cell.has-unit .opt-in, .opt-tw .opt-cell.pct .opt-in { text-align: left; padding-left: 10px; padding-right: 3.6em; }
+
+/* Conversiones (HW/XW, °F, IN HG) más compactas y huecos entre casillas un poco menores */
+.opt-sub, .opt-sub:empty { font-size: 12px; min-height: 14px; line-height: 14px; margin-top: 1px; }
+.opt-col { gap: 3px; }
+.opt-row { min-height: 49px; }
+.opt-slot-v { min-height: 66px; }
