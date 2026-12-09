@@ -40,6 +40,13 @@ export const parseWind = (t) => {
   const m = /^\s*(\d{3}|VRB)\s*\/\s*(\d{1,3})(?:\s*G\s*(\d{1,3}))?\s*$/i.exec(t || '');
   return m ? { dir: m[1].toUpperCase() === 'VRB' ? NaN : Number(m[1]), spd: Number(m[2]), gust: m[3] ? Number(m[3]) : NaN } : null;
 };
+/** Pone la barra sola tras el tercer dígito del viento (320 → 320/); al borrar no la vuelve a poner. */
+const windAuto = (el) => el.addEventListener('input', (e) => {
+  if (String(e.inputType || '').startsWith('delete')) return;
+  let v = el.value.toUpperCase().replace(/^(\d{3})(?=\d)/, '$1/');
+  if (/^\d{3}$/.test(v)) v += '/';
+  if (v !== el.value) el.value = v;
+});
 const windText = (w) => `${Number.isFinite(w.dir) ? String(w.dir).padStart(3, '0') : 'VRB'}/${w.spd}${w.gust ? `G${w.gust}` : ''}`;
 
 export function mount(root, ctx) {
@@ -184,6 +191,7 @@ function takeoffScreen(flight, settings) {
     cg: inp(26, { type: 'number', w: '6.5em' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
+  windAuto(I.wind);
   const S = {
     intx: sel([['ALL', 'ALL']], 'ALL'),
     cond: sel(CONDS(), 'dry'),
@@ -312,6 +320,7 @@ function landingScreen(flight, settings, enroute) {
     wind: inp('', { ph: 'HHH/SS', max: 9, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     w: inp(weightIn(o?.weights?.ldw ?? null, o?.units || 'kg', u), { type: 'number' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
+  windAuto(I.wind);
   const S = {
     cond: sel(CONDS(), 'dry'),
     flap: sel([['OPT', 'OPTIMUM'], [15, 'FLAP 15'], [30, 'FLAP 30'], [40, 'FLAP 40']], 'OPT'),

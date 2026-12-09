@@ -1310,3 +1310,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-row.rev .opt-sel { background-position: 13px 55%, 18px 55%; padding-left: 34px; padding-right: 12px; text-align: right; text-align-last: right; }
 .opt-row.rev .opt-static { text-align: right; padding-right: 12px; }
 .opt-col:first-child { border-right: 0; }
+
+/* OPT: en la columna izquierda la etiqueta se pega a la casilla con la misma distancia que en la central */
+.opt-row:not(.rev) .opt-l { text-align: right; }
