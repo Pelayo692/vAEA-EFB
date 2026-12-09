@@ -22,6 +22,7 @@ DOORS = Z + 'doors/status'
 
 # datarefs que se leen antes/después de cada acción
 WATCH = WATCH_U + [
+    Z + 'tab/req_fuel', Z + 'fueltruck/shift_z',
     Z + 'fwd_stairs_hide',
     Z + 'gpu_hide', Z + 'gpu_available', Z + 'fmod/gpu_deployed', 'sim/cockpit/electrical/gpu_on',
     Z + 'fms/chock_status', Z + 'fms/cones_hide', DOORS, Z + 'doors/lock',
@@ -120,6 +121,19 @@ class PythonInterface:
             ('Combustible: bajar a 6000 kg, gradual', lambda: self.fuel_gradual(6000)),
             ('BetterPushback: start', lambda: self.cmd('BetterPushback/start')),
             ('BetterPushback: stop', lambda: self.cmd('BetterPushback/stop')),
+            ('CMD puerta delantera izq (L1): abrir', lambda: self.cmd('sim/flight_controls/door_open_1')),
+            ('CMD puerta delantera izq (L1): cerrar', lambda: self.cmd('sim/flight_controls/door_close_1')),
+            ('CMD puerta delantera der (R1): abrir', lambda: self.cmd('sim/flight_controls/door_open_5')),
+            ('CMD puerta delantera der (R1): cerrar', lambda: self.cmd('sim/flight_controls/door_close_5')),
+            ('CMD puerta trasera izq (L2): abrir', lambda: self.cmd('sim/flight_controls/door_open_4')),
+            ('CMD puerta trasera izq (L2): cerrar', lambda: self.cmd('sim/flight_controls/door_close_4')),
+            ('CMD bodega delantera: abrir', lambda: self.cmd('sim/flight_controls/door_open_9')),
+            ('CMD bodega delantera: cerrar', lambda: self.cmd('sim/flight_controls/door_close_9')),
+            ('CMD GPU alternar (comando del Zibo)', lambda: self.cmd('laminar/B738/gpu_toggle')),
+            ('CMD calzos alternar (comando del Zibo)', lambda: self.cmd('laminar/B738/toggle_switch/chock')),
+            ('CMD escalera alternar', lambda: self.cmd('laminar/B738/airstairs_toggle')),
+            ('Zibo: pedir 8000 kg (req_fuel) y camión', lambda: self.zibo_fuel(8000)),
+            ('Zibo: llamar/retirar camión de combustible', lambda: self.cmd('laminar/B738/fuel_truck_toggle')),
             ('Puerta L1 vía iPad (efb[22]) = 1 (abrir)', lambda: self.efb(22, 1)),
             ('Puerta L1 vía iPad (efb[22]) = 0 (cerrar)', lambda: self.efb(22, 0)),
             ('Instantánea A (antes de tocar en el iPad)', lambda: self.snap('A')),
@@ -164,6 +178,12 @@ class PythonInterface:
     def udoors(self, value, only=None):
         for d in (only or U_DOORS):
             set_int('737u/doors/' + d, value)
+
+    def zibo_fuel(self, kg):
+        ref = xp.findDataRef(Z + 'tab/req_fuel')
+        if ref:
+            xp.setDataf(ref, float(kg))
+        self.cmd('laminar/B738/fuel_truck_toggle')
 
     def efb(self, idx, value):
         ref = xp.findDataRef(Z + 'efb')
