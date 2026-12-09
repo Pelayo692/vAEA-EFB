@@ -15,3 +15,8 @@ El registro del plugin está en `Log.txt` de X-Plane (busca "AEA Datarefs Dump")
 
 Menú `Plugins > AEA Ground` (submenús). Solo escribe cuando eliges una opción (GPU, calzos, puertas, combustible, BetterPushback).
 Cada acción deja en `Output/AEA/ground_test.txt` (y en `Log.txt`) los datarefs antes y 1,5 s después.
+
+## Conexión con la EFB
+
+`PI_AEAGroundTest.py` abre un servidor local (`127.0.0.1:8765`) que solo acepta peticiones de la EFB (`pelayo692.github.io`) o de localhost.
+La EFB muestra la pestaña **Vuelo › Tierra** (puertas, GPU, calzos, escalera, combustible, pushback). Debe usarse en el mismo ordenador que X-Plane.

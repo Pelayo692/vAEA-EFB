@@ -4,10 +4,17 @@ Menú  Plugins > AEA Ground  con submenús (Puertas, Servicios, Combustible, Pus
 No hace nada por su cuenta: solo actúa al elegir una opción. Lanza los mismos comandos que el iPad del Zibo.
 Cada acción apunta en <X-Plane>/Output/AEA/ground_test.txt los datarefs que cambiaron 1,5 s después.
 
+Además abre un servidor local (127.0.0.1:8765) para que el EFB lea el estado y mande órdenes.
+Solo acepta peticiones desde el EFB (pelayo692.github.io) o desde localhost.
+
 Instalación: copiar a  <X-Plane>/Resources/plugins/PythonPlugins/   (Zibo cargado, avión parado en tierra)
 """
+import json
 import os
+import queue
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from XPPython3 import xp
 
@@ -21,6 +28,83 @@ WATCH = [
     'sim/flightmodel/weight/m_fuel', 'sim/flightmodel/weight/m_fuel_total', 'sim/flightmodel/weight/m_total',
     'sim/cockpit/electrical/gpu_on', 'bp/started', 'bp/connected',
 ]
+
+
+PORT = 8765
+ALLOWED = ('https://pelayo692.github.io', 'http://localhost', 'http://127.0.0.1')
+DOORS = {'L1': 1, 'R1': 5, 'L2': 4, 'R2': 8, 'FwdCargo': 9, 'AftCargo': 10}
+DOOR_DR = {'L1': 'L1', 'R1': 'R1', 'L2': 'L2', 'R2': 'R2', 'FwdCargo': 'Fwd_Cargo', 'AftCargo': 'aft_Cargo'}
+ACTIONS = {
+    'gpu': Z + 'gpu_toggle', 'chocks': Z + 'toggle_switch/chock', 'stairs': Z + 'airstairs_toggle', 'asu': Z + 'asu_toggle',
+    'fuel_truck': Z + 'fuel_truck_toggle',
+    'pb_planner': 'BetterPushback/start_planner', 'pb_start': 'BetterPushback/start', 'pb_disconnect': 'BetterPushback/disconnect',
+    'pb_reconnect': 'BetterPushback/reconnect', 'pb_stop': 'BetterPushback/stop',
+}
+
+
+def _origin_ok(origin):
+    if not origin:
+        return True
+    return any(origin == a or origin.startswith(a + ':') for a in ALLOWED)
+
+
+class Shared:
+    """Estado compartido entre el hilo del servidor y el bucle de X-Plane (la API de X-Plane solo se toca desde el bucle)."""
+    state = {'ok': False}
+    inbox = queue.Queue()
+    stats = {'last_cmd': None}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _cors(self):
+        origin = self.headers.get('Origin', '')
+        if _origin_ok(origin) and origin:
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
+        self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.send_header('Cache-Control', 'no-store')
+
+    def _send(self, code, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self._cors()
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._cors()
+        self.end_headers()
+
+    def do_GET(self):
+        if not _origin_ok(self.headers.get('Origin', '')):
+            return self._send(403, {'error': 'origen no permitido'})
+        if self.path.startswith('/state'):
+            return self._send(200, Shared.state)
+        self._send(404, {'error': 'no existe'})
+
+    def do_POST(self):
+        if not _origin_ok(self.headers.get('Origin', '')):
+            return self._send(403, {'error': 'origen no permitido'})
+        if not self.path.startswith('/do'):
+            return self._send(404, {'error': 'no existe'})
+        try:
+            n = int(self.headers.get('Content-Length', '0'))
+            msg = json.loads(self.rfile.read(n) or b'{}')
+        except Exception:
+            return self._send(400, {'error': 'JSON no válido'})
+        a = msg.get('a')
+        if a in ACTIONS or a in ('door_open', 'door_close') or a == 'fuel':
+            Shared.inbox.put(msg)
+            return self._send(200, {'queued': a})
+        self._send(400, {'error': 'acción desconocida'})
 
 
 def log(msg):
@@ -107,11 +191,19 @@ class PythonInterface:
             for label, fn in items:
                 self.actions.append((f'{title}: {label}', fn))
                 xp.appendMenuItem(sub, label, len(self.actions) - 1)
-        xp.registerFlightLoopCallback(self.loop, 1.0, None)
+        self.start_server()
+        xp.registerFlightLoopCallback(self.loop, 0.5, None)
         log('menú listo en Plugins > AEA Ground')
         return 1
 
     def XPluginDisable(self):
+        try:
+            if getattr(self, 'server', None):
+                self.server.shutdown()
+                self.server.server_close()
+                self.server = None
+        except Exception:
+            pass
         try:
             xp.unregisterFlightLoopCallback(self.loop, None)
             for m in reversed(self.menus):
@@ -122,6 +214,77 @@ class PythonInterface:
 
     def XPluginStop(self):
         pass
+
+    # ---- servidor local
+    def start_server(self):
+        try:
+            self.server = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
+            threading.Thread(target=self.server.serve_forever, daemon=True).start()
+            log(f'servidor local en http://127.0.0.1:{PORT}')
+        except Exception as e:
+            self.server = None
+            log(f'no se pudo abrir el servidor local: {e!r}')
+
+    def build_state(self):
+        def num(name, idx=None, d=0.0):
+            ref = xp.findDataRef(name)
+            if not ref:
+                return d
+            try:
+                t = xp.getDataRefTypes(ref)
+                if idx is not None:
+                    if t & xp.Type_FloatArray:
+                        v = []
+                        xp.getDatavf(ref, v, idx, 1)
+                        return float(v[0])
+                    if t & xp.Type_IntArray:
+                        v = []
+                        xp.getDatavi(ref, v, idx, 1)
+                        return float(v[0])
+                if t & xp.Type_Int:
+                    return float(xp.getDatai(ref))
+                if t & xp.Type_Float:
+                    return float(xp.getDataf(ref))
+                if t & xp.Type_Double:
+                    return float(xp.getDatad(ref))
+            except Exception:
+                pass
+            return d
+        try:
+            acf = xp.getNthAircraftModel(0)[0]
+        except Exception:
+            acf = ''
+        return {
+            'ok': True, 'v': 1, 't': time.time(), 'acf': acf,
+            'gs': num('sim/flightmodel/position/groundspeed'),
+            'onGround': num('sim/flightmodel/failures/onground_any') > 0,
+            'doors': {k: round(num('737u/doors/' + dr), 2) for k, dr in DOOR_DR.items()},
+            'gpu': {'on': num(Z + 'fmod/gpu_deployed') > 0, 'avail': num(Z + 'gpu_available') > 0},
+            'chocks': num(Z + 'fms/chock_status') > 0,
+            'stairs': num(Z + 'airstairs_hide', d=1) == 0,
+            'fuel': {'total': round(num('sim/flightmodel/weight/m_fuel_total'), 1), 'left': round(num('sim/flightmodel/weight/m_fuel', 0), 1),
+                     'center': round(num('sim/flightmodel/weight/m_fuel', 1), 1), 'right': round(num('sim/flightmodel/weight/m_fuel', 2), 1),
+                     'req': round(num(Z + 'tab/req_fuel'), 1), 'truck': num(Z + 'fueltruck_hide', d=1) == 0},
+            'pb': {'started': num('bp/started') > 0, 'connected': num('bp/connected') > 0},
+            'weight': round(num('sim/flightmodel/weight/m_total'), 0),
+            'last': Shared.stats['last_cmd'],
+        }
+
+    def run_msg(self, msg):
+        a = msg.get('a')
+        try:
+            if a in ACTIONS:
+                self.cmdf(ACTIONS[a])()
+            elif a in ('door_open', 'door_close'):
+                n = DOORS.get(msg.get('door'))
+                if n:
+                    self.cmdf(f"sim/flight_controls/{'door_open' if a == 'door_open' else 'door_close'}_{n}")()
+            elif a == 'fuel':
+                self.fuel(max(0, min(float(msg.get('kg', 0)), 20800)))
+            Shared.stats['last_cmd'] = {'a': a, 'door': msg.get('door'), 'at': time.time()}
+            log(f'orden del EFB: {a} {msg.get("door", "")}')
+        except Exception as e:
+            log(f'orden del EFB fallida {a}: {e!r}')
 
     # ---- acciones
     def cmdf(self, name):
@@ -155,6 +318,17 @@ class PythonInterface:
             self.pending = (label, before, time.time() + 1.5)
 
     def loop(self, since_last, elapsed, counter, refcon):
+        try:
+            while True:
+                self.run_msg(Shared.inbox.get_nowait())
+        except queue.Empty:
+            pass
+        except Exception as e:
+            log(f'error con las órdenes: {e!r}')
+        try:
+            Shared.state = self.build_state()
+        except Exception as e:
+            log(f'error al leer el estado: {e!r}')
         if self.snapjob is not None:
             try:
                 next(self.snapjob)
@@ -168,7 +342,7 @@ class PythonInterface:
             label, before, _ = self.pending
             self.pending = None
             self.report(label, before, snapshot())
-        return 1.0
+        return 0.5
 
     def snap(self, which):
         self.snapjob = self.snap_gen(which)

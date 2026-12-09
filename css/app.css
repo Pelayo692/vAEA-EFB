@@ -1060,3 +1060,33 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-signbar.ok { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); }
 .pp-taf > div + div { padding-left: 18px; }
 .pp-raw b { color: var(--ink); letter-spacing: .1em; }
+
+/* ── Tierra (equipos de handling vía plugin de X-Plane) ──────────────────── */
+.gd-ok { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ok); }
+.gd-ok::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+.gd.gd-off .panel { opacity: .5; pointer-events: none; }
+.gd-doors { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: start; }
+.gd-plane { width: 150px; height: auto; }
+.gd-body { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
+.gd-wing { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
+.gd-door { cursor: pointer; outline: none; }
+.gd-door rect { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; transition: fill .15s var(--ease), stroke .15s var(--ease); }
+.gd-door.open rect { fill: var(--warn); stroke: var(--warn); }
+.gd-door:hover rect, .gd-door:focus-visible rect { stroke: var(--accent-fg); stroke-width: 2.5; }
+.gd-dlist { display: grid; gap: 6px; }
+.gd-drow { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.gd-dstate { font-weight: 600; color: var(--muted); }
+.gd-dstate.open { color: var(--warn); }
+.gd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.gd-tile { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; }
+.gd-tile.on { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
+.gd-ttitle { font-weight: 600; }
+.gd-tstate { color: var(--muted); }
+.gd-tile.on .gd-tstate { color: var(--ok); }
+.gd-fbar { position: relative; height: 14px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); }
+.gd-ffill { height: 100%; border-radius: 6px; background: var(--accent); transition: width .5s linear; }
+.gd-ftarget { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--route); border-radius: 2px; }
+.gd-ftxt { font-size: 22px; }
+.gd-truck { color: var(--warn); }
+.gd-pb .btn { flex: 1 1 auto; }
+@media (max-width: 560px) { .gd-doors { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
