@@ -24,13 +24,21 @@ const ART = {
   ],
   // Nube de tormenta con rayo y lluvia
   tiempo: () => [
-    el('circle', { cx: 42, cy: 23, r: 12.5, fill: Y }),
-    el('g', { opacity: '.9' },
-      el('circle', { cx: 20, cy: 40, r: 9, fill: '#f2f8ff' }),
-      el('circle', { cx: 31, cy: 35, r: 12, fill: '#f2f8ff' }),
-      el('circle', { cx: 45, cy: 42, r: 8.5, fill: '#f2f8ff' }),
-      el('rect', { x: 20, y: 40, width: 25, height: 9.5, fill: '#f2f8ff' })),
-    el('path', { d: 'M23 55 L21 60 M32 55 L30 60 M41 55 L39 60', stroke: W, 'stroke-opacity': '.8', 'stroke-width': 2.6, 'stroke-linecap': 'round' }),
+    el('defs', {},
+      el('radialGradient', { id: 'wsun', cx: '.38', cy: '.32', r: '.8' }, el('stop', { offset: 0, 'stop-color': '#fff1a8' }), el('stop', { offset: .45, 'stop-color': '#ffc83a' }), el('stop', { offset: 1, 'stop-color': '#ff8f14' })),
+      el('linearGradient', { id: 'wcl', x1: 0, y1: 0, x2: 0, y2: 1 }, el('stop', { offset: 0, 'stop-color': '#ffffff' }), el('stop', { offset: .6, 'stop-color': '#e3eeff' }), el('stop', { offset: 1, 'stop-color': '#b9d0f5' })),
+      el('radialGradient', { id: 'wglow', cx: .5, cy: .5, r: .5 }, el('stop', { offset: 0, 'stop-color': '#ffd24a', 'stop-opacity': .55 }), el('stop', { offset: 1, 'stop-color': '#ffd24a', 'stop-opacity': 0 }))),
+    el('g', { transform: 'translate(32 33) scale(1.42) translate(-32 -33)' },
+      el('circle', { cx: 44, cy: 21, r: 20, fill: 'url(#wglow)' }),
+      el('circle', { cx: 44, cy: 21, r: 13.5, fill: 'url(#wsun)' }),
+      el('ellipse', { cx: 39.5, cy: 15.5, rx: 6, ry: 3.6, fill: '#fff', 'fill-opacity': '.45', transform: 'rotate(-30 39.5 15.5)' }),
+      el('g', { opacity: '.94' },
+        el('circle', { cx: 19.5, cy: 41, r: 9.5, fill: 'url(#wcl)' }),
+        el('circle', { cx: 31.5, cy: 34.5, r: 13.5, fill: 'url(#wcl)' }),
+        el('circle', { cx: 46, cy: 42, r: 9, fill: 'url(#wcl)' }),
+        el('rect', { x: 19.5, y: 41, width: 26.5, height: 9.5, fill: 'url(#wcl)' })),
+      el('ellipse', { cx: 27, cy: 28.5, rx: 7, ry: 3.8, fill: '#fff', 'fill-opacity': '.8', transform: 'rotate(-28 27 28.5)' }),
+      el('ellipse', { cx: 16.5, cy: 37.5, rx: 3.4, ry: 2, fill: '#fff', 'fill-opacity': '.7', transform: 'rotate(-35 16.5 37.5)' })),
   ],
   // Calculadora con pantalla y teclas
   calculos: (t) => [
@@ -99,6 +107,6 @@ const ART = {
 export function appArt(id, tint) {
   const parts = (ART[id] || ART.vuelo)(tint);
   const grad = (i, a, b, o) => el('linearGradient', { id: i, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 0, y2: 64 }, el('stop', { offset: 0, 'stop-color': a, 'stop-opacity': o ? .92 : 1 }), el('stop', { offset: 1, 'stop-color': b, 'stop-opacity': o ? .78 : 1 }));
-  const defs = el('defs', {}, grad('ag', '#ffffff', '#e4efff', 'o'), grad('ay', '#ffd75a', '#ff9d1c'), grad('ar', '#ff7a5c', '#e8392f'), grad('an', '#5fe39a', '#16a860'));
+  const defs = el('defs', {}, grad('ag', '#ffffff', '#cfe0ff', 'o'), grad('ay', '#ffd75a', '#ff9d1c'), grad('ar', '#ff7a5c', '#e8392f'), grad('an', '#5fe39a', '#16a860'));
   return svg('svg', { viewBox: '0 0 64 64', class: 'art', 'aria-hidden': 'true' }, [defs, ...parts]);
 }
