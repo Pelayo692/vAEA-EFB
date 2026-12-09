@@ -1329,3 +1329,4 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-col:nth-child(2) { border-right: 0; }
 .opt-l, .opt-row .opt-l, .opt-tw .opt-l { color: #fff; font-weight: 700; font-size: 17px; }
 .opt-unit { color: #fff; font-weight: 700; font-size: 14px; }
+.opt-unit.soft { font-weight: 400; font-size: 12px; }
