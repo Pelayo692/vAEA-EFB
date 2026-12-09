@@ -86,3 +86,30 @@ export function computeTakeoff(i) {
 
 /** Vref40 aproximada con el peso de aterrizaje. */
 export const vref40 = (ldwKg) => Math.round(146 * Math.sqrt(ldwKg / 65000));
+
+// ───────────── Aterrizaje (aproximado, 737-800) ─────────────
+export const AUTOBRAKES = ['1', '2', '3', 'MAX'];
+const LDG_BASE = { 1: 2050, 2: 1780, 3: 1500, MAX: 1180 }; // m, MLW 65 300 kg, flap 30, nivel del mar, pista seca
+
+/** Distancia real de aterrizaje (m, de los 50 ft a parada) con el autofreno dado. */
+export function landingDistance({ wKg, flap = 30, ab = '3', paFt = 0, head = 0, wet = false }) {
+  let d = LDG_BASE[ab] * Math.pow(wKg / 65300, 1.6) * (flap === 40 ? 0.95 : flap === 15 ? 1.12 : 1) * (1 + 0.04 * (paFt / 1000));
+  d *= head >= 0 ? 1 - Math.min(0.012 * head, 0.12) : 1 + Math.min(0.03 * -head, 0.3);
+  return d * (wet ? 1.3 : 1);
+}
+
+export function computeLanding(i) {
+  const { wKg, flap = 30, qnh, elevFt, ldaM, oat = 15, wet = false, rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'AUTO' } = i;
+  const dd = densityAlt(elevFt, qnh, oat);
+  const hdg = runwayHeading(rwy);
+  const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
+  const headEff = wind.head >= 0 ? wind.head * 0.5 : wind.head * 1.5;
+  const v40 = vref40(wKg), vref = { 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5;
+  const gust = Number.isFinite(wg) && Number.isFinite(ws) && wg > ws ? wg - ws : 0;
+  const add = clamp(Math.max(0, wind.head) / 2 + gust, 5, 15);
+  const k = wet ? 1.92 : 1.67; // factor de despacho: 1,67 en seco; en mojado se suma un 15 % sobre la distancia seca
+  const dist = (b) => landingDistance({ wKg, flap, ab: b, paFt: dd.pa, head: headEff, wet });
+  const list = AUTOBRAKES.map((b) => ({ ab: b, real: Math.round(dist(b)), req: Math.round(dist(b) * k) }));
+  const pick = ab === 'AUTO' ? (list.find((r) => r.req <= ldaM * 0.95) || list[list.length - 1]) : list.find((r) => r.ab === ab);
+  return { vref, vapp: vref + add, add, flap, ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaM, margin: Math.round(ldaM - pick.req), list, head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa) };
+}

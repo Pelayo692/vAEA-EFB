@@ -16,3 +16,12 @@ test('pista larga: se reduce empuje y la V1 baja con pista mojada', () => {
   const dry = computeTakeoff(base), wet = computeTakeoff({ ...base, wet: true });
   assert.notEqual(dry.derate, 'TO'); assert.ok(wet.v1 < dry.v1);
 });
+
+import { computeLanding } from '../js/opt.js';
+test('aterrizaje: Vapp > Vref y más autofreno acorta la distancia', () => {
+  const r = computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 3000, rwy: '36L', wd: 0, ws: 10 });
+  assert.ok(r.vapp > r.vref); assert.ok(r.list[0].real > r.list[3].real); assert.equal(r.fits, true);
+});
+test('aterrizaje: pista corta no cabe', () => {
+  assert.equal(computeLanding({ wKg: 65000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 1400, wet: true }).fits, false);
+});

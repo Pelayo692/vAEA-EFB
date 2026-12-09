@@ -4,7 +4,7 @@ import * as C from '../calc.js';
 import { wUnit, pUnit, weightOut, fmtNum } from '../fmt.js';
 import { fetchMetars } from '../wx.js';
 import { parseMetar } from '../metar.js';
-import { computeTakeoff, vref40, FLAPS, THRUST } from '../opt.js';
+import { computeTakeoff, computeLanding, AUTOBRAKES, vref40, FLAPS, THRUST } from '../opt.js';
 
 let PROFILES = null;
 async function profiles() {
@@ -28,13 +28,13 @@ export function mount(root, ctx) {
   const body = h('div', {});
   const draw = async () => {
     clear(body);
-    const t = { despegue: takeoffTab, pesos: weightsTab, pista: runwayTab, descenso: descentTab, combustible: fuelTab, conversion: convertTab }[active];
+    const t = { despegue: takeoffTab, aterrizaje: landingTab, pesos: weightsTab, pista: runwayTab, descenso: descentTab, combustible: fuelTab, conversion: convertTab }[active];
     body.append(loading());
     const el = await t(store);
     if (!alive) return;
     clear(body); body.append(el);
   };
-  view.append(tabs([['despegue', 'Despegue (OPT)'], ['pesos', 'Pesos y centrado'], ['pista', 'Pista y velocidades'], ['descenso', 'Descenso'], ['combustible', 'Combustible'], ['conversion', 'Conversiones']], active, (id) => { active = id; draw(); }), body);
+  view.append(tabs([['despegue', 'Despegue (OPT)'], ['aterrizaje', 'Aterrizaje (OPT)'], ['pesos', 'Pesos y centrado'], ['pista', 'Pista y velocidades'], ['descenso', 'Descenso'], ['combustible', 'Combustible'], ['conversion', 'Conversiones']], active, (id) => { active = id; draw(); }), body);
   draw();
   const off = store.subscribe((_s, k) => { if (k.includes('flight')) draw(); });
   return () => { alive = false; off(); };
@@ -123,6 +123,82 @@ async function takeoffTab(store) {
           )),
       h('div', { class: 'stack' },
         panel('Configuración', h('div', { class: 'stack' }, h('div', {}, h('small', { class: 'muted' }, 'Flap'), fSeg), h('div', {}, h('small', { class: 'muted' }, 'Empuje'), tSeg), h('div', {}, h('small', { class: 'muted' }, 'Pista'), wSeg))),
+        out)));
+}
+
+
+// ───────────────────────── Aterrizaje (OPT) ─────────────────────────
+async function landingTab(store) {
+  const { flight, settings } = store.get();
+  const o = flight?.ofp;
+  const u = settings.weight;
+  const lr = o?.tlr?.landing;
+  const pr = lr?.runways?.find((r) => r.ident === lr.planned) || lr?.runways?.[0];
+  const q = (hpa) => (pUnit() === 'inhg' ? C.conv.hpaToInhg(hpa) : hpa);
+  const I = {
+    rwy: textInput(lr?.planned || o?.destination?.rwy || '', { upper: true, maxlength: 3, placeholder: '32L' }),
+    avail: numInput(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : '')), elev: numInput(round(o?.destination?.elevFt)),
+    wd: numInput(''), ws: numInput(''), wg: numInput(''), oat: numInput(''), qnh: numInput(''),
+    w: numInput(round(weightOut(o?.weights?.ldw ?? null, o?.units || 'kg'))),
+  };
+  const st = { flap: 30, ab: 'AUTO', wet: false };
+  const out = h('div', { class: 'stack' });
+  const fmt = (v, d = 0) => fmtNum(v, d);
+
+  function card() {
+    clear(out);
+    const w = val(I.w), elev = val(I.elev), lda = val(I.avail), qv = val(I.qnh), oat = val(I.oat);
+    if (!ok(w, elev, lda, qv)) { out.append(note('Rellena peso de aterrizaje, longitud de pista, elevación y QNH para ver la tarjeta de aterrizaje.')); return; }
+    const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
+    const r = computeLanding({ wKg, flap: st.flap, qnh: pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, wet: st.wet, rwy: I.rwy.value, wd: val(I.wd), ws: val(I.ws), wg: val(I.wg), ab: st.ab });
+    const big = (label, value, unit) => h('div', { class: 'bc-big' }, h('small', {}, label), h('b', {}, value, unit ? h('em', {}, unit) : null));
+    const mid = (label, value, unit) => h('div', { class: 'bc-mid' }, h('small', {}, label), h('b', {}, value, unit ? h('em', {}, unit) : null));
+    out.append(h('section', { class: 'bugcard' },
+      h('div', { class: 'bc-title' }, `${flight?.arr?.icao || ''} ${I.rwy.value || ''}`.trim() || 'Landing card'),
+      h('div', { class: 'bc-top' }, big('Vapp', String(r.vapp), 'kt'), big('Autofreno', r.ab)),
+      h('div', { class: 'bc-grid' }, mid('Vref', String(r.vref), 'kt'), mid('Flap', String(r.flap)), mid('Corrección de viento', `+${fmt(r.add)}`, 'kt'), mid('Peso', fmt(w), u)),
+      h('div', { class: 'bc-row' },
+        h('div', {}, h('small', {}, 'Viento'), h('b', {}, ok(val(I.ws)) ? `${r.head >= 0 ? 'cara' : 'cola'} ${fmt(Math.abs(r.head))} · cruzado ${fmt(Math.abs(r.cross))} kt` : 'sin dato')),
+        h('div', {}, h('small', {}, 'Pista disponible'), h('b', {}, `${fmt(lda)} m`)),
+        h('div', {}, h('small', {}, 'Distancia real'), h('b', {}, `${fmt(r.real)} m`)),
+        h('div', {}, h('small', {}, 'Distancia con margen'), h('b', { class: r.fits ? '' : 'bad-t' }, `${fmt(r.req)} m`)))));
+    out.append(r.fits
+      ? note(`Cabe con margen: sobran ${fmt(r.margin)} m con autofreno ${r.ab}.`)
+      : note(`No cabe ni con autofreno MAX: faltan ${fmt(-r.margin)} m. Cambia de pista, espera mejor viento o aterriza con menos peso.`, 'bad'));
+    out.append(panel('Distancia por autofreno', h('div', { class: 'results' }, r.list.map((x) => result(`Autofreno ${x.ab}`, fmt(x.req), 'm', x.req > lda ? 'bad-t' : x.ab === r.ab ? 'ok-t' : '')))));
+    if (pr && pr.maxWeight) out.append(note(`SimBrief TLR para ${lr.planned || pr.ident}: peso máximo de aterrizaje ${fmt(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (mojada ${fmt(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
+    out.append(h('p', { class: 'muted' }, 'Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.'));
+  }
+
+  Object.values(I).forEach((el) => el.addEventListener('input', card));
+  const fSeg = seg([[15, 'Flap 15'], [30, 'Flap 30'], [40, 'Flap 40']], st.flap, (v) => { st.flap = Number(v); card(); }, { label: 'Flap' });
+  const aSeg = seg([['AUTO', 'Auto'], ...AUTOBRAKES.map((b) => [b, b])], st.ab, (v) => { st.ab = v; card(); }, { label: 'Autofreno' });
+  const wSeg = seg([['dry', 'Seca'], ['wet', 'Mojada']], 'dry', (v) => { st.wet = v === 'wet'; card(); }, { label: 'Pista' });
+  const metarBtn = h('button', { class: 'btn', type: 'button', onClick: async () => {
+    const icao = flight?.arr?.icao;
+    if (!icao) { toast('No hay aeropuerto de llegada en el vuelo actual', 'error'); return; }
+    metarBtn.disabled = true;
+    try {
+      const raw = (await fetchMetars([icao], true))[icao];
+      if (!raw) { toast(`Sin METAR de ${icao}`, 'error'); return; }
+      const m = parseMetar(raw);
+      if (m.wind && !m.wind.vrb) { I.wd.value = m.wind.dir ?? ''; I.ws.value = m.wind.spd; I.wg.value = m.wind.gust ?? ''; } else if (m.wind) { I.wd.value = ''; I.ws.value = m.wind.spd; }
+      if (m.qnh_hpa !== null) I.qnh.value = round(q(m.qnh_hpa), pUnit() === 'inhg' ? 2 : 0);
+      if (m.temp !== null) I.oat.value = m.temp;
+      card(); toast(`Datos del METAR de ${icao} aplicados`, 'ok');
+    } catch { toast('No se pudo descargar el METAR', 'error'); } finally { metarBtn.disabled = false; }
+  } }, 'Rellenar con el METAR');
+  const f = (l, el, unit, hint) => field(l, el, { unit, hint });
+  card();
+  return h('div', { class: 'stack' },
+    o ? note(`Peso, pista y longitud vienen del plan de SimBrief (${flight.callsign}). Cámbialos para probar otros escenarios.`) : note('Sin plan de SimBrief: introduce los datos a mano.', 'warn'),
+    h('div', { class: 'row between' }, h('span'), metarBtn),
+    h('div', { class: 'grid two' },
+      h('div', { class: 'stack' },
+        panel('Pista y tiempo', h('div', { class: 'fields' }, f('Pista', I.rwy), f('Longitud disponible', I.avail, 'm'), f('Elevación', I.elev, 'ft'), f('Viento (dirección)', I.wd, '°'), f('Viento (velocidad)', I.ws, 'kt'), f('Racha', I.wg, 'kt'), f('Temperatura', I.oat, '°C'), f('QNH', I.qnh, pUnit() === 'inhg' ? 'inHg' : 'hPa'))),
+        panel('Avión', h('div', { class: 'fields' }, f('Peso de aterrizaje', I.w, u)))),
+      h('div', { class: 'stack' },
+        panel('Configuración', h('div', { class: 'stack' }, h('div', {}, h('small', { class: 'muted' }, 'Flap'), fSeg), h('div', {}, h('small', { class: 'muted' }, 'Autofreno'), aSeg), h('div', {}, h('small', { class: 'muted' }, 'Pista'), wSeg))),
         out)));
 }
 
