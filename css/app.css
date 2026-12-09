@@ -1330,3 +1330,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-l, .opt-row .opt-l, .opt-tw .opt-l { color: #fff; font-weight: 700; font-size: 17px; }
 .opt-unit { color: #fff; font-weight: 700; font-size: 14px; }
 .opt-unit.soft { font-weight: 400; font-size: 12px; }
+
+/* OPT: EOSID y NADP más juntos y pequeños; el panel derecho acaba a la altura de las otras dos columnas */
+.opt-side { gap: 10px; }
+.opt-slot-v { min-height: 72.5px; }
