@@ -187,10 +187,13 @@ function takeoffScreen(flight, settings) {
     rtg: sel([['OPT', 'OPTIMUM'], ['TO', 'TO (26K)'], ['TO-1', 'TO-1 (24K)'], ['TO-2', 'TO-2 (22K)']], 'OPT'),
     flap: sel([['OPT', 'OPTIMUM'], [1, 'FLAP 1'], [5, 'FLAP 5'], [15, 'FLAP 15']], 'OPT'),
     ac: sel([['AUTO', 'A/C AUTO'], ['ON', 'A/C ON'], ['OFF', 'A/C OFF']], 'AUTO'),
+    atm: sel([['ATM', 'ATM'], ['FULL', 'FULL']], 'ATM'),
+    ic: sel([['OFF', 'OFF'], ['ON', 'ON']], 'OFF'),
+    rev: sel([['ON', 'OPERATIVE'], ['OFF', 'INOP']], 'ON'),
     ai: sel([['OFF', 'A/ICE OFF'], ['ENG', 'A/ICE ENG'], ['ENGWING', 'A/ICE ENG+WING']], 'OFF'),
   };
   const planTora = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = tlr?.planned || o?.origin?.rwy || '', planElev = round(o?.origin?.elevFt);
-  let mode = 'ATM';
+  const mode = () => S.atm.value;
   let icaoNow = () => planIcao;
   const usePr = () => (icaoNow() === planIcao && sameRwy(I.rwy.value, tlr?.planned || pr?.ident) ? pr : null);
   const res = h('div', { class: 'opt-res' });
@@ -205,13 +208,15 @@ function takeoffScreen(flight, settings) {
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Rellena peso, longitud de pista (TORA), elevación, OAT y QNH y pulsa CALC.', 'Fill in weight, runway length (TORA), elevation, OAT and QNH, then press CALC.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
-    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, thrust: mode === 'FULL' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd });
+    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, thrust: S.atm.value === 'FULL' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd });
+    if (S.ic.value === 'ON') { r.v1 += 3; r.vr += 3; r.v2 += 3; } // improved climb: V2 mayor
+    if (S.rev.value === 'OFF' && S.cond.value !== 'dry') r.v1 -= 2; // sin reversa, menos margen de parada en pista no seca
     last = { r, wKg };
     const name = r.derate === 'TO' ? (r.sel ? 'FLEX' : 'TO') : `R-${r.derate}`;
     res.append(
-      h('div', { class: 'opt-mark' }, mode),
+      h('div', { class: 'opt-mark' }, mode()),
       h('div', { class: 'opt-ol' },
-        out('FLAP', String(r.flap)), out('ACCEL HT', `${fmtNum(r.accelFt)} ft MSL`), out('TRIM', r.trim.toFixed(1), '', `CG ${ok(cg) ? cg : 26}`),
+        out('FLAP', String(r.flap)), out('ACCEL HT', `${fmtNum(r.accelFt)} ft MSL`), out('TRIM', r.trim.toFixed(1)),
         out('RWY / INTX', `${I.rwy.value || '–'}/${S.intx.value === 'ALL' ? 'FULL' : S.intx.value === 'MAN' ? 'INTX' : S.intx.value}`), out('TORA', `${fmtNum(r.toraM)} m`),
         h('div', { class: 'opt-o' }),
         out('TOGW', `${fmtNum(w)} ${u.toUpperCase()}`), out(name, r.n1.toFixed(1), 'hot'), out('SEL TEMP', r.sel ? `${r.sel} C` : '–')),
@@ -264,19 +269,16 @@ function takeoffScreen(flight, settings) {
   };
   const onAny = () => { updWind(); calc(); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
-  const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === mode), dataset: { m }, onClick: () => { mode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); calc(); } }, m)));
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.tora.value = blank ? '' : planTora; I.elev.value = blank ? '' : planElev; I.slope.value = 0; I.cwy.value = 0; I.swy.value = 0; refreshRunway(); });
   const icao = () => icaoNow();
-  const procBox = h('div', { class: 'opt-proc' }, h('small', {}, 'PROCEDURE:'));
   const col1 = h('div', { class: 'opt-col' },
     row('ARPT', I.arpt), (rows.elev = row('ELEV', cell(I.elev, 'ft'))), row('RWY', [I.rwy, rwySel]), row('INTX', S.intx), toraBox, row('COND', S.cond),
     row('WIND', cell(I.wind, 'KT', windSubEl)),
     row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
-  const col2 = h('div', { class: 'opt-col' }, row('RTG', S.rtg), row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('CG', cell(I.cg, '% MAC')), (rows.cwy = row('CWY', cell(I.cwy, 'm'))), (rows.swy = row('SWY', cell(I.swy, 'm'))), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
-  const col3 = h('div', { class: 'opt-col' }, row('TOGW', cell(I.w, u.toUpperCase())), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), procBox, h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));
+  const col2 = h('div', { class: 'opt-col' }, row('RTG', S.rtg), row('ATM', S.atm), row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('IMPR CLB', S.ic), row('REV', S.rev));
   refreshRunway();
   updWind(); calc();
-  return h('div', {}, shell(flight, 'takeoff', [col1, col2, col3], res, {
+  return h('div', {}, shell(flight, 'takeoff', [col1, col2], res, {
     metar: () => metarInto(icao(), I, onAny),
     send: () => copy(last ? `${icao()} ${I.rwy.value} TOGW ${I.w.value}${u} FLAP ${last.r.flap} ${last.r.derate === 'TO' ? 'TO' : `R-${last.r.derate}`} N1 ${last.r.n1} SEL ${last.r.sel ?? '-'} V1 ${last.r.v1} VR ${last.r.vr} V2 ${last.r.v2} TRIM ${last.r.trim.toFixed(1)}` : ''),
   }), notes);
