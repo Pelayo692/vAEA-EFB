@@ -511,4 +511,6 @@ export const EN = {
   "Problema": "Problem",
   "en rampa": "at ramp",
   "Sin mínimo en el plan": "No minimum in the plan",
+  "0: el ATIS ha pasado de 0 a 0 desde el plan.": "0: ATIS changed from 0 to 0 since the plan.",
+  "TOW limitado por el peso máximo de aterrizaje: 0 0.": "TOW limited by the maximum landing weight: 0 0.",
 };

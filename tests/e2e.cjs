@@ -193,7 +193,7 @@ const watch = (page, errors) => {
     check('ajustes: cambio de unidades a lb', await (async () => { await page.locator('.seg button', { hasText: /^lb$/ }).click(); return true; })());
     await openApp(page, 'vuelo'); await page.waitForSelector('.strip');
     await page.locator('.fl-tabs button', { hasText: 'Briefing' }).click();
-    check('vuelo: combustible en libras', /lb/.test(await page.locator('.bf-card', { hasText: 'Combustible' }).first().innerText()));
+    check('vuelo: combustible en libras', /LB/.test(await page.locator('.pp-sec', { hasText: 'COMBUSTIBLE' }).first().innerText()));
     await page.locator('button[aria-label^="Cambiar entre modo"]').click();
     check('tema: cambia a día', (await page.locator('html').getAttribute('data-theme')) === 'day');
     await page.screenshot({ path: `${OUT}/10-vuelo-dia.png` });
@@ -353,10 +353,10 @@ const watch = (page, errors) => {
     await page.locator('input[name="simbrief-user"]').fill('ana_mav'); await page.getByRole('button', { name: 'Guardar' }).click();
     if (scenario === 'coincide') {
       await page.waitForSelector('.fl-tabs button', { timeout: 8000 }); await page.locator('.fl-tabs button', { hasText: 'Briefing' }).click();
-      await page.waitForFunction(() => [...document.querySelectorAll('.bf-card header b')].some((e) => /Combustible/.test(e.textContent)), null, { timeout: 8000 });
+      await page.waitForFunction(() => [...document.querySelectorAll('.pp-sec h3')].some((e) => /COMBUSTIBLE/.test(e.textContent)), null, { timeout: 8000 });
       check('simbrief: URL con json=v2, usuario y client', /json=v2/.test(sbUrl) && /username=ana_mav/.test(sbUrl) && /client=va-efb/.test(sbUrl));
       check('simbrief: origen y destino salen del plan', (await page.locator('.strip .ends b').allInnerTexts()).join() === 'LEMD,LEBL');
-      check('simbrief: panel de combustible y pesos', (await page.locator('.bf-card header b', { hasText: 'Combustible' }).count()) === 1 && (await page.locator('.bf-card header b', { hasText: 'Pesos' }).count()) === 1);
+      check('simbrief: panel de combustible y pesos', (await page.locator('.pp-sec h3', { hasText: 'COMBUSTIBLE' }).count()) === 1 && (await page.locator('.pp-sec h3', { hasText: 'PESOS' }).count()) === 1);
       await page.reload(); await page.waitForSelector('.strip'); await page.waitForTimeout(800);
       check('simbrief: el usuario se recuerda tras recargar', (await page.evaluate(() => JSON.parse(localStorage.getItem('efb.v1')).settings.simbriefUser)) === 'ana_mav' && (await page.locator('input[name="simbrief-user"]').count()) === 0);
       await page.locator('.fl-tabs button', { hasText: 'Plan' }).click(); if (await page.locator('.fl-sub button', { hasText: 'Ruta y reservas' }).count()) await page.locator('.fl-sub button', { hasText: 'Ruta y reservas' }).click(); await page.locator('button[aria-label="Actualizar reservas"]').click(); await page.waitForTimeout(800);

@@ -1008,3 +1008,40 @@ main.opening { animation: app-open .22s var(--ease); }
 .bf-card.w2 .bf-times { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 1100px) { .bf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bf-card.w2 { grid-column: span 2; } .bf-card.w3 { grid-column: span 2; } }
 @media (max-width: 700px) { .bf-grid { grid-template-columns: 1fr; } .bf-card.w2, .bf-card.w3 { grid-column: auto; } .bf-hero b { font-size: 30px; } }
+
+/* Briefing en papel */
+.paper { --ink: #1c1c1a; --faint: #6b6a63; --rule: #cfcdc3; max-width: 860px; margin: 0 auto; width: 100%; background: #fbfaf5; color: var(--ink); border-radius: 4px; padding: clamp(18px, 4vw, 44px); box-shadow: 0 1px 2px rgba(0,0,0,.2), 0 18px 48px rgba(0,0,0,.28); font-family: 'Courier Prime', 'Courier New', ui-monospace, monospace; font-size: 14px; line-height: 1.5; }
+.paper * { box-sizing: border-box; }
+.pp-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 12px; border-bottom: 3px double var(--ink); flex-wrap: wrap; }
+.pp-head > div { display: flex; flex-direction: column; }
+.pp-co { font-size: 20px; letter-spacing: .12em; } .pp-head small { color: var(--faint); letter-spacing: .18em; }
+.pp-id { align-items: flex-end; } .pp-id b { font-size: 26px; letter-spacing: .06em; } .pp-id span { font-size: 16px; }
+.pp-warn, .pp-ok { margin: 14px 0 4px; padding: 10px 12px; border: 1.5px solid var(--ink); } .pp-warn { background: #fff3d6; display: grid; gap: 3px; } .pp-ok { border-style: dashed; border-color: var(--rule); color: var(--faint); }
+.pp-sec { margin-top: 22px; break-inside: avoid; }
+.pp-sec h3 { margin: 0 0 6px; font-size: 14px; letter-spacing: .14em; display: flex; gap: 10px; align-items: baseline; border-bottom: 1.5px solid var(--ink); padding-bottom: 3px; }
+.pp-sec h3 span { display: inline-grid; place-items: center; min-width: 22px; height: 22px; background: var(--ink); color: #fbfaf5; font-size: 12px; letter-spacing: 0; }
+.pp-t { width: 100%; border-collapse: collapse; }
+.pp-t th { text-align: left; font-weight: 700; font-size: 12px; color: var(--faint); letter-spacing: .06em; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--rule); }
+.pp-t td { padding: 3px 8px 3px 0; border-bottom: 1px dotted var(--rule); vertical-align: top; }
+.pp-t .n { text-align: right; font-variant-numeric: tabular-nums; } .pp-t th.n { text-align: right; }
+.pp-t tr.tot td { font-weight: 700; border-bottom: 1px solid var(--ink); }
+.pp-l td:first-child { width: 64px; } .pp-t small { color: var(--faint); display: block; }
+.pp-raw { margin-top: 8px; font-size: 12px; color: var(--faint); overflow-wrap: anywhere; display: grid; gap: 3px; }
+.pp-p { margin: 6px 0 0; } .pp-b { font-weight: 700; color: #a31f1f; }
+.pp-route { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--rule); background: #f3f1e8; overflow-wrap: anywhere; font-size: 13px; }
+.pp-signsec { margin-top: 30px; }
+.pp-padwrap { position: relative; margin-top: 12px; border: 1.5px solid var(--ink); background: #fff; touch-action: none; }
+.pp-pad { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 220; cursor: crosshair; touch-action: none; }
+.pp-x { position: absolute; left: 12px; bottom: 26px; color: var(--faint); font-size: 18px; pointer-events: none; }
+.pp-hint { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; color: var(--faint); font-size: 12px; pointer-events: none; }
+.pp-sline { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--ink); font-size: 13px; }
+.pp-signed img { display: block; width: 100%; max-width: 520px; height: auto; margin-top: 8px; border-bottom: 0; }
+.pp-actions { display: flex; gap: 10px; margin-top: 12px; }
+.pp-btn { font: inherit; font-weight: 700; padding: 8px 18px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; margin-top: 8px; } .pp-actions .pp-btn { margin-top: 0; }
+.pp-btn.primary { background: var(--ink); color: #fbfaf5; } .pp-btn:disabled { opacity: .35; cursor: default; }
+@media (max-width: 600px) { .paper { font-size: 13px; } .pp-t th, .pp-t td { padding-right: 5px; } .pp-id b { font-size: 22px; } }
+@media print {
+  body * { visibility: hidden; } .paper, .paper * { visibility: visible; } .paper { position: absolute; left: 0; top: 0; width: 100%; max-width: none; box-shadow: none; padding: 0; }
+  .pp-noprint { display: none !important; }
+}
+.pp-l .n { text-align: left; }
