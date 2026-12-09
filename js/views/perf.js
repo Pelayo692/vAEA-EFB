@@ -286,7 +286,7 @@ function takeoffScreen(flight, settings) {
     row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('INTX', S.intx), row('COND', S.cond),
     row('WIND', cell(I.wind, 'KT', windSubEl)),
     row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
-  const col2 = h('div', { class: 'opt-col' }, rowR('RTG', S.rtg), rowR('ATM', S.atm), rowR('FLAP', S.flap), rowR('A/C', S.ac), rowR('A/I', S.ai), rowR('I/C', S.ic));
+  const col2 = h('div', { class: 'opt-col' }, rowR('RTG', S.rtg), rowR('ATM', S.atm), rowR('FLAP', S.flap), rowR('A/C', S.ac), rowR('A/I', S.ai), rowR('I/C', S.ic), rowR('REV', S.rev));
   const cgCell = cell(I.cg, '%'); cgCell.querySelector('.opt-unit').classList.add('soft'); // el % va dentro de la casilla, en letra más fina y pequeña
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
   const slot = (title, tag) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), slotV[tag.toLowerCase()]);
