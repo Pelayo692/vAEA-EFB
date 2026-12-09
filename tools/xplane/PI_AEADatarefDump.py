@@ -1,0 +1,121 @@
+"""AEA · Volcado de datarefs (solo lectura).
+
+Plugin de XPPython3 para ver qué datarefs expone el avión (Zibo, LevelUp...) y con qué valores.
+No escribe nada en el simulador ni usa la red: solo crea dos archivos de texto en
+  <X-Plane>/Output/AEA/dump_1.txt   (a los 30 s de cargar el plugin)
+  <X-Plane>/Output/AEA/dump_2.txt   (a los 3 min)
+Entre uno y otro se cambia algo en el avión (puertas, GPU, calzos...) y comparando se ve qué datarefs lo gobiernan.
+
+Instalación: copiar este archivo a  <X-Plane>/Resources/plugins/PythonPlugins/
+"""
+import os
+import time
+
+from XPPython3 import xp
+
+PLUGIN_NAME = 'AEA Datarefs Dump'
+FIRST_S, SECOND_S = 30.0, 180.0
+# Además de todo lo que pone un plugin (owner != 0, como el del Zibo), se vuelcan los de X-Plane que tocan tierra, peso y combustible.
+BUILTIN_HINTS = ('weight', 'fuel', 'door', 'gpu', 'chock', 'pushback', 'tug', 'payload', 'stairs', 'jetway', 'parking_brake', 'battery', 'apu', 'external_power', 'ground')
+
+
+def _log(msg):
+    try:
+        xp.log(msg)
+    except Exception:
+        print(msg)
+
+
+def _value(ref, typ):
+    try:
+        if typ & xp.Type_Int:
+            return str(xp.getDatai(ref))
+        if typ & xp.Type_Double:
+            return f'{xp.getDatad(ref):.6g}'
+        if typ & xp.Type_Float:
+            return f'{xp.getDataf(ref):.6g}'
+        if typ & xp.Type_FloatArray:
+            n = xp.getDatavf(ref, None, 0, 0)
+            vals = []
+            xp.getDatavf(ref, vals, 0, min(n, 16))
+            return f'[{n}] ' + ' '.join(f'{v:.5g}' for v in vals)
+        if typ & xp.Type_IntArray:
+            n = xp.getDatavi(ref, None, 0, 0)
+            vals = []
+            xp.getDatavi(ref, vals, 0, min(n, 16))
+            return f'[{n}] ' + ' '.join(str(v) for v in vals)
+        if typ & xp.Type_Data:
+            n = xp.getDatab(ref, None, 0, 0)
+            buf = []
+            xp.getDatab(ref, buf, 0, min(n, 48))
+            return f'[{n}] ' + bytes(buf).split(b'\0')[0].decode('latin-1', 'replace')
+    except Exception as e:  # un dataref raro no debe parar el volcado
+        return f'<error {e}>'
+    return ''
+
+
+class PythonInterface:
+    def XPluginStart(self):
+        self.stage = 0
+        return PLUGIN_NAME, 'es.virtualaireuropa.efb.dump', 'Vuelca los datarefs del avión a un archivo de texto (solo lectura).'
+
+    def XPluginEnable(self):
+        self.stage = 0
+        xp.registerFlightLoopCallback(self.loop, FIRST_S, None)
+        _log(f'{PLUGIN_NAME}: primer volcado en {int(FIRST_S)} s; no toques nada hasta entonces.')
+        return 1
+
+    def XPluginDisable(self):
+        try:
+            xp.unregisterFlightLoopCallback(self.loop, None)
+        except Exception:
+            pass
+
+    def XPluginStop(self):
+        pass
+
+    def loop(self, since_last, elapsed, counter, refcon):
+        self.stage += 1
+        try:
+            path = self.dump(self.stage)
+            _log(f'{PLUGIN_NAME}: escrito {path}')
+        except Exception as e:
+            _log(f'{PLUGIN_NAME}: error al volcar: {e!r}')
+        if self.stage == 1:
+            _log(f'{PLUGIN_NAME}: ahora cambia cosas en el avión (puertas, GPU, calzos...). Segundo volcado en {int(SECOND_S - FIRST_S)} s.')
+            return SECOND_S - FIRST_S
+        return 0  # no más llamadas
+
+    def dump(self, n):
+        out_dir = os.path.join(xp.getSystemPath(), 'Output', 'AEA')
+        os.makedirs(out_dir, exist_ok=True)
+        path = os.path.join(out_dir, f'dump_{n}.txt')
+        owners = {}
+        try:
+            for i in range(xp.countPlugins()):
+                info = xp.getPluginInfo(xp.getNthPlugin(i))
+                owners[xp.getNthPlugin(i)] = f'{info.name} ({os.path.basename(info.filePath)})'
+        except Exception:
+            pass
+        try:
+            acf = xp.getNthAircraftModel(0)
+            acf_txt = ' | '.join(str(x) for x in acf)
+        except Exception:
+            acf_txt = '?'
+        total = xp.countDataRefs()
+        written = 0
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(f'# AEA dump {n} · {time.strftime("%Y-%m-%d %H:%M:%S")} · avión: {acf_txt}\n')
+            f.write('# nombre\ttipo\tescribible\tpropietario\tvalor\n')
+            for ref in xp.getDataRefsByIndex(0, -1):
+                try:
+                    info = xp.getDataRefInfo(ref)
+                    name = info.name
+                    if info.owner == 0 and not any(h in name.lower() for h in BUILTIN_HINTS):
+                        continue
+                    f.write(f'{name}\t{info.type}\t{int(bool(info.writable))}\t{owners.get(info.owner, info.owner)}\t{_value(ref, info.type)}\n')
+                    written += 1
+                except Exception:
+                    continue
+        _log(f'{PLUGIN_NAME}: {written} de {total} datarefs volcados')
+        return path
