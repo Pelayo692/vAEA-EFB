@@ -104,7 +104,8 @@ function shell(flight, kind, cols, resultEl, toolbarExtra) {
     h('div', { class: 'opt-toolbar' },
       h('button', { type: 'button', class: 'opt-btn', onClick: toolbarExtra.metar }, 'AIRPORT INFO'),
       ['ADD AIRPORT', 'NOTAM', 'MEL', 'CDL'].map((l) => h('button', { type: 'button', class: 'opt-btn', disabled: true, title: T('Pendiente', 'Coming soon') }, l)),
-      h('button', { type: 'button', class: 'opt-btn', onClick: toolbarExtra.send }, 'SEND OUTPUT')),
+      h('button', { type: 'button', class: 'opt-btn', onClick: toolbarExtra.send }, 'SEND OUTPUT'),
+      toolbarExtra.calc ? h('button', { type: 'button', class: 'opt-btn opt-calcbtn', onClick: toolbarExtra.calc }, 'CALC') : null),
     h('div', { class: 'opt-title' }, `${reg ? `${reg} - ` : ''}737-800 26K`),
     h('div', { class: 'opt-grid' }, ...cols),
     resultEl);
@@ -297,7 +298,10 @@ function takeoffScreen(flight, settings) {
     windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true) : '';
     updSubs(I, oatSub, qnhSub);
   };
-  const onAny = () => { updWind(); calc(); };
+  // Despegue: no se calcula (ni avisa) mientras se escribe; solo al pulsar CALC. Al cambiar un dato se borra el resultado anterior.
+  const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
+  const clearRes = () => { clear(res); clear(notes); I.w.classList.remove('bad'); I.cg.classList.remove('bad'); res.append(hint()); last = null; };
+  const onAny = () => { updWind(); clearRes(); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.tora.value = blank ? '' : planTora; I.elev.value = blank ? '' : planElev; I.slope.value = 0; I.cwy.value = 0; I.swy.value = 0; refreshRunway(); });
   const icao = () => icaoNow();
@@ -309,7 +313,7 @@ function takeoffScreen(flight, settings) {
   const cgCell = cell(I.cg, '%'); cgCell.classList.add('pct'); cgCell.querySelector('.opt-unit').classList.add('soft'); // el % va dentro de la casilla, en letra más fina y pequeña
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
   const slot = (title, tag) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), slotV[tag.toLowerCase()]);
-  const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); calc(); } }, m)));
+  const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); clearRes(); } }, m)));
   const col3 = h('div', { class: 'opt-col opt-side' },
     h('div', { class: 'opt-tw' }, h('span', { class: 'opt-l' }, T('Peso de despegue:', 'Takeoff Weight:')), cell(I.w, u.toUpperCase()), h('span', { class: 'opt-l' }, 'CG:'), cgCell),
     slot('ENGINE FAILURE PROCEDURE', 'EOSID'),
@@ -319,8 +323,9 @@ function takeoffScreen(flight, settings) {
   I.rwy.addEventListener('input', updProc); S.intx.addEventListener('change', updProc); I.arpt.addEventListener('input', updProc);
   procOff?.(); procOff = onProcedureDb(updProc);
   refreshRunway(); updProc();
-  updWind(); calc();
+  updWind(); clearRes();
   return h('div', {}, shell(flight, 'takeoff', [col1, col2, col3], res, {
+    calc: () => calc(),
     metar: () => metarInto(icao(), I, onAny),
     send: () => copy(last ? `${icao()} ${I.rwy.value} TOGW ${I.w.value}${u} FLAP ${last.r.flap} ${last.r.derate === 'TO' ? 'TO' : `R-${last.r.derate}`} N1 ${last.r.n1} SEL ${last.r.sel ?? '-'} V1 ${last.r.v1} VR ${last.r.vr} V2 ${last.r.v2} TRIM ${last.r.trim.toFixed(1)}` : ''),
   }), notes);

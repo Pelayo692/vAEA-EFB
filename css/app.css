@@ -1340,3 +1340,8 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-tw .opt-cell.pct .opt-in { padding-right: 1.5em; }
 .opt-in.bad { border-color: #ff5a5a !important; color: #ff8a8a !important; }
 .opt-lim { grid-column: 1 / -1; align-self: center; font-size: 15px; }
+
+/* OPT despegue: botón CALC en la barra superior, a la derecha y fuera del flujo para no mover nada */
+.opt-toolbar { position: relative; }
+.opt-calcbtn { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: #2f6bff; border-color: #2f6bff; color: #fff; font-weight: 800; padding-left: 22px; padding-right: 22px; }
+@media (max-width: 900px) { .opt-calcbtn { position: static; transform: none; } }
