@@ -30,6 +30,7 @@ WATCH = [
     Z + 'airstairs_hide', Z + 'fwd_stairs_hide', Z + 'tab/req_fuel', Z + 'fueltruck/shift_z',
     'sim/flightmodel/weight/m_fuel', 'sim/flightmodel/weight/m_fuel_total', 'sim/flightmodel/weight/m_total',
     'sim/cockpit/electrical/gpu_on', 'bp/started', 'bp/connected',
+    Z + 'engine/hide_asu', Z + 'engine/engine_air_start', Z + 'engine/engine_air_starter', Z + 'asu_test',
 ]
 
 
@@ -358,6 +359,7 @@ class PythonInterface:
             'chocks': num(Z + 'fms/chock_status') > 0,
             'stairs': num(Z + 'airstairs_hide', d=1) == 0,
             'asu': num(Z + 'engine/engine_air_start') > 0 or num(Z + 'engine/hide_asu', d=1) == 0,
+            'asuRaw': {'hide': num(Z + 'engine/hide_asu', d=-1), 'start': num(Z + 'engine/engine_air_start', d=-1), 'starter': num(Z + 'engine/engine_air_starter', d=-1)},
             'board': self.board_state(),
             'fuel': {'total': round(num('sim/flightmodel/weight/m_fuel_total'), 1), 'left': round(num('sim/flightmodel/weight/m_fuel', 0), 1),
                      'center': round(num('sim/flightmodel/weight/m_fuel', 1), 1), 'right': round(num('sim/flightmodel/weight/m_fuel', 2), 1),
