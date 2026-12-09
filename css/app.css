@@ -1345,3 +1345,12 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-toolbar { position: relative; }
 .opt-calcbtn { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: #2f6bff; border-color: #2f6bff; color: #fff; font-weight: 800; padding-left: 22px; padding-right: 22px; }
 @media (max-width: 900px) { .opt-calcbtn { position: static; transform: none; } }
+
+/* CALC más vistoso (brilla mientras hay datos sin calcular) y casillas numéricas sin flechas, para que la unidad quede pegada al número */
+.opt-calcbtn { background: linear-gradient(180deg, #5a95ff, #2557e8); border-color: #7aa8ff; font-size: 15px; letter-spacing: .1em; padding: 8px 34px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(122,168,255,.35), 0 3px 10px rgba(47,107,255,.35); }
+.opt-calcbtn:not(:disabled):hover { border-color: #fff; filter: brightness(1.1); }
+.opt-calcbtn.stale { box-shadow: 0 0 0 2px rgba(122,168,255,.55), 0 4px 18px rgba(47,107,255,.75); }
+.opt-in::-webkit-outer-spin-button, .opt-in::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.opt-in[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.opt-tw .opt-cell .opt-in, .opt-tw .opt-cell.has-unit .opt-in { padding-right: 1.85em; }
+.opt-tw .opt-cell.pct .opt-in { padding-right: 1.5em; }

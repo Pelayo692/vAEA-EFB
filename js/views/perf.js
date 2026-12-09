@@ -102,9 +102,7 @@ function shell(flight, kind, cols, resultEl, toolbarExtra) {
   const reg = flight?.ofp?.aircraft?.reg || flight?.aircraft?.reg || '';
   return h('div', { class: 'opt-screen' },
     h('div', { class: 'opt-toolbar' },
-      h('button', { type: 'button', class: 'opt-btn', onClick: toolbarExtra.metar }, 'AIRPORT INFO'),
-      ['ADD AIRPORT', 'NOTAM', 'MEL', 'CDL'].map((l) => h('button', { type: 'button', class: 'opt-btn', disabled: true, title: T('Pendiente', 'Coming soon') }, l)),
-      h('button', { type: 'button', class: 'opt-btn', onClick: toolbarExtra.send }, 'SEND OUTPUT'),
+      h('button', { type: 'button', class: 'opt-btn', onClick: toolbarExtra.metar }, T('RELLENAR CON METAR', 'FILL WITH METAR')),
       toolbarExtra.calc ? h('button', { type: 'button', class: 'opt-btn opt-calcbtn', onClick: toolbarExtra.calc }, 'CALC') : null),
     h('div', { class: 'opt-title' }, `${reg ? `${reg} - ` : ''}737-800 26K`),
     h('div', { class: 'opt-grid' }, ...cols),
@@ -149,7 +147,6 @@ function airportField(planIcao, I, onAny, restore) {
 }
 
 const windSub = (r, has) => (has ? `${Math.abs(Math.round(r.head))} ${r.head >= 0 ? 'HW' : 'TW'}/${Math.abs(Math.round(r.cross))} XW KT` : '');
-const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast(T('Resultado copiado', 'Output copied'), 'ok'); } catch { toast(T('No se pudo copiar', 'Could not copy'), 'error'); } };
 
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -215,6 +212,7 @@ function takeoffScreen(flight, settings) {
   let last = null;
 
   const calc = () => {
+    calcEl?.classList.remove('stale');
     clear(res); clear(notes);
     const w = val(I.w), elev = val(I.elev), oat = val(I.oat), qv = val(I.qnh), cg = val(I.cg);
     const tora = S.intx.value === 'ALL' && !(val(I.tora) > 0) ? NaN : val(I.tora);
@@ -300,7 +298,8 @@ function takeoffScreen(flight, settings) {
   };
   // Despegue: no se calcula (ni avisa) mientras se escribe; solo al pulsar CALC. Al cambiar un dato se borra el resultado anterior.
   const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
-  const clearRes = () => { clear(res); clear(notes); I.w.classList.remove('bad'); I.cg.classList.remove('bad'); res.append(hint()); last = null; };
+  let calcEl = null; // botón CALC: resaltado mientras hay datos sin calcular
+  const clearRes = () => { calcEl?.classList.add('stale'); clear(res); clear(notes); I.w.classList.remove('bad'); I.cg.classList.remove('bad'); res.append(hint()); last = null; };
   const onAny = () => { updWind(); clearRes(); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.tora.value = blank ? '' : planTora; I.elev.value = blank ? '' : planElev; I.slope.value = 0; I.cwy.value = 0; I.swy.value = 0; refreshRunway(); });
@@ -324,11 +323,12 @@ function takeoffScreen(flight, settings) {
   procOff?.(); procOff = onProcedureDb(updProc);
   refreshRunway(); updProc();
   updWind(); clearRes();
-  return h('div', {}, shell(flight, 'takeoff', [col1, col2, col3], res, {
+  const screen = shell(flight, 'takeoff', [col1, col2, col3], res, {
     calc: () => calc(),
     metar: () => metarInto(icao(), I, onAny),
-    send: () => copy(last ? `${icao()} ${I.rwy.value} TOGW ${I.w.value}${u} FLAP ${last.r.flap} ${last.r.derate === 'TO' ? 'TO' : `R-${last.r.derate}`} N1 ${last.r.n1} SEL ${last.r.sel ?? '-'} V1 ${last.r.v1} VR ${last.r.vr} V2 ${last.r.v2} TRIM ${last.r.trim.toFixed(1)}` : ''),
-  }), notes);
+  });
+  calcEl = screen.querySelector('.opt-calcbtn'); calcEl.classList.add('stale');
+  return h('div', {}, screen, notes);
 }
 
 // ───── Aterrizaje (despacho / en ruta) ─────
@@ -410,6 +410,5 @@ function landingScreen(flight, settings, enroute) {
   updWind(); calc();
   return h('div', {}, shell(flight, 'landing', [col1, col2, col3], res, {
     metar: () => metarInto(icao(), I, onAny),
-    send: () => copy(last ? `${icao()} ${I.rwy.value} LDW ${I.w.value}${u} FLAP ${last.r.flap} A/B ${last.r.ab} VREF ${last.r.vref} VAPP ${last.r.vapp} REQ ${last.r.req}m` : ''),
   }), notes);
 }
