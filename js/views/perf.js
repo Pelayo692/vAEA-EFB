@@ -7,8 +7,10 @@ import { fetchMetars, fetchAirportElevFt } from '../wx.js';
 import { parseMetar } from '../metar.js';
 import { lang } from '../i18n.js';
 import { loadRunwayDb, importRunwayFile, clearRunwayDb, onRunwayDb, runwayMeta, lookupRunway, matchRunway } from '../rwydb.js';
+import { lookupProcedures, onProcedureDb } from '../procdb.js';
 import { computeTakeoff, computeLanding, vref40, rwycc } from '../opt.js';
 
+let procOff = null; // suscripción a la base de procedimientos de la pantalla de despegue visible
 let RWY = null; // base de pistas cargada por el piloto (rwydb.js)
 const T = (es, en) => (lang === 'en' ? en : es);
 const round = (v, d = 0) => (v === null || v === undefined || !isFinite(v) ? '' : String(Math.round(v * 10 ** d) / 10 ** d));
@@ -67,7 +69,7 @@ export function mount(root, ctx) {
   loadRunwayDb().then((d) => { RWY = d; ready = true; if (alive) draw(); });
   const offDb = onRunwayDb(async () => { RWY = await loadRunwayDb(); ready = true; if (alive) draw(); });
   const off = store.subscribe((_s, k) => { if (k.includes('flight')) draw(); });
-  return () => { alive = false; off(); offDb(); };
+  return () => { alive = false; off(); offDb(); procOff?.(); procOff = null; };
 }
 
 // ───── base de pistas ─────
@@ -277,15 +279,19 @@ function takeoffScreen(flight, settings) {
     row('WIND', cell(I.wind, 'KT', windSubEl)),
     row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, rowR('RTG', S.rtg), rowR('ATM', S.atm), rowR('FLAP', S.flap), rowR('A/C', S.ac), rowR('A/I', S.ai), rowR('I/C', S.ic), rowR('REV', S.rev));
-  const slot = (title, tag, hint) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), h('p', {}, hint));
+  const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
+  const slot = (title, tag) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), slotV[tag.toLowerCase()]);
   const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); calc(); } }, m)));
   const field = (label, ctl) => h('div', { class: 'opt-fld' }, h('small', {}, label), ctl);
   const col3 = h('div', { class: 'opt-col opt-side' },
     h('div', { class: 'opt-two' }, field(T('Peso de despegue:', 'Takeoff Weight:'), cell(I.w, u.toUpperCase())), field('CG(%):', cell(I.cg))),
-    slot('ENGINE FAILURE PROCEDURE', 'EOSID', T('Se mostrará aquí cuando haya base de datos de procedimientos.', 'It will appear here once a procedure database is available.')),
-    slot('NOISE ABATEMENT', 'NADP', T('Se mostrará aquí cuando haya base de datos de procedimientos.', 'It will appear here once a procedure database is available.')),
+    slot('ENGINE FAILURE PROCEDURE', 'EOSID'),
+    slot('NOISE ABATEMENT', 'NADP'),
     h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));
-  refreshRunway();
+  const updProc = () => { const p = lookupProcedures(icaoNow(), I.rwy.value); slotV.eosid.textContent = p?.eosid || ''; slotV.nadp.textContent = p?.nadp || ''; };
+  I.rwy.addEventListener('input', updProc); S.intx.addEventListener('change', updProc); I.arpt.addEventListener('input', updProc);
+  procOff?.(); procOff = onProcedureDb(updProc);
+  refreshRunway(); updProc();
   updWind(); calc();
   return h('div', {}, shell(flight, 'takeoff', [col1, col2, col3], res, {
     metar: () => metarInto(icao(), I, onAny),

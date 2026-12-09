@@ -1281,3 +1281,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-static { color: #fff !important; background: #30343c; border-color: #454a55; cursor: default; user-select: none; }
 .opt-toggle { border-color: #3a4a66; } .opt-toggle button { background: #1b2230; color: #4dff7a; }
 .opt-toggle button[aria-pressed="true"] { background: #2f6bff; color: #fff; }
+
+.opt-slot { border-style: solid; border-color: #263044; background: #121720; min-height: 0; }
+.opt-slot-v { min-height: 76px; color: #cdd5e2; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; user-select: text; }
