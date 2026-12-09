@@ -1323,3 +1323,4 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-tw .opt-l { white-space: nowrap; text-align: left; line-height: 33px; }
 .opt-tw .opt-in { text-align: right; }
 .opt-tw .opt-cell.has-unit .opt-in { padding-right: 2.9em; }
+.opt-tw .opt-cell .opt-in, .opt-tw .opt-cell.has-unit .opt-in { text-align: right; }
