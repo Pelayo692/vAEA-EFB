@@ -7,6 +7,7 @@ import { fetchMetars, fetchAirportElevFt } from '../wx.js';
 import { parseMetar } from '../metar.js';
 import { lang } from '../i18n.js';
 import { loadRunwayDb, importRunwayFile, clearRunwayDb, onRunwayDb, runwayMeta, lookupRunway, matchRunway } from '../rwydb.js';
+import { checkTakeoff } from '../limits.js';
 import { lookupProcedures, onProcedureDb } from '../procdb.js';
 import { computeTakeoff, computeLanding, vref40, rwycc } from '../opt.js';
 
@@ -216,6 +217,24 @@ function takeoffScreen(flight, settings) {
     clear(res); clear(notes);
     const w = val(I.w), elev = val(I.elev), oat = val(I.oat), qv = val(I.qnh), cg = val(I.cg);
     const tora = S.intx.value === 'ALL' && !(val(I.tora) > 0) ? NaN : val(I.tora);
+    // Límites de peso y CG: si alguno está fuera (o falta el CG) no se calcula
+    I.w.classList.remove('bad'); I.cg.classList.remove('bad');
+    if (ok(w)) {
+      const wk = u === 'lb' ? C.conv.lbToKg(w) : w;
+      const lim = checkTakeoff({ wKg: wk, cg, reg: flight?.ofp?.aircraft?.reg || flight?.aircraft?.reg });
+      if (!lim.ok) {
+        const wu = (kg) => fmtNum(weightOut(kg, 'kg')), band = `${lim.fwd.toFixed(1)} – ${lim.aft.toFixed(1)} % MAC`;
+        const msg = {
+          'w-high': T(`Peso de despegue fuera de límites: el máximo es ${wu(lim.wMax)} ${u}.`, `Takeoff weight out of limits: the maximum is ${wu(lim.wMax)} ${u}.`),
+          'w-low': T(`Peso de despegue fuera de límites: el mínimo es ${wu(lim.wMin)} ${u}.`, `Takeoff weight out of limits: the minimum is ${wu(lim.wMin)} ${u}.`),
+          'cg-missing': T(`Introduce el CG. Con este peso debe estar entre ${band}.`, `Enter the CG. At this weight it must be between ${band}.`),
+          'cg-low': T(`CG fuera de límites: con este peso debe estar entre ${band}.`, `CG out of limits: at this weight it must be between ${band}.`),
+          'cg-high': T(`CG fuera de límites: con este peso debe estar entre ${band}.`, `CG out of limits: at this weight it must be between ${band}.`),
+        }[lim.kind];
+        if (lim.kind.startsWith('w-')) I.w.classList.add('bad'); else if (lim.kind !== 'cg-missing') I.cg.classList.add('bad');
+        res.append(h('div', { class: 'opt-warn opt-lim' }, msg)); last = null; return;
+      }
+    }
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
@@ -287,7 +306,7 @@ function takeoffScreen(flight, settings) {
     row('WIND', cell(I.wind, 'KT', windSubEl)),
     row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, rowR('RTG', S.rtg), rowR('ATM', S.atm), rowR('FLAP', S.flap), rowR('A/C', S.ac), rowR('A/I', S.ai), rowR('I/C', S.ic), rowR('REV', S.rev));
-  const cgCell = cell(I.cg, '%'); cgCell.querySelector('.opt-unit').classList.add('soft'); // el % va dentro de la casilla, en letra más fina y pequeña
+  const cgCell = cell(I.cg, '%'); cgCell.classList.add('pct'); cgCell.querySelector('.opt-unit').classList.add('soft'); // el % va dentro de la casilla, en letra más fina y pequeña
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
   const slot = (title, tag) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), slotV[tag.toLowerCase()]);
   const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); calc(); } }, m)));

@@ -1334,3 +1334,9 @@ main.opening { animation: app-open .22s var(--ease); }
 /* OPT: EOSID y NADP más juntos y pequeños; el panel derecho acaba a la altura de las otras dos columnas */
 .opt-side { gap: 10px; }
 .opt-slot-v { min-height: 72.5px; }
+
+/* OPT: unidades de peso y CG pegadas al número; casillas fuera de límites en rojo */
+.opt-tw .opt-cell .opt-in, .opt-tw .opt-cell.has-unit .opt-in { padding-right: 2.1em; }
+.opt-tw .opt-cell.pct .opt-in { padding-right: 1.5em; }
+.opt-in.bad { border-color: #ff5a5a !important; color: #ff8a8a !important; }
+.opt-lim { grid-column: 1 / -1; align-self: center; font-size: 15px; }
