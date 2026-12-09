@@ -77,6 +77,34 @@ async function metarInto(icao, I, apply) {
 const windSub = (r, has) => (has ? `(${Math.abs(Math.round(r.head))} ${r.head >= 0 ? 'HW' : 'TW'} / ${Math.abs(Math.round(r.cross))} XW) KT` : '');
 const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast(T('Resultado copiado', 'Output copied'), 'ok'); } catch { toast(T('No se pudo copiar', 'Could not copy'), 'error'); } };
 
+
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// ───── diagrama de pista (AE-GO / EO-GO / ACCEL-STOP) ─────
+function diagram(r, { rwy, tora, cwy, swy, cond }) {
+  const eo = r.reqM, ae = Math.round(eo * 0.952), asd = Math.round(eo * 0.656 * (cond === 'wet' ? 1.2 : cond === 'skid' ? 1.1 : 1));
+  const total = Math.max(tora + Math.max(cwy, swy), eo, ae, asd) * 1.02, X0 = 46, W = 520;
+  const sx = (m) => X0 + (Math.min(m, total) / total) * W;
+  const bar = (y, m, col, label) => `<line x1="${X0}" y1="${y}" x2="${sx(m)}" y2="${y}" stroke="${col}" stroke-width="3"/><line x1="${sx(m)}" y1="${y - 6}" x2="${sx(m)}" y2="${y + 6}" stroke="${col}" stroke-width="2"/><text x="${sx(m) - 6}" y="${y - 5}" fill="${col}" font-size="10" text-anchor="end">${label}</text>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 150" role="img" aria-label="${T('Diagrama de pista', 'Runway diagram')}">
+    <rect x="${X0}" y="22" width="${(tora / total) * W}" height="110" fill="#4a4d52"/>
+    ${cwy > 0 ? `<rect x="${sx(tora)}" y="22" width="${(Math.min(cwy, total - tora) / total) * W}" height="110" fill="#2a3a52" opacity=".9"/>` : ''}
+    ${swy > 0 ? `<rect x="${sx(tora)}" y="22" width="${(Math.min(swy, total - tora) / total) * W}" height="110" fill="url(#hatch)" opacity=".7"/>` : ''}
+    <defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#d6b24a"/></pattern></defs>
+    <rect x="4" y="22" width="${X0 - 6}" height="110" fill="#d9dde3"/>
+    <text transform="translate(30 77) rotate(-90)" fill="#111" font-size="22" font-weight="700" text-anchor="middle">${esc(rwy) || '--'}</text>
+    ${bar(52, ae, '#31d36b', 'AE-GO')}${bar(77, eo, '#f04fd2', 'EO-GO')}${bar(102, asd, '#38c5f2', 'ACCEL-STOP')}
+  </svg>`;
+  const m = (v) => `${fmtNum(v)} M`;
+  const hw = r.head;
+  return h('div', { class: 'opt-diag' },
+    h('div', { class: 'opt-dh' },
+      h('div', { class: 'opt-dl' }, h('span', { class: 'g' }, `AE-GO: ${m(ae)}`), h('span', { class: 'm' }, `EO-GO: ${m(eo)}`), h('span', { class: 'c' }, `ACCEL-STOP: ${m(asd)}`)),
+      h('div', { class: 'opt-dm' }, h('span', {}, `TORA: ${m(tora)}`), h('span', {}, `CWY: ${m(cwy)}`), h('span', {}, `SWY: ${m(swy)}`)),
+      h('div', { class: 'opt-dv' }, r.overweight ? T('V1: NO VÁLIDA', 'V1: NOT VALID') : T('V1: EQUILIBRADA', 'V1: BALANCED')),
+      h('div', { class: 'opt-dw' }, h('b', {}, '⚑'), h('span', {}, `${hw >= 0 ? 'HW' : 'TW'} ${Math.abs(Math.round(hw))}`), h('span', {}, `XW ${Math.abs(Math.round(r.cross))}`))),
+    h('div', { class: 'opt-dsvg' }, document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true)));
+}
+
 // ───── Despegue ─────
 function takeoffScreen(flight, settings) {
   const o = flight?.ofp;
@@ -89,6 +117,7 @@ function takeoffScreen(flight, settings) {
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
     wd: inp('', { type: 'number', ph: '°', w: '4.6em' }), ws: inp('', { type: 'number', ph: 'KT', w: '4.6em' }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     cg: inp(26, { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
+    cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }),
   };
   const S = {
     intx: sel([['ALL', 'ALL'], ['MAN', T('OTRA (escribir longitud)', 'OTHER (type the length)')]], 'ALL'),
@@ -111,7 +140,7 @@ function takeoffScreen(flight, settings) {
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Rellena peso, longitud de pista (TORA), elevación, OAT y QNH y pulsa CALC.', 'Fill in weight, runway length (TORA), elevation, OAT and QNH, then press CALC.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
-    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora, cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, cg: ok(cg) ? cg : 26, thrust: mode === 'FULL' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: val(I.wd), ws: val(I.ws) });
+    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, cg: ok(cg) ? cg : 26, thrust: mode === 'FULL' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: val(I.wd), ws: val(I.ws) });
     last = { r, wKg };
     const name = r.derate === 'TO' ? (r.sel ? 'FLEX' : 'TO') : `R-${r.derate}`;
     res.append(
@@ -121,6 +150,7 @@ function takeoffScreen(flight, settings) {
         out('RWY / INTX', `${I.rwy.value || '–'}${S.intx.value === 'ALL' ? '' : ' INTX'}`), out('TORA', `${fmtNum(r.toraM)} m`), out(T('PISTA NECESARIA', 'RWY REQUIRED'), `${fmtNum(r.reqM)} m`, r.margin < 0 ? 'bad' : ''),
         out('TOGW', `${fmtNum(w)} ${u.toUpperCase()}`), out(name, r.n1.toFixed(1), 'hot'), out('SEL TEMP', r.sel ? `${r.sel} C` : '–')),
       h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${vref40(wKg)} KT`))));
+    res.append(diagram(r, { rwy: I.rwy.value, tora, cwy: Math.max(0, val(I.cwy) || 0), swy: Math.max(0, val(I.swy) || 0), cond: S.cond.value }));
     if (r.overweight) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${u}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${u}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));
     if (pr && pr.v1 && pr.vr && pr.v2) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
     notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 (CFM56-7B26) calculation for realistic simming. It is not the official OPT and is not for real flight.')));
@@ -139,7 +169,7 @@ function takeoffScreen(flight, settings) {
     row('ARPT', h('div', { class: 'opt-static' }, icao || '–')), row('ELEV', I.elev, h('em', {}, ' ft')), row('RWY', I.rwy), row('INTX', S.intx, toraBox), row('COND', S.cond),
     row('WIND', I.wd, I.ws, windSubEl),
     row('OAT', I.oat, h('em', {}, ' °C')), row('QNH', I.qnh, h('em', {}, pUnit() === 'inhg' ? ' inHg' : ' hPa')));
-  const col2 = h('div', { class: 'opt-col' }, row('RTG', S.rtg), row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('CG', I.cg, h('em', {}, ' % MAC')));
+  const col2 = h('div', { class: 'opt-col' }, row('RTG', S.rtg), row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('CG', I.cg, h('em', {}, ' % MAC')), row('CWY', I.cwy, h('em', {}, ' m')), row('SWY', I.swy, h('em', {}, ' m')));
   const col3 = h('div', { class: 'opt-col' }, row(T('Peso de despegue', 'Takeoff Weight'), I.w, h('em', {}, ` ${u.toUpperCase()}`)), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), notesBox, h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));
   updWind(); calc();
   return h('div', {}, shell(flight, 'takeoff', [col1, col2, col3], res, {

@@ -1230,3 +1230,9 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-info, .opt-warn { font-size: 13px; line-height: 1.45; color: #aeb7c6; border-radius: 8px; padding: 9px 12px; background: #131923; } .opt-warn { color: #ffd3d3; background: #3a1c22; border: 1px solid #7a2f3a; }
 
 .opt-tora { display: inline-flex; align-items: center; gap: 6px; } .opt-v > .opt-sel + .opt-tora { margin-top: 2px; }
+.opt-diag { grid-column: 1 / -1; position: relative; border-top: 1px solid #1c2330; padding-top: 12px; }
+.opt-dh { display: grid; grid-template-columns: auto auto 1fr auto; gap: 10px 26px; font-size: 13px; font-weight: 600; align-items: start; }
+.opt-dl, .opt-dm { display: grid; gap: 2px; } .opt-dl .g { color: #31d36b; } .opt-dl .m { color: #f04fd2; } .opt-dl .c { color: #38c5f2; } .opt-dm { color: #cdd5e2; }
+.opt-dv { color: #fff; align-self: center; } .opt-dw { display: grid; gap: 2px; color: #cdd5e2; grid-template-columns: auto auto; align-items: center; column-gap: 8px; } .opt-dw b { color: #ff4b4b; font-size: 22px; grid-row: span 2; }
+.opt-dsvg svg { width: 100%; height: auto; display: block; margin-top: 6px; }
+@media (max-width: 760px) { .opt-dh { grid-template-columns: 1fr 1fr; } }
