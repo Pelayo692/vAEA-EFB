@@ -68,7 +68,7 @@ function dbStrip() {
 
 const sameRwy = (a, b) => { const x = String(a || '').trim().toUpperCase(); return x === String(b || '').trim().toUpperCase() || matchRunway([x], b) === x; };
 const rwyOrder = (a, b) => a.localeCompare(b, 'en', { numeric: true });
-const dbInfoText = (r, kind) => (r ? (kind === 'ldg' ? `LDA ${fmtNum(r.lda)} m` : `TORA ${fmtNum(r.tora)} · TODA ${fmtNum(r.toda)} · ASDA ${fmtNum(r.asda)} m`) + ` · ELEV ${fmtNum(r.elev)} ft · SLOPE ${r.slope > 0 ? '+' : ''}${r.slope}%` : '');
+const dbInfoText = (r, kind) => (r ? (kind === 'ldg' ? `LDA ${fmtNum(r.lda)} m` : `TORA ${fmtNum(r.tora)} · CWY ${fmtNum(Math.max(0, r.toda - r.tora))} · SWY ${fmtNum(Math.max(0, r.asda - r.tora))} m`) + ` · ELEV ${fmtNum(r.elev)} ft · SLOPE ${r.slope > 0 ? '+' : ''}${r.slope}%` : '');
 
 // ───── pantalla común ─────
 function shell(flight, kind, cols, resultEl, toolbarExtra) {
