@@ -1360,3 +1360,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-calcbtn.stale { box-shadow: none; }
 .opt-tw .opt-unit { left: 10px; right: auto; }
 .opt-tw .opt-cell .opt-in, .opt-tw .opt-cell.has-unit .opt-in, .opt-tw .opt-cell.pct .opt-in { padding-right: 12px; padding-left: 3.2em; }
+
+/* Peso y CG: exactamente igual que viento, temperatura y presión (número a la izquierda, unidad a la derecha) */
+.opt-tw .opt-unit { left: auto; right: 10px; }
+.opt-tw .opt-cell .opt-in, .opt-tw .opt-cell.has-unit .opt-in, .opt-tw .opt-cell.pct .opt-in { text-align: left; padding-left: 10px; padding-right: 3.6em; }
