@@ -9,7 +9,8 @@ const cloudBase = () => String(CONFIG.sync?.url || '').replace(/\/$/, '');
 
 export const xp = { state: null, online: false, error: null, via: null, paired: null };
 const subs = new Set();
-let timer = null, users = 0, busy = false, localOk = false, localTries = 0;
+let timer = null, users = 0, busy = false, localOk = false, localTries = 0, fails = 0;
+const GRACE = 5; // fallos seguidos que se aguantan (con el último estado) antes de dar la conexión por perdida
 
 const emit = () => subs.forEach((f) => { try { f(xp); } catch { /* una vista rota no debe parar a las demás */ } });
 
@@ -24,7 +25,7 @@ async function getJson(url, init = {}, ms = 2500) {
 }
 
 async function pollLocal() {
-  const s = await getJson(`${LOCAL}/state`, {}, 1200);
+  const s = await getJson(`${LOCAL}/state`, {}, 3500);
   xp.state = s; xp.online = !!s.ok; xp.via = 'local'; xp.error = null; xp.paired = true;
   localOk = true;
 }
@@ -45,9 +46,12 @@ async function poll() {
     if (localOk || localTries % 5 === 0) {
       try { await pollLocal(); } catch { localOk = false; await pollCloud(); }
     } else await pollCloud();
-    localTries += 1;
+    localTries += 1; fails = 0;
   } catch (e) {
-    xp.online = false; xp.state = null; xp.error = e?.name === 'AbortError' ? 'timeout' : (e?.message || 'error');
+    // Un fallo suelto (el simulador va justo, la red parpadea) no debe bloquear la pantalla: se conserva el último estado.
+    fails += 1;
+    xp.error = e?.name === 'AbortError' ? 'timeout' : (e?.message || 'error');
+    if (fails >= GRACE || !xp.state) { xp.online = false; xp.state = null; }
   } finally { busy = false; }
   emit();
 }
