@@ -70,7 +70,7 @@ async function takeoffTab(store) {
     wd: numInput(''), ws: numInput(''), oat: numInput(''), qnh: numInput(''),
     w: numInput(round(tow0)), cg: numInput(26),
   };
-  const st = { flap: 'OPT', thrust: 'OPT', cond: 'dry' };
+  const st = { flap: 'OPT', thrust: 'OPT', cond: 'dry', ac: 'AUTO', ai: 'OFF' };
   const db = await runwayDb();
   const fullM = pr?.lengthFt ? Math.round(C.conv.ftToM(pr.lengthFt)) : NaN;
   const intxSel = h('select', { class: 'select' });
@@ -101,7 +101,7 @@ async function takeoffTab(store) {
     if (!ok(w, elev, runway, oat, qv)) { out.append(note('Rellena peso, pista (longitud), elevación, temperatura y QNH para ver la tarjeta de despegue.')); return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
-    const r = computeTakeoff({ wKg, flap: st.flap, oat, qnh: hpa, elevFt: elev, runwayM: runway, cond: st.cond, cg: ok(cg) ? cg : 26, thrust: st.thrust, rwy: I.rwy.value, wd: val(I.wd), ws: val(I.ws), mtow: o?.weights?.maxTow ? weightOut(o.weights.maxTow, o.units || 'kg') && (o.units === 'lb' ? C.conv.lbToKg(o.weights.maxTow) : o.weights.maxTow) : prof?.mtow || 79015 });
+    const r = computeTakeoff({ wKg, flap: st.flap, oat, qnh: hpa, elevFt: elev, runwayM: runway, cond: st.cond, ac: st.ac, ai: st.ai, cg: ok(cg) ? cg : 26, thrust: st.thrust, rwy: I.rwy.value, wd: val(I.wd), ws: val(I.ws), mtow: o?.weights?.maxTow ? weightOut(o.weights.maxTow, o.units || 'kg') && (o.units === 'lb' ? C.conv.lbToKg(o.weights.maxTow) : o.weights.maxTow) : prof?.mtow || 79015 });
     const big = (label, value, unit) => h('div', { class: 'bc-big' }, h('small', {}, label), h('b', {}, value, unit ? h('em', {}, unit) : null));
     const mid = (label, value, unit) => h('div', { class: 'bc-mid' }, h('small', {}, label), h('b', {}, value, unit ? h('em', {}, unit) : null));
     const thrustName = r.derate === 'TO' ? (r.sel ? `FLEX ${r.sel}°` : 'TO') : `R-${r.derate}`;
@@ -112,7 +112,7 @@ async function takeoffTab(store) {
         mid('V1', String(r.v1), 'kt'), mid('Temp. asumida', r.sel ? String(r.sel) : '–', r.sel ? '°C' : ''),
         mid('VR', String(r.vr), 'kt'), mid(r.flapOpt ? 'Flap (optimum)' : 'Flap', String(r.flap)),
         mid('V2', String(r.v2), 'kt'), mid('Trim', r.trim.toFixed(1)),
-        mid('Vref40', flight?.ofp?.weights?.ldw ? String(vref40(o.units === 'lb' ? C.conv.lbToKg(o.weights.ldw) : o.weights.ldw)) : '–', flight?.ofp?.weights?.ldw ? 'kt' : ''), mid('CG', ok(cg) ? fmt(cg) : '26', '% MAC')),
+        mid('Vref40', String(vref40(wKg)), 'kt'), mid('CG', ok(cg) ? fmt(cg) : '26', '% MAC')),
       h('div', { class: 'bc-row' },
         h('div', {}, h('small', {}, 'Viento'), h('b', {}, ok(val(I.ws)) ? `${r.head >= 0 ? 'cara' : 'cola'} ${fmt(Math.abs(r.head))} · cruzado ${fmt(Math.abs(r.cross))} kt` : 'sin dato')),
         h('div', {}, h('small', {}, 'Temperatura / QNH'), h('b', {}, `${fmt(oat)} °C · ${pUnit() === 'inhg' ? fmt(qv, 2) : fmt(qv)}`)),
@@ -132,6 +132,8 @@ async function takeoffTab(store) {
   const fSeg = seg([['OPT', 'Optimum'], ...FLAPS.map((f) => [f, `Flap ${f}`])], st.flap, (v) => { st.flap = v === 'OPT' ? v : Number(v); bugCard(); }, { label: 'Flap' });
   const tSeg = seg([['OPT', 'Optimum'], ['FULL', 'Full'], ...Object.keys(THRUST).filter((k) => k !== 'TO').map((k) => [k, k])], st.thrust, (v) => { st.thrust = v; bugCard(); }, { label: 'Empuje' });
   const wSeg = seg([['dry', 'Seca'], ['wet', 'Mojada'], ['skid', 'Antideslizante']], 'dry', (v) => { st.cond = v; bugCard(); }, { label: 'Pista' });
+  const acSeg = seg([['AUTO', 'Auto'], ['ON', 'Encendido'], ['OFF', 'Apagado']], st.ac, (v) => { st.ac = v; bugCard(); }, { label: 'A/C' });
+  const aiSeg = seg([['OFF', 'Apagado'], ['ENG', 'Motor'], ['ENGWING', 'Motor + ala']], st.ai, (v) => { st.ai = v; bugCard(); }, { label: 'A/I' });
   const metarBtn = h('button', { class: 'btn', type: 'button', onClick: async () => {
     const icao = flight?.dep?.icao;
     if (!icao) { toast('No hay aeropuerto de salida en el vuelo actual', 'error'); return; }
@@ -157,7 +159,7 @@ async function takeoffTab(store) {
         panel('Avión', h('div', { class: 'fields' }, f('Peso de despegue', I.w, u), f('CG', I.cg, '% MAC', 'Cópialo de tu hoja de carga o del FMC')),
           )),
       h('div', { class: 'stack' },
-        panel('Configuración', h('div', { class: 'stack' }, h('div', {}, h('small', { class: 'muted' }, 'Flap'), fSeg), h('div', {}, h('small', { class: 'muted' }, 'Empuje'), tSeg), h('div', {}, h('small', { class: 'muted' }, 'Pista'), wSeg))),
+        panel('Configuración', h('div', { class: 'stack' }, h('div', {}, h('small', { class: 'muted' }, 'Flap'), fSeg), h('div', {}, h('small', { class: 'muted' }, 'Empuje'), tSeg), h('div', {}, h('small', { class: 'muted' }, 'Pista'), wSeg), h('div', {}, h('small', { class: 'muted' }, 'Aire acondicionado (A/C)'), acSeg), h('div', {}, h('small', { class: 'muted' }, 'Antihielo (A/I)'), aiSeg))),
         out)));
 }
 

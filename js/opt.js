@@ -45,13 +45,14 @@ function optimumFlap(args) {
 }
 
 export function computeTakeoff(i) {
-  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015 } = i;
+  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, ac = 'AUTO', ai = 'OFF', thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015 } = i;
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
   const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
   const headEff = wind.head >= 0 ? wind.head * 0.5 : wind.head * 1.5; // cara al 50 %, cola al 150 %
   const wet = cond === 'wet', skid = cond === 'skid';
-  const thrFull = thrustFactor(oat, dd.pa);
+  const pen = 1 - (ac === 'ON' ? 0.006 : 0) - (ai === 'ENG' ? 0.01 : ai === 'ENGWING' ? 0.02 : 0); // aire acondicionado y antihielo restan empuje
+  const thrFull = thrustFactor(oat, dd.pa) * pen;
   const flap = flapIn === 'OPT' || !flapIn ? optimumFlap({ wKg, paFt: dd.pa, oat, head: headEff, wet, skid, thr: thrFull, runwayM }) : flapIn;
   const base = { flap, paFt: dd.pa, oat, head: headEff, wet, skid };
   const full = takeoffDistance({ ...base, wKg, thr: thrFull });
@@ -65,8 +66,8 @@ export function computeTakeoff(i) {
     for (const d of options) {
       const f = THRUST[d].f;
       let best = null;
-      for (let t = Math.ceil(oat) + (d === 'TO' ? 1 : 0); t <= Math.min(oat + 60, 68); t += 1) {
-        const th = Math.min(f, thrustFactor(t, dd.pa));
+      for (let t = Math.ceil(oat) + (d === 'TO' ? 1 : 0); t <= Math.min(oat + 60, 51); t += 1) { // el OPT limita la temperatura asumida a 51 °C (125 °F)
+        const th = Math.min(f, thrustFactor(t, dd.pa)) * pen;
         if (th < 0.75) break;
         if (takeoffDistance({ ...base, wKg, thr: th }) <= runwayM * 0.98) best = { t, th }; else break;
       }
@@ -76,26 +77,26 @@ export function computeTakeoff(i) {
   }
   const mode = derate === 'TO' ? (sel ? 'TO' : 'TO') : `R-${derate}`;
   const effThr = thr;
-  const n1 = derate === 'TO' && !sel ? n1Full(oat) : n1Full(sel ?? oat) * Math.pow(nominal, 0.4);
+  const n1 = derate === 'TO' && !sel ? n1Full(oat) : n1Full(oat) * Math.pow(Math.min(1, thr / thrFull), 0.5); // N1 reducido: el empuje relativo al pleno de hoy (calibrado con el OPT real)
 
-  // Velocidades: V2 escala con √peso; V1 y VR cuelgan de V2 (referencia: 77 500 kg, flap 5 → 151 / 153 / 157)
-  const v2 = Math.round(clamp(157 * Math.sqrt(wKg / 77500) + ({ 1: 4, 5: 0, 15: -7 }[flap] ?? 0), 118, 175));
-  const vr = v2 - 4 - (flap === 15 ? 1 : 0);
-  let v1 = vr - 2;
+  // Velocidades: calibradas con el OPT real del 737-800 (66 400 kg, flap 5 → 145/146/149; 77 500 kg → 151/153/157)
+  const k = (wKg - 66400) / 11100;
+  const v2 = Math.round(clamp(149 + 8 * k + ({ 1: 4, 5: 0, 15: -7 }[flap] ?? 0), 118, 175));
+  const vr = v2 - Math.round(clamp(3 + k, 3, 5)) - (flap === 15 ? 1 : 0);
+  let v1 = vr - Math.round(clamp(1 + k, 1, 3));
   if (wet) v1 -= 4; else if (skid) v1 -= 2;
-  if (effThr < 0.92) v1 -= 1; // empuje reducido: V1 algo menor por Vmcg
   v1 = Math.round(clamp(v1, 105, vr));
   const trim = Math.round(clamp(6.9 - (cg - 14) * 0.1167 - (flap === 15 ? 0.3 : 0), 2.5, 8.5) * 2) / 2;
   return {
     v1, vr, v2, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
     reqM: Math.round(full), margin: Math.round(runwayM - full), limitKg: Math.round(limFull), overweight,
     head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa), isaDev: Math.round(dd.dev),
-    accelFt: Math.round(elevFt + 1000), headEff: Math.round(headEff),
+    accelFt: Math.round((elevFt + 800) / 10) * 10, toraM: Math.round(runwayM), headEff: Math.round(headEff),
   };
 }
 
 /** Vref40 aproximada con el peso de aterrizaje. */
-export const vref40 = (ldwKg) => Math.round(146 * Math.sqrt(ldwKg / 65000));
+export const vref40 = (wKg) => Math.round(139 + 0.00117 * (wKg - 66400)); // calibrada con el OPT real (66 400 kg → 139; 77 500 kg → 152)
 
 // ───────────── Aterrizaje (aproximado, 737-800) ─────────────
 export const AUTOBRAKES = ['1', '2', '3', 'MAX'];

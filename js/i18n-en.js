@@ -570,4 +570,10 @@ export const EN = {
   "Otra (escribir longitud)": "Other (type the length)",
   "Pista completa": "Full runway",
   "Aún no hay base de datos de intersecciones: escribe la longitud si sales desde una.": "There is no intersection database yet: type the length if you depart from one.",
+  "Aire acondicionado (A/C)": "Air conditioning (A/C)",
+  "Antihielo (A/I)": "Anti-ice (A/I)",
+  "Encendido": "On",
+  "Apagado": "Off",
+  "Motor": "Engine",
+  "Motor + ala": "Engine + wing",
 };

@@ -32,3 +32,9 @@ test('pista antideslizante: entre seca y mojada; flap y empuje optimum', () => {
   const o = computeTakeoff({ ...base, flap: 'OPT', runwayM: 2300, wKg: 76000 });
   assert.ok([5, 15].includes(o.flap)); assert.equal(o.flapOpt, true);
 });
+
+test('calibrado con el OPT real: 66 400 kg, flap 5, TO-1, tope de temperatura asumida', () => {
+  const r = computeTakeoff({ wKg: 66400, flap: 5, oat: 21, qnh: 1007, elevFt: 21, runwayM: 3962, cg: 20, rwy: '34L', wd: 160, ws: 5, thrust: 'TO-1' });
+  assert.deepEqual([r.v1, r.vr, r.v2, r.sel], [145, 146, 149, 51]);
+  assert.ok(Math.abs(r.n1 - 88.4) < 1);
+});
