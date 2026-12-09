@@ -131,3 +131,16 @@ export function toast(message, kind = 'info') {
   setTimeout(() => el.classList.add('out'), 4200);
   setTimeout(() => el.remove(), 4700);
 }
+
+/** Recarga la app de verdad: borra la caché del modo sin conexión y descarga todo de nuevo (sirve de Ctrl+F5 en el iPad). */
+export async function hardReload() {
+  try {
+    if ('serviceWorker' in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((r) => r.update().catch(() => {}))); }
+    if (window.caches) { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); }
+  } catch { /* si algo falla igualmente se recarga */ }
+  location.reload();
+}
+
+export function reloadButton(extra = '') {
+  return h('button', { class: `btn icon ghost small reload-btn ${extra}`.trim(), type: 'button', 'aria-label': 'Recargar la aplicación', title: 'Recargar', onClick: (e) => { e.currentTarget.classList.add('spin'); hardReload(); } }, icon('refresh', 20));
+}

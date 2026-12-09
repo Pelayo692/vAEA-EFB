@@ -4,7 +4,7 @@ import { store } from './store.js';
 import { telemetry } from './telemetry.js';
 import { handleCallback, isLoggedIn, isConfigured, login, redirectUri } from './auth.js';
 import * as session from './session.js';
-import { h, icon, clear, fmtClock, toast } from './util.js';
+import { h, icon, clear, fmtClock, toast, reloadButton } from './util.js';
 import { note } from './ui.js';
 import { APPS, HOME, PROFILE } from './apps.js';
 import { avatarEl } from './avatar.js';
@@ -99,7 +99,7 @@ function start() {
   } });
   const paintTheme = () => { clear(themeBtn); themeBtn.append(icon(document.documentElement.getAttribute('data-theme') === 'day' ? 'moon' : 'sun', 20)); };
 
-  const top = h('header', { class: 'top' }, brand(), chip, h('div', { class: 'clock', 'aria-label': 'Hora' }, clockZ, clockL), themeBtn,
+  const top = h('header', { class: 'top' }, brand(), chip, h('div', { class: 'clock', 'aria-label': 'Hora' }, clockZ, clockL), reloadButton(), themeBtn,
     h('a', { class: 'profile-btn', href: '#/perfil', 'aria-label': 'Perfil', title: 'Perfil' }, avatarEl(() => store.get().pilot?.name)));
   const homeBtn = h('a', { class: 'home-btn', href: `#/${HOME.id}`, 'aria-label': 'Volver a la pantalla de inicio', title: 'Inicio' }, icon('home', 26));
   root.append(h('div', { id: 'app' }, top, main, homeBtn));

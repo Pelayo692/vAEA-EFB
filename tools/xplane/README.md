@@ -32,7 +32,9 @@ El plugin escribe él mismo la carga del Zibo (`laminar/B738/tab/zone1..5_payloa
 El plugin hace lo que SimBrief2Zibo, sin botón en la EFB (desactiva SimBrief2Zibo si lo tienes: escriben el mismo archivo):
 - La EFB le pasa una vez tu usuario de SimBrief (Ajustes); se guarda en `Output/AEA/simbrief_user.txt`.
 - En tierra con los motores parados busca cada minuto un OFP nuevo y escribe `Output/FMS plans/b738x.xml`.
-- Cada 5 minutos (también en vuelo) refresca el METAR del aeropuerto de llegada (aviationweather.gov) y reescribe el archivo,
+- Cada 5 minutos (también en vuelo) refresca el tiempo del aeropuerto de llegada y reescribe el archivo, con las mismas fuentes y reglas que la EFB:
+  METAR de VATSIM (si no lo tiene, NOAA); si el aeropuerto de llegada tiene ATIS de VATSIM con datos, su viento, QNH, visibilidad y temperatura mandan sobre el METAR; sin ATIS, solo el METAR. Si no hay ni METAR, se queda el del plan.
+ 
   así el UPLINK del FMC o del tablet trae el tiempo actual y no el de la salida.
 - Menú de X-Plane › AEA Ground › Plan SimBrief (UPLINK): «Actualizar ahora».
 - En el FMC se usa el UPLINK de siempre del Zibo; no se pueden añadir páginas nuevas al MCDU desde fuera.

@@ -201,7 +201,7 @@ export function buildGround(flight) {
     if (!user) { refs.upState.replaceChildren(h('p', { class: 'muted' }, T('Pon tu usuario o ID de SimBrief en Ajustes para que el Zibo reciba el plan.', 'Set your SimBrief username or ID in Settings so the Zibo gets the plan.'))); return; }
     refs.upState.replaceChildren(
       row(T('Plan', 'Plan'), u?.origin && u?.destination ? `${u.origin} → ${u.destination} · ${hhmm(u.ofpAt)}` : T('Esperando el plan de SimBrief…', 'Waiting for the SimBrief plan…')),
-      row(T('METAR de llegada', 'Arrival METAR'), u?.metarAt ? `${u.destination} · ${hhmm(u.metarAt)}` : '—'),
+      row(T('Tiempo de llegada', 'Arrival weather'), u?.metarAt ? `${u.destination} · ${hhmm(u.metarAt)} · ${u.wxSrc || '—'}` : '—'),
       u?.err ? h('div', { class: 'gd-err-txt gd-fsub' }, u.err) : '',
       h('p', { class: 'muted gd-fsub' }, T('Se actualiza solo. En el avión pide el plan, los vientos y el tiempo con UPLINK en el FMC o en el tablet.', 'It updates by itself. In the aircraft request the plan, winds and weather with UPLINK on the FMC or tablet.')));
   };

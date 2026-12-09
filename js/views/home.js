@@ -1,6 +1,6 @@
 // Pantalla de inicio: fondo personalizable con la marca de la VA, hora y fecha, y las aplicaciones como iconos.
 import { locale } from '../i18n.js';
-import { h, icon, clear, fmtClock } from '../util.js';
+import { h, icon, clear, fmtClock, reloadButton } from '../util.js';
 import { APPS } from '../apps.js';
 import { avatarEl } from '../avatar.js';
 import { appArt } from '../appicons.js';
@@ -41,7 +41,7 @@ export function mount(root, ctx) {
   paintChip();
 
   const status = h('header', { class: 'home-status' },
-    h('div', { class: 'home-clock', 'aria-label': 'Hora' }, clockL, h('span', {}, dateEl, clockZ)),
+    h('div', { class: 'home-clock', 'aria-label': 'Hora' }, clockL, h('span', {}, dateEl, clockZ), reloadButton('home-reload')),
     h('div', { class: 'home-right' }, chip, h('a', { class: 'profile-btn', href: '#/perfil', 'aria-label': 'Perfil', title: 'Perfil' }, avatarEl(() => store.get().pilot?.name))));
 
   const grid = h('nav', { class: 'app-grid', 'aria-label': 'Aplicaciones' }, APPS.map((a) =>

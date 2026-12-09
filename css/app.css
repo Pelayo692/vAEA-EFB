@@ -1150,3 +1150,7 @@ main.opening { animation: app-open .22s var(--ease); }
 
 .gd-ok-txt { color: var(--ok); }
 .gd-err-txt { color: var(--danger, #c0392b); }
+
+.reload-btn.spin svg { animation: rl-spin .7s linear infinite; }
+@keyframes rl-spin { to { transform: rotate(360deg); } }
+.home-reload { color: #fff; background: rgba(10, 17, 36, .42); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 999px; width: 40px; height: 40px; display: grid; place-items: center; }

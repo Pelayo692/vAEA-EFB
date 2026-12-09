@@ -151,6 +151,79 @@ def _descent_winds(source, layout):
     return [('', '', '')] * 5
 
 
+# ── Tiempo de llegada: las MISMAS fuentes y reglas que la EFB (js/wx.js, js/atis.js, flight.js › wxCard):
+#    METAR: primero VATSIM (metar.vatsim.net) y, si no lo tiene, NOAA (aviationweather.gov).
+#    ATIS: el de VATSIM del aeropuerto. Si hay ATIS con datos, su viento, QNH, visibilidad y temperatura mandan sobre el METAR;
+#    si no hay ATIS, solo el METAR, siempre igual.
+VATSIM_METAR = 'https://metar.vatsim.net/metar.php?id='
+NOAA_METAR = 'https://aviationweather.gov/api/data/metar?format=raw&ids='
+VATSIM_FEED = 'https://data.vatsim.net/v3/vatsim-data.json'
+
+
+def atis_weather(text):
+    """Port de atisWeather() de js/atis.js."""
+    t = ' '.join(str(text or '').upper().split())
+    out = {'wind': None, 'qnh': None, 'vis': None, 'cavok': False, 'temp': None, 'dew': None, 'time': None}
+    m = (re.search(r'\bWIND\s*:?\s*(VRB|\d{3})\s*(?:/|DEG(?:REES)?)?\s*(\d{2,3})(?:\s*G\s*(\d{2,3}))?\s*(?:KT|KTS|KNOTS)\b', t)
+         or re.search(r'\b(VRB|\d{3})/(\d{2,3})(?:G(\d{2,3}))?\s*KTS?\b', t)
+         or re.search(r'\b(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT\b', t))
+    if m:
+        out['wind'] = (m.group(1), int(m.group(2)), int(m.group(3)) if m.group(3) else None)
+    m = re.search(r'\b(?:QNH|Q)\s*:?\s*(\d{3,4})(?:\s*HPA)?\b', t)
+    if m and 900 <= int(m.group(1)) <= 1100:
+        out['qnh'] = int(m.group(1))
+    if re.search(r'\bCAVOK\b', t):
+        out['cavok'] = True
+        out['vis'] = 9999
+    else:
+        m = re.search(r'\bVIS(?:IBILITY)?\s*:?\s*(\d+(?:\.\d+)?)\s*(KM|M)\b', t)
+        if m:
+            out['vis'] = round(float(m.group(1)) * (1000 if m.group(2) == 'KM' else 1))
+    m = re.search(r'\bT\s*(M?\d{1,2})\s*DP\s*(M?\d{1,2})\b', t) or re.search(r'\bTEMP(?:ERATURE)?\s*:?\s*(M?\d{1,2})\s*(?:/|DEW(?:\s*POINT)?|DP)\s*(M?\d{1,2})\b', t)
+    if m:
+        n = (lambda v: -int(v[1:]) if v.startswith('M') else int(v))
+        out['temp'], out['dew'] = n(m.group(1)), n(m.group(2))
+    m = re.search(r'\b(\d{2})(\d{2})Z\b', t)
+    if m:
+        out['time'] = f'{m.group(1)}:{m.group(2)}Z'
+    return out
+
+
+def merge_atis(metar, aw):
+    """Aplica al METAR los datos del ATIS (viento, QNH, visibilidad, temperatura). Devuelve (metar, usó_atis)."""
+    if not aw or not (aw['wind'] or aw['qnh'] or aw['vis'] is not None):
+        return metar, False
+    toks = metar.split()
+    changed = False
+    done = set()
+    for i, tk in enumerate(toks):
+        if i < 2:
+            continue
+        if 'wind' not in done and aw['wind'] and re.match(r'^(VRB|\d{3})\d{2,3}(G\d{2,3})?KT$', tk):
+            d, spd, g = aw['wind']
+            new = f"{d}{spd:02d}{'G%02d' % g if g else ''}KT"
+            changed |= new != tk
+            toks[i] = new
+            done.add('wind')
+        elif 'qnh' not in done and aw['qnh'] and re.match(r'^[QA]\d{4}$', tk):
+            new = f"Q{aw['qnh']}"
+            changed |= new != tk
+            toks[i] = new
+            done.add('qnh')
+        elif 'vis' not in done and aw['vis'] is not None and not aw['cavok'] and re.match(r'^\d{4}$', tk):
+            new = f"{min(9999, aw['vis']):04d}"
+            changed |= new != tk
+            toks[i] = new
+            done.add('vis')
+        elif 'temp' not in done and aw['temp'] is not None and re.match(r'^M?\d{2}/M?\d{2}$', tk):
+            f = (lambda v: ('M%02d' % -v) if v < 0 else '%02d' % v)
+            new = f"{f(aw['temp'])}/{f(aw['dew'])}"
+            changed |= new != tk
+            toks[i] = new
+            done.add('temp')
+    return ' '.join(toks), changed
+
+
 def build_uplink(xml_text, out_dir, metar_raw=None):
     """Convierte el OFP de SimBrief en el b738x.xml que lee el UPLINK del Zibo. Devuelve un resumen."""
     data = ET.fromstring(xml_text)
@@ -541,6 +614,42 @@ class PythonInterface:
         with urllib.request.urlopen(req, timeout=20) as r:
             return r.read().decode('utf-8', 'replace')
 
+
+    def _arrival_weather(self, dest):
+        """(METAR final, etiqueta de la fuente). Mismas reglas que la EFB; si no hay METAR devuelve (None, ...) y se deja el del plan."""
+        metar, src = None, ''
+        try:
+            for ln in self._http(VATSIM_METAR + dest).splitlines():
+                if ln.strip().startswith(dest):
+                    metar, src = ln.strip(), 'METAR VATSIM'
+                    break
+        except Exception as e:
+            log(f'METAR VATSIM no disponible: {e!r}')
+        if not metar:
+            try:
+                for ln in self._http(NOAA_METAR + dest).splitlines():
+                    if ln.strip().startswith(dest):
+                        metar, src = ln.strip(), 'METAR NOAA'
+                        break
+            except Exception as e:
+                log(f'METAR NOAA no disponible: {e!r}')
+        if not metar:
+            return None, 'plan de SimBrief'
+        try:
+            feed = json.loads(self._http(VATSIM_FEED))
+            atis = [a for a in feed.get('atis') or [] if str(a.get('callsign', '')).upper().startswith(dest + '_')]
+            # el ATIS de llegada (_A_) o el general; si solo hay uno de salida (_D_) no es el de aquí
+            arr = [a for a in atis if not re.search(r'_D_ATIS$', a['callsign'].upper())]
+            for a in arr:
+                aw = atis_weather(' '.join(a.get('text_atis') or []))
+                merged, used = merge_atis(metar, aw)
+                if aw['wind'] or aw['qnh'] or aw['vis'] is not None:
+                    code = a.get('atis_code') or ''
+                    return merged, (f'ATIS {code} + {src}'.replace('  ', ' ') if used else f'{src} (coincide con el ATIS {code})'.replace('  ', ' '))
+        except Exception as e:
+            log(f'ATIS de VATSIM no disponible: {e!r}')
+        return metar, src
+
     def _up_job(self, user, want_ofp):
         now = time.time()
         try:
@@ -562,18 +671,13 @@ class PythonInterface:
             if self.up_cache_ok:
                 text = cache.read_text(encoding='utf-8')
                 dest = self.up_info.get('destination') or ''
-                metar = None
-                if dest:
-                    try:
-                        metar = self._http(f'https://aviationweather.gov/api/data/metar?ids={dest}&format=raw').strip().splitlines()[0]
-                    except Exception as e:
-                        log(f'METAR de {dest} no disponible: {e!r}')
+                metar, src = (self._arrival_weather(dest) if dest else (None, ''))
                 self.up_last_metar = now
-                info = build_uplink(text, self.plans_dir(), metar if metar and metar.startswith(dest) else None)
+                info = build_uplink(text, self.plans_dir(), metar)
                 self.up_info['metar'] = info['metar']
+                self.up_info['wxSrc'] = src
                 self.up_metar_at = now
-                if metar:
-                    log(f'UPLINK: METAR de {dest} actualizado: {metar[:60]}')
+                log(f'UPLINK: tiempo de {dest} ({src}): {info["metar"][:70]}')
             self.up_err = ''
         except Exception as e:
             log(f'UPLINK fallido: {e!r}')
@@ -584,7 +688,7 @@ class PythonInterface:
     def uplink_state(self):
         i = self.up_info
         return {'user': self.up_user, 'busy': self.up_busy, 'err': self.up_err, 'ofpAt': self.up_ofp_at, 'metarAt': self.up_metar_at,
-                'origin': i.get('origin', ''), 'destination': i.get('destination', ''), 'winds': i.get('winds'), 'metar': i.get('metar', '')}
+                'origin': i.get('origin', ''), 'destination': i.get('destination', ''), 'winds': i.get('winds'), 'metar': i.get('metar', ''), 'wxSrc': i.get('wxSrc', '')}
 
     # ---- embarque propio (pasajeros y bodegas) con tiempos realistas
     BOARD_RATE = {'real': (0.2, 4.0, 30.0), 'fast': (1.2, 24.0, 5.0)}  # pax/s, kg/s, espera inicial (s)
