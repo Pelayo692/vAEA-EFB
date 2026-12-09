@@ -7,7 +7,7 @@ import { fetchMetars, fetchAirportElevFt } from '../wx.js';
 import { parseMetar } from '../metar.js';
 import { lang } from '../i18n.js';
 import { loadRunwayDb, importRunwayFile, clearRunwayDb, onRunwayDb, runwayMeta, lookupRunway, matchRunway } from '../rwydb.js';
-import { computeTakeoff, computeLanding, vref40 } from '../opt.js';
+import { computeTakeoff, computeLanding, vref40, rwycc } from '../opt.js';
 
 let RWY = null; // base de pistas cargada por el piloto (rwydb.js)
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -66,6 +66,8 @@ function dbStrip() {
     h('button', { type: 'button', class: 'opt-btn', onClick: () => file.click() }, T('CARGAR', 'LOAD')), file);
 }
 
+/** Estado de pista: código RWYCC del 6 (seca) al 1 (mala), como en el OPT. */
+const CONDS = () => [['dry', '6-DRY'], ['wet', '5-GOOD (WET)'], ['skid', T('5-GOOD (MOJADA ANTIDESLIZANTE)', '5-GOOD (WET SKID RESISTANT)')], ['4', '4-GOOD TO MEDIUM'], ['3', '3-MEDIUM'], ['2', '2-MEDIUM TO POOR'], ['1', '1-POOR']];
 const sameRwy = (a, b) => { const x = String(a || '').trim().toUpperCase(); return x === String(b || '').trim().toUpperCase() || matchRunway([x], b) === x; };
 const rwyOrder = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 const dbInfoText = (r, kind) => (r ? (kind === 'ldg' ? `LDA ${fmtNum(r.lda)} m` : `TORA ${fmtNum(r.tora)} · CWY ${fmtNum(Math.max(0, r.toda - r.tora))} · SWY ${fmtNum(Math.max(0, r.asda - r.tora))} m`) + ` · ELEV ${fmtNum(r.elev)} ft · SLOPE ${r.slope > 0 ? '+' : ''}${r.slope}%` : '');
@@ -127,7 +129,7 @@ const copy = async (text) => { try { await navigator.clipboard.writeText(text); 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // ───── diagrama de pista (AE-GO / EO-GO / ACCEL-STOP) ─────
 function diagram(r, { rwy, tora, cwy, swy, cond }) {
-  const eo = r.reqM, ae = Math.round(eo * 0.952), asd = Math.round(eo * 0.656 * (cond === 'wet' ? 1.2 : cond === 'skid' ? 1.1 : 1));
+  const eo = r.reqM, ae = Math.round(eo * 0.952), asd = Math.round(eo * 0.656 * (1 + (rwycc(cond).tk - 1) * 0.6));
   const total = Math.max(tora + Math.max(cwy, swy), eo, ae, asd) * 1.02, X0 = 46, W = 520;
   const sx = (m) => X0 + (Math.min(m, total) / total) * W;
   const bar = (y, m, col, label) => `<line x1="${X0}" y1="${y}" x2="${sx(m)}" y2="${y}" stroke="${col}" stroke-width="3"/><line x1="${sx(m)}" y1="${y - 6}" x2="${sx(m)}" y2="${y + 6}" stroke="${col}" stroke-width="2"/><text x="${sx(m) - 6}" y="${y - 5}" fill="${col}" font-size="10" text-anchor="end">${label}</text>`;
@@ -167,7 +169,7 @@ function takeoffScreen(flight, settings) {
   };
   const S = {
     intx: sel([['ALL', 'ALL'], ['MAN', T('OTRA (escribir longitud)', 'OTHER (type the length)')]], 'ALL'),
-    cond: sel([['dry', T('SECA O HÚMEDA', 'DRY OR DAMP')], ['wet', T('MOJADA', 'WET')], ['skid', T('MOJADA ANTIDESLIZANTE', 'WET SKID RESISTANT')]], 'dry'),
+    cond: sel(CONDS(), 'dry'),
     rtg: sel([['OPT', 'OPTIMUM'], ['TO', 'TO (26K)'], ['TO-1', 'TO-1 (24K)'], ['TO-2', 'TO-2 (22K)']], 'OPT'),
     flap: sel([['OPT', 'OPTIMUM'], [1, 'FLAP 1'], [5, 'FLAP 5'], [15, 'FLAP 15']], 'OPT'),
     ac: sel([['AUTO', 'A/C AUTO'], ['ON', 'A/C ON'], ['OFF', 'A/C OFF']], 'AUTO'),
@@ -200,6 +202,7 @@ function takeoffScreen(flight, settings) {
         out('TOGW', `${fmtNum(w)} ${u.toUpperCase()}`), out(name, r.n1.toFixed(1), 'hot'), out('SEL TEMP', r.sel ? `${r.sel} C` : '–')),
       h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${vref40(wKg)} KT`))));
     res.append(diagram(r, { rwy: I.rwy.value, tora, cwy: Math.max(0, val(I.cwy) || 0), swy: Math.max(0, val(I.swy) || 0), cond: S.cond.value }));
+    if (r.fullForced) notes.append(h('div', { class: 'opt-info' }, T('Con esta pista (código 3 o menor) no se usa empuje reducido: se calcula con empuje pleno.', 'On this runway (code 3 or lower) reduced thrust is not used: the calculation uses full thrust.')));
     if (r.overweight) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${u}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${u}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));
     if (usePr() && pr.v1 && pr.vr && pr.v2) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
     notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 (CFM56-7B26) calculation for realistic simming. It is not the official OPT and is not for real flight.')));
@@ -280,7 +283,7 @@ function landingScreen(flight, settings, enroute) {
     w: inp(weightIn(o?.weights?.ldw ?? null, o?.units || 'kg', u), { type: 'number' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
   const S = {
-    cond: sel([['dry', T('SECA O HÚMEDA', 'DRY OR DAMP')], ['wet', T('MOJADA', 'WET')], ['skid', T('MOJADA ANTIDESLIZANTE', 'WET SKID RESISTANT')]], 'dry'),
+    cond: sel(CONDS(), 'dry'),
     flap: sel([['OPT', 'OPTIMUM'], [15, 'FLAP 15'], [30, 'FLAP 30'], [40, 'FLAP 40']], 'OPT'),
     ab: sel([['OPT', 'A/B OPTIMUM'], ['1', 'A/B 1'], ['2', 'A/B 2'], ['3', 'A/B 3'], ['MAX', 'A/B MAX']], 'OPT'),
   };

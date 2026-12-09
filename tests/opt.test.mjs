@@ -49,3 +49,12 @@ test('runway_index: pistas con intersecciones', () => {
   const p = parseRunwayIndex('ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE\r\nLEMD;14L;3502;3502;3502;3502;1998;0.49\r\nLEMD;14L_K3;3350;3350;3350;3350;1998;0.49\r\n');
   assert.equal(p.db.LEMD['14L'].intx[0].id, 'K3'); assert.equal(p.db.LEMD['14L'].elev, 1998);
 });
+
+test('código de pista RWYCC: 6 seca … 1 mala; mala = más distancia, V1 menor y empuje pleno', () => {
+  const r = {};
+  for (const c of ['dry', 'wet', '4', '3', '2', '1']) r[c] = computeTakeoff({ ...base, cond: c });
+  assert.ok(r.dry.reqM < r.wet.reqM && r.wet.reqM < r['4'].reqM && r['4'].reqM < r['1'].reqM);
+  assert.ok(r.dry.v1 > r.wet.v1 && r.wet.v1 > r['1'].v1);
+  assert.equal(r['2'].derate, 'TO'); assert.equal(r['2'].fullForced, true);
+  assert.ok(computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 4000, cond: '2' }).real > computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 4000, cond: 'dry' }).real);
+});
