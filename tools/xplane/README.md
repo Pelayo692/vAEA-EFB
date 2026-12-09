@@ -27,6 +27,7 @@ El plugin escribe él mismo la carga del Zibo (`laminar/B738/tab/zone1..5_payloa
 - Cantidades: las del plan de SimBrief (pasajeros y bodegas = payload − pasajeros × peso por pasajero) o las que escribas.
 - Reparte pasajeros entre las 5 zonas según `laminar/B738/std_pax_num`, y la carga 45 % delantera / 55 % trasera.
 - Al empezar abre L1 y L2 (el Zibo saca solo las escaleras al abrirse las puertas) para pasajeros, y las dos bodegas para carga; cierra cada grupo en cuanto termina su parte.
+- Catering: botón «Catering (R2)» (y automático con «Todo»): abre la puerta trasera derecha, el Zibo saca solo el camión de catering, y la cierra a los 6 min (rápido 1 min, instantáneo 8 s). Es solo visual: no cambia pesos.
 
 ## Plan en el Zibo (UPLINK automático)
 El plugin hace lo que SimBrief2Zibo, sin botón en la EFB (desactiva SimBrief2Zibo si lo tienes: escriben el mismo archivo):

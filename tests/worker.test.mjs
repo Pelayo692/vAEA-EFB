@@ -163,3 +163,9 @@ test('worker: cleanCmd de uplink exige un usuario válido', async () => {
   assert.equal(cleanCmd({ a: 'uplink', user: 'a b;c' }), null);
   assert.equal(cleanCmd({ a: 'uplink' }), null);
 });
+
+test('worker: cleanCmd de catering', async () => {
+  const { cleanCmd } = await import('../worker/sync-worker.js');
+  assert.deepEqual(cleanCmd({ a: 'catering', speed: 'fast', x: 1 }), { a: 'catering', speed: 'fast' });
+  assert.deepEqual(cleanCmd({ a: 'catering', speed: '??' }), { a: 'catering', speed: 'real' });
+});

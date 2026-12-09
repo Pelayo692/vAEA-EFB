@@ -172,6 +172,7 @@ export function buildGround(flight) {
       h('button', { class: 'btn', type: 'button', onClick: () => fromInputs('all') }, T('Todo', 'All')),
       h('button', { class: 'btn', type: 'button', onClick: () => fromInputs('pax') }, T('Solo pasajeros', 'Passengers only')),
       h('button', { class: 'btn', type: 'button', onClick: () => fromInputs('cargo') }, T('Solo carga', 'Cargo only')),
+      h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'catering', speed }, T('Catering en marcha: puerta R2 abierta.', 'Catering started: door R2 open.')) }, T('Catering (R2)', 'Catering (R2)')),
       h('button', { class: 'btn ghost', type: 'button', onClick: () => board('all', 0, 0, T('Desembarcando.', 'Deboarding.')) }, T('Vaciar avión', 'Empty aircraft')),
       h('button', { class: 'btn ghost', type: 'button', onClick: () => act({ a: 'board_stop' }, T('Embarque detenido.', 'Boarding stopped.')) }, T('Parar', 'Stop'))));
   const bar = (label, now, tgt, max, txt) => h('div', { class: 'gd-brow' }, h('div', { class: 'gd-bhead' }, h('span', {}, label), h('b', {}, txt)),
@@ -186,6 +187,7 @@ export function buildGround(flight) {
   const paintBoard = (b) => refs.bState.replaceChildren(
     bar(T('Pasajeros', 'Passengers'), b.pax, b.active ? b.paxTarget : 0, b.paxMax, `${b.pax} / ${b.paxMax}${b.active ? ` → ${b.paxTarget}` : ''}`),
     bar(T('Carga y equipaje', 'Cargo and baggage'), b.cargo, b.active ? b.cargoTarget : 0, b.cargoMax, `${Math.round(b.cargo).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')} kg${b.active ? ` → ${Math.round(b.cargoTarget).toLocaleString(lang === 'en' ? 'en-GB' : 'es-ES')}` : ''}`),
+    refs.cat?.active ? h('div', { class: 'gd-truck' }, `${T('Catering: puerta R2 abierta', 'Catering: door R2 open')} · ${Math.floor(refs.cat.remain / 60)} min ${String(refs.cat.remain % 60).padStart(2, '0')} s`) : '',
     b.active ? h('div', { class: 'gd-truck' }, `${T('Embarcando…', 'Boarding…')} ${eta(b)}`) : h('div', { class: 'muted' }, T('Parado.', 'Idle.')));
   refs.paintBoard = paintBoard;
 
@@ -255,6 +257,7 @@ export function buildGround(flight) {
     refs.fillC.setAttribute('y', (430 - ch).toFixed(1)); refs.fillC.setAttribute('height', ch.toFixed(1));
     refs.txtL.textContent = kg(f.left); refs.txtR.textContent = kg(f.right); refs.txtC.textContent = f.center > 1 ? kg(f.center) : '';
     refs.fuelTxt.replaceChildren(h('b', {}, kg(f.total)), f.req > 0 ? h('span', { class: 'muted' }, ` → ${kg(f.req)} ${T('pedidos', 'requested')}`) : '', f.truck ? h('span', { class: 'gd-truck' }, ` · ${T('camión en el avión', 'truck at the aircraft')}`) : '');
+    refs.cat = s.catering;
     if (s.board) refs.paintBoard(s.board);
     refs.paintUplink(s.uplink);
     refs.fuelBar.firstChild.style.width = `${Math.min(100, (f.total / TOTAL_MAX) * 100)}%`;

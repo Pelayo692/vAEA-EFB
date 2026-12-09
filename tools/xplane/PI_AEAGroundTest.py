@@ -326,7 +326,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self._send(400, {'error': 'JSON no válido'})
         a = msg.get('a')
-        if a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink'):
+        if a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink', 'catering'):
             Shared.inbox.put(msg)
             return self._send(200, {'queued': a})
         self._send(400, {'error': 'acción desconocida'})
@@ -370,6 +370,7 @@ def snapshot():
 
 class PythonInterface:
     def XPluginStart(self):
+        self.cat = {'active': False, 'until': 0.0, 'opened': False}
         self.up_user = ''
         self.up_busy = False
         self.up_force = False
@@ -523,6 +524,7 @@ class PythonInterface:
             'asuRaw': {'hide': num(Z + 'engine/hide_asu', d=-1), 'start': num(Z + 'engine/engine_air_start', d=-1), 'starter': num(Z + 'engine/engine_air_starter', d=-1)},
             'board': self.board_state(),
             'uplink': self.uplink_state(),
+            'catering': self.cat_state(),
             'fuel': {'total': round(num('sim/flightmodel/weight/m_fuel_total'), 1), 'left': round(num('sim/flightmodel/weight/m_fuel', 0), 1),
                      'center': round(num('sim/flightmodel/weight/m_fuel', 1), 1), 'right': round(num('sim/flightmodel/weight/m_fuel', 2), 1),
                      'req': round(num(Z + 'tab/req_fuel'), 1), 'truck': num(Z + 'fueltruck_hide', d=1) == 0},
@@ -533,7 +535,7 @@ class PythonInterface:
 
     def run_msg(self, msg):
         a = msg.get('a') if isinstance(msg, dict) else None
-        if not (a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink')):
+        if not (a in ACTIONS or a in ('door_open', 'door_close', 'fuel', 'board', 'board_stop', 'uplink', 'catering')):
             return
         try:
             if a in ACTIONS:
@@ -546,6 +548,8 @@ class PythonInterface:
                 self.fuel(max(0, min(float(msg.get('kg', 0)), 20800)))
             elif a == 'board':
                 self.board_cmd(msg)
+            elif a == 'catering':
+                self.cat_cmd(msg.get('speed'))
             elif a == 'uplink':
                 self.uplink_cmd(msg)
             elif a == 'board_stop':
@@ -690,6 +694,31 @@ class PythonInterface:
         return {'user': self.up_user, 'busy': self.up_busy, 'err': self.up_err, 'ofpAt': self.up_ofp_at, 'metarAt': self.up_metar_at,
                 'origin': i.get('origin', ''), 'destination': i.get('destination', ''), 'winds': i.get('winds'), 'metar': i.get('metar', ''), 'wxSrc': i.get('wxSrc', '')}
 
+
+    # ---- catering: abre la R2 (trasera derecha); el Zibo saca solo el camión de catering con la puerta abierta
+    CAT_SECONDS = {'real': 360, 'fast': 60, 'instant': 8}
+
+    def cat_cmd(self, speed):
+        speed = speed if speed in self.CAT_SECONDS else 'real'
+        if not self._door_open('R2'):
+            self.cmdf('sim/flight_controls/door_open_8')()
+            self.cat['opened'] = True
+        self.cat.update({'active': True, 'until': time.time() + self.CAT_SECONDS[speed]})
+        log(f'catering: R2 abierta {self.CAT_SECONDS[speed]} s ({speed})')
+
+    def cat_step(self):
+        c = self.cat
+        if c['active'] and time.time() >= c['until']:
+            c['active'] = False
+            if c.get('opened'):
+                self.cmdf('sim/flight_controls/door_close_8')()
+            c['opened'] = False
+            log('catering terminado: R2 cerrada')
+
+    def cat_state(self):
+        c = self.cat
+        return {'active': bool(c['active']), 'remain': round(max(0.0, c['until'] - time.time())) if c['active'] else 0}
+
     # ---- embarque propio (pasajeros y bodegas) con tiempos realistas
     BOARD_RATE = {'real': (0.2, 4.0, 30.0), 'fast': (1.2, 24.0, 5.0)}  # pax/s, kg/s, espera inicial (s)
 
@@ -816,6 +845,8 @@ class PythonInterface:
         b['active'] = True
         b['t'] = time.time()
         self._open_for(b['pax_t'] != pax, abs(b['cargo_t'] - cargo) >= 1)
+        if what == 'all' and b['pax_t'] > 0:
+            self.cat_cmd(speed)
         log(f"embarque: pax {pax}->{b['pax_t']} cargo {cargo:.0f}->{b['cargo_t']} ({speed})")
 
     def board_step(self):
@@ -910,6 +941,10 @@ class PythonInterface:
         msg = Shared.stats.pop('cloud_new', None)
         if msg:
             log('nube: ' + msg)
+        try:
+            self.cat_step()
+        except Exception as e:
+            log(f'error de catering: {e!r}')
         try:
             self.up_tick()
         except Exception as e:

@@ -77,13 +77,14 @@ const MAX_GROUND_BODY = 4000;
 const GROUND_STALE_MS = 8000;      // sin estado desde hace más: el plugin se da por desconectado
 const WATCH_MS = 20000;            // la EFB ha mirado hace menos: el plugin sube el estado cada segundo
 const CMD_TTL_MS = 25000;
-const GROUND_ACTIONS = ['board', 'board_stop', 'uplink', 'gpu', 'chocks', 'stairs', 'asu', 'fuel_truck', 'pb_planner', 'pb_start', 'pb_disconnect', 'pb_reconnect', 'pb_stop', 'door_open', 'door_close', 'fuel'];
+const GROUND_ACTIONS = ['catering', 'board', 'board_stop', 'uplink', 'gpu', 'chocks', 'stairs', 'asu', 'fuel_truck', 'pb_planner', 'pb_start', 'pb_disconnect', 'pb_reconnect', 'pb_stop', 'door_open', 'door_close', 'fuel'];
 const GROUND_DOORS = ['L1', 'R1', 'L2', 'R2', 'FwdCargo', 'AftCargo'];
 
 /** Orden válida o null. */
 export function cleanCmd(m) {
   if (!m || !GROUND_ACTIONS.includes(m.a)) return null;
   if (m.a === 'door_open' || m.a === 'door_close') return GROUND_DOORS.includes(m.door) ? { a: m.a, door: m.door } : null;
+  if (m.a === 'catering') return { a: 'catering', speed: ['real', 'fast', 'instant'].includes(m.speed) ? m.speed : 'real' };
   if (m.a === 'uplink') return typeof m.user === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(m.user) ? { a: 'uplink', user: m.user } : null;
   if (m.a === 'board') {
     const pax = m.pax == null ? null : num(m.pax, 0, 400), cargo = m.cargo == null ? null : num(m.cargo, 0, 20000);
