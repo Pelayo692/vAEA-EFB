@@ -38,6 +38,13 @@ test('frío (−10 °C): la temperatura asumida sube hasta el tope de la tabla 1
   assert.equal(full.n1, 94.0);
 });
 
+test('LEMD 18L (1998 ft), 65 t, 15 °C: temperatura asumida 64 °C sin aviso de fuera de tablas', { skip }, () => {
+  const LEMD = { ...LEBL, elevFt: 1998, qnh: 1013, runwayM: 3497, rwy: '18L' };
+  const atm = computeTakeoff({ ...LEMD, wKg: 65000, flap: 'OPT', oat: 15, thrust: 'TO', fcom: F });
+  assert.deepEqual([atm.flap, atm.sel, atm.n1, atm.v1, atm.vr, atm.v2, atm.trim], [5, 64, 88.5, 139, 141, 142, 5.5]);
+  assert.ok(!atm.fcomFlags.outOfTable);
+});
+
 test('sin tablas el cálculo sigue funcionando (modelo aproximado)', () => {
   const r = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'TO' });
   assert.equal(r.fcom, false);

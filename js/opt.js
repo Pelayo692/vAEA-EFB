@@ -110,6 +110,8 @@ export function computeTakeoff(i) {
   let n1 = derate === 'TO' && !sel ? n1Full(oat) : n1Full(oat) * Math.pow(Math.min(1, thr / thrFull), 0.5); // N1 reducido: el empuje relativo al pleno de hoy (calibrado con el OPT real)
   const E = fcomOf(derate);
   const fc = E ? E.speeds({ wKg, flap, tempC: sel ?? oat, paFt: dd.pa, slope, headKt: wind.head }) : null; // velocidades del FCOM a la temperatura asumida (si la hay)
+  // El aviso de "fuera de tablas" mira la temperatura real: la asumida sale de la propia tabla 1 y la de velocidades tiene huecos justo ahi (70 C a 2000 ft)
+  const fcFlags = fc && sel != null ? { ...fc.flags, outOfTable: E.speeds({ wKg, flap, tempC: oat, paFt: dd.pa, slope, headKt: wind.head }).flags.outOfTable } : fc?.flags;
   if (E) n1 = sel ? E.n1Atm(sel, oat, dd.pa, packsOff) : E.n1Max(oat, dd.pa, packsOff);
 
   // Velocidades: calibradas con el OPT real del 737-800 (66 400 kg, flap 5 → 145/146/149; 77 500 kg → 151/153/157)
@@ -125,7 +127,7 @@ export function computeTakeoff(i) {
     trim = Math.round(E.trim(wKg, flap, cg) * 10) / 10;
   }
   return {
-    v1, vr, v2, fcom: !!fc, fcomLimits: useLim, fcomFlags: fc ? { ...fc.flags, ...(useLim ? hLim(sel ?? oat).flags : {}) } : null, fullForced, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
+    v1, vr, v2, fcom: !!fc, fcomLimits: useLim, fcomFlags: fc ? { ...fcFlags, ...(useLim ? hLim(sel ?? oat).flags : {}) } : null, fullForced, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
     reqM: Math.round(full), margin: Math.round(runwayM - full), limitKg: Math.round(limFull), overweight,
     head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa), isaDev: Math.round(dd.dev),
     accelFt: Math.round((elevFt + 800) / 10) * 10, toraM: Math.round(runwayM), headEff: Math.round(headEff),
