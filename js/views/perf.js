@@ -237,23 +237,39 @@ function takeoffScreen(flight, settings) {
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
-    const r = computeTakeoff({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, thrust: tmode === 'FULL' ? 'FULL' : S.rtg.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd });
+    const inp0 = { wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd };
     const ic = { OFF: 0, BAL: 3, MAX: 6 }[S.ic.value]; // improved climb: V2 mayor (aprox.)
-    r.v1 += ic; r.vr += ic; r.v2 += ic;
-    const mfra = Math.round((elev + 1000) / 100) * 100; // altitud mínima de retracción de flaps: 1000 ft AGL
-    if (S.rev.value === 'OFF' && S.cond.value !== 'dry') r.v1 -= 2; // sin reversa, menos margen de parada en pista no seca
-    last = { r, wKg };
+    // Se calculan las dos opciones a la vez (FULL y ATM); el botón FULL/ATM solo cambia cuál se ve
+    const both = (thrust) => {
+      const r = computeTakeoff({ ...inp0, thrust });
+      r.v1 += ic; r.vr += ic; r.v2 += ic;
+      if (S.rev.value === 'OFF' && S.cond.value !== 'dry') r.v1 -= 2; // sin reversa, menos margen de parada en pista no seca
+      return r;
+    };
+    last = {
+      wKg, w, cg, tora, u, rwy: I.rwy.value, intx: S.intx.value, cwy: Math.max(0, val(I.cwy) || 0), swy: Math.max(0, val(I.swy) || 0), cond: S.cond.value,
+      mfra: Math.round((elev + 1000) / 100) * 100, // altitud mínima de retracción de flaps: 1000 ft AGL
+      FULL: both('FULL'), ATM: both(S.rtg.value),
+    };
+    show();
+  };
+  // Pinta el resultado del modo elegido (FULL o ATM) con los datos del último cálculo; no recalcula
+  const show = () => {
+    if (!last) return;
+    clear(res); clear(notes);
+    const { wKg, w, cg, tora, u: wu, mfra } = last, r = last[tmode];
     const name = r.derate === 'TO' ? (r.sel ? 'FLEX' : 'TO') : `R-${r.derate}`;
     res.append(
-      h('div', { class: 'opt-mark' }, mode()),
-      h('div', { class: 'opt-ol' },
-        out('FLAP', String(r.flap)), out('MFRA', `${fmtNum(mfra)} ft MSL`, '', '(1000 AGL)'), out('TRIM', r.trim.toFixed(1), '', ok(cg) ? `CG ${cg} %` : ''),
-        out('RWY / INTX', `${I.rwy.value || '–'}/${S.intx.value === 'ALL' ? 'FULL' : S.intx.value}`), h('div', { class: 'opt-o' }), h('div', { class: 'opt-o' }),
-        out('TOGW', `${fmtNum(w)} ${u.toUpperCase()}`), out(name, r.n1.toFixed(1), 'hot'), out('SEL TEMP', r.sel ? `${r.sel} C` : '–')),
-      h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${vref40(wKg)} KT`))));
-    res.append(diagram(r, { rwy: I.rwy.value, tora, cwy: Math.max(0, val(I.cwy) || 0), swy: Math.max(0, val(I.swy) || 0), cond: S.cond.value }));
+      h('div', { class: 'opt-top' },
+        h('div', { class: 'opt-mark' }, mode()),
+        h('div', { class: 'opt-ol' },
+          out('FLAP', String(r.flap)), out('MFRA', `${fmtNum(mfra)} ft MSL`, '', '(1000 AGL)'), out('TRIM', r.trim.toFixed(1), '', ok(cg) ? `CG ${cg} %` : ''),
+          out('RWY / INTX', `${last.rwy || '–'}/${last.intx === 'ALL' ? 'FULL' : last.intx}`), h('div', { class: 'opt-o' }), h('div', { class: 'opt-o' }),
+          out('TOGW', `${fmtNum(w)} ${wu.toUpperCase()}`), out(name, r.n1.toFixed(1), 'hot'), out('SEL TEMP', r.sel ? `${r.sel} C` : '–')),
+        h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${vref40(wKg)} KT`)))));
+    res.append(diagram(r, { rwy: last.rwy, tora, cwy: last.cwy, swy: last.swy, cond: last.cond }));
     if (r.fullForced) notes.append(h('div', { class: 'opt-info' }, T('Con esta pista (código 3 o menor) no se usa empuje reducido: se calcula con empuje pleno.', 'On this runway (code 3 or lower) reduced thrust is not used: the calculation uses full thrust.')));
-    if (r.overweight) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${u}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${u}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));
+    if (r.overweight) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));
     if (usePr() && pr.v1 && pr.vr && pr.v2) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
     notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 (CFM56-7B26) calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   };
@@ -312,7 +328,7 @@ function takeoffScreen(flight, settings) {
   const cgCell = cell(I.cg, '%'); cgCell.classList.add('pct'); // el % va dentro de la casilla, igual que las demás unidades
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
   const slot = (title, tag) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), slotV[tag.toLowerCase()]);
-  const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); clearRes(); } }, m)));
+  const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); show(); } }, m)));
   const col3 = h('div', { class: 'opt-col opt-side' },
     h('div', { class: 'opt-tw' }, h('span', { class: 'opt-l' }, T('Peso de despegue:', 'Takeoff Weight:')), cell(I.w, u.toUpperCase()), h('span', { class: 'opt-l' }, 'CG:'), cgCell),
     slot('ENGINE FAILURE PROCEDURE', 'EOSID'),

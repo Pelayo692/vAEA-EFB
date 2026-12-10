@@ -1214,7 +1214,10 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-toggle { display: inline-flex; border: 1px solid #2a3342; border-radius: 6px; overflow: hidden; } .opt-toggle button { background: #181e28; color: #9aa3b2; border: 0; padding: 7px 14px; font-weight: 700; font-size: 12px; cursor: pointer; } .opt-toggle button[aria-pressed="true"] { background: #2f6bff; color: #fff; }
 .opt-res { position: relative; display: grid; grid-template-columns: 1.7fr 1fr; gap: 14px 20px; padding: 16px 18px; background: #0a0d12; overflow: hidden; min-height: 150px; }
 @media (max-width: 760px) { .opt-res { grid-template-columns: 1fr; } }
-.opt-mark { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: 800; color: rgba(130,150,185,.1); pointer-events: none; letter-spacing: .04em; }
+.opt-top { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: 1.7fr 1fr; gap: 14px 20px; }
+@media (max-width: 760px) { .opt-top { grid-template-columns: 1fr; } }
+/* marca de agua FULL / ATM: solo en la parte de arriba del resultado, centrada y pegada a su base (no invade el diagrama de pista) */
+.opt-mark { position: absolute; left: 0; right: 0; bottom: -4px; text-align: center; font-size: 150px; line-height: .8; font-weight: 800; color: rgba(130,150,185,.1); pointer-events: none; letter-spacing: .04em; }
 .opt-ol { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; align-content: start; }
 .opt-o small { display: block; color: #8b95a6; font-size: 12.5px; } .opt-o b { font-size: 21px; font-weight: 650; color: #f2f5fa; }
 .opt-o.hot b { color: #ff9f43; } .opt-o.bad b { color: #ff6b6b; }
