@@ -1,3 +1,5 @@
+import { lang } from './i18n.js';
+
 // Las aplicaciones de la EFB: aparecen como iconos en la pantalla de inicio.
 // `tint` es el degradado del icono; el dibujo es siempre blanco.
 export const APPS = [
@@ -7,6 +9,7 @@ export const APPS = [
   { id: 'calculos', label: 'Performance', icon: 'calc', tint: ['#ffc659', '#fa8a1a'], load: () => import('./views/perf.js') },
   { id: 'cartas', label: 'Charts', icon: 'chart', tint: ['#b09cff', '#6a4fe6'], load: () => import('./views/charts.js') },
   { id: 'checklists', label: 'Checklists', icon: 'check', tint: ['#4fe3cf', '#14a898'], load: () => import('./views/checklists.js') },
+  { id: 'fallos', label: lang === 'en' ? 'Failures' : 'Fallos', icon: 'warn', tint: ['#ff7f6e', '#cf2438'], load: () => import('./views/fallos.js') },
   { id: 'zibo', label: 'Zibo', icon: 'ground', tint: ['#3f8cff', '#1b3fa0'], load: () => import('./views/zibo.js') },
   { id: 'ajustes', label: 'Settings', icon: 'gear', tint: ['#b4bdc9', '#6f7b8b'], load: () => import('./views/settings.js') },
 ];

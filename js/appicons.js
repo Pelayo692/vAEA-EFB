@@ -96,6 +96,15 @@ const ART = {
       el('rect', { x: 30.9, y: 3.2, width: 2.2, height: 1.6, rx: .8, fill: Y }),
     ];
   },
+  // Fallos: triángulo de aviso con exclamación, ondas de alarma y la luz ámbar de «master caution»
+  fallos: (t) => [
+    el('path', { d: 'M14 24 C9 29 9 37 14 42 M50 24 C55 29 55 37 50 42 M8.5 19 C1.5 27 1.5 39 8.5 47 M55.5 19 C62.5 27 62.5 39 55.5 47', fill: 'none', stroke: W, 'stroke-opacity': '.5', 'stroke-width': 3, 'stroke-linecap': 'round' }),
+    el('polygon', { points: '33.2,13.4 56.2,54.4 10.2,54.4', fill: '#000', 'fill-opacity': '.25', stroke: '#000', 'stroke-opacity': '.25', 'stroke-width': 7, 'stroke-linejoin': 'round' }),
+    el('polygon', { points: '32,11 55,52 9,52', fill: W, stroke: W, 'stroke-width': 7, 'stroke-linejoin': 'round' }),
+    el('rect', { x: 28.6, y: 25, width: 6.8, height: 17, rx: 3.4, fill: t[1] }),
+    el('circle', { cx: 32, cy: 47.2, r: 3.9, fill: t[1] }),
+    el('circle', { cx: 32, cy: 47.2, r: 1.5, fill: Y }),
+  ],
   // Engranaje
   ajustes: (t) => [
     ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => el('rect', { x: 27.5, y: 6, width: 9, height: 12, rx: 3, fill: W, transform: rot(a) })),
