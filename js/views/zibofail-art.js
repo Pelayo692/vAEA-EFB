@@ -62,8 +62,8 @@ const BLEED_ART = (t) => `
 
 const ELECGEN_ART = (t) => `<text class="a-txt" x="40" y="26">${t('Generadores', 'Generators')}</text><text class="a-txt" x="300" y="26">${t('Distribución', 'Distribution')}</text><text class="a-txt" x="540" y="26">${t('Conversión a DC', 'DC conversion')}</text>`;
 const ELECBUS_ART = (t) => `
-<text class="a-txt" x="36" y="24">${t('BARRAS AC', 'AC BUSES')}</text><rect class="a-bus" x="40" y="196" width="820" height="8" rx="4"/>
-<text class="a-txt" x="36" y="438">${t('BARRAS DC', 'DC BUSES')}</text><rect class="a-bus" x="40" y="262" width="820" height="8" rx="4"/>
+<text class="a-txt" x="36" y="144">${t('Barras AC', 'AC buses')}</text><rect class="a-bus" x="40" y="196" width="820" height="8" rx="4"/>
+<text class="a-txt" x="36" y="346">${t('Barras DC', 'DC buses')}</text><rect class="a-bus" x="40" y="262" width="820" height="8" rx="4"/>
 <g class="a-tr"><path class="a-line" d="M250 204 V258 M450 204 V258 M650 204 V258"/><text class="a-txt c" x="250" y="236">TR1</text><text class="a-txt c" x="450" y="236">TR2</text><text class="a-txt c" x="650" y="236">TR3</text></g>`;
 
 const PRESS_ART = (t) => `
@@ -94,44 +94,77 @@ const BIRDS_ART = (t) => {
   <g class="a-flock"><path d="M70 70 q8 -9 16 0 q8 -9 16 0 M150 100 q8 -9 16 0 q8 -9 16 0 M760 60 q8 -9 16 0 q8 -9 16 0 M820 110 q8 -9 16 0 q8 -9 16 0"/></g>`;
 };
 
+// Iconos de 24 × 24 (trazo) de cada apartado, para la lista lateral y los botones del avión.
+const P = (d) => d;
+const ICO = {
+  ov: P('M12 2.5c.9 0 1.5 1 1.5 2.7V9l7.5 4.6v1.9l-7.5-2.3v4.4l2.3 1.7v1.5L12 19.6l-3.8.9V19l2.3-1.7v-4.4L3 15.2v-1.9L10.500 9V5.200C10.500 3.500 11.100 2.500 12 2.500z'),
+  eng: P('M12 3a9 9 0 100 18 9 9 0 000-18zM12 10.200a1.800 1.800 0 100 3.600 1.800 1.800 0 000-3.600zM12 3.500v5M12 15.500v5M3.500 12h5M15.500 12h5M5.800 5.800l3.500 3.500M14.700 14.700l3.500 3.500M18.200 5.800l-3.500 3.500M9.300 14.700l-3.500 3.500'),
+  apu: P('M3 7h10l8 5-8 5H3zM7 7v10M11 7.500v9'),
+  elecgen: P('M12 3a9 9 0 100 18 9 9 0 000-18zM13.200 6.500L8.500 13h3.200l-1 4.500 4.800-6.500h-3.300z'),
+  elecbus: P('M3 7h18M3 17h18M7 7v10M12 7v10M17 7v10'),
+  hyd: P('M12 3c3.600 4.400 6 7.500 6 10.500a6 6 0 01-12 0C6 10.500 8.400 7.400 12 3zM9.300 14.200a2.700 2.700 0 002.500 2.600'),
+  bleed: P('M3 9h10a2.500 2.500 0 10-2.500-2.500M3 13h15a3 3 0 11-3 3M3 17h7'),
+  press: P('M4.500 16.500a7.500 7.500 0 1115 0M12 16.500l3.800-5M12 8.800V7.300M6.900 10.600l-1-.9M17.100 10.600l1-.9M3 19.500h18'),
+  nav: P('M12 12.800a1.600 1.600 0 100-3.200 1.600 1.600 0 000 3.200zM8.200 7.600a5.400 5.400 0 000 7.600M15.800 7.600a5.400 5.400 0 010 7.600M5.400 4.800a9.200 9.200 0 000 13.200M18.600 4.800a9.200 9.200 0 010 13.200'),
+  birds: P('M2 9c3-3.500 6.500-3.500 10 1.500C15.500 5.500 19 5.500 22 9M12 10.500V17M9.500 20.500l2.500-3.500 2.500 3.500'),
+  fire: P('M12 3c.5 3.500 4.500 5.500 4.500 10a4.500 4.500 0 01-9 0c0-1.800.8-3 1.800-4 .2 1.300.9 2 1.700 2.300C11 9.500 11.300 6 12 3z'),
+  ok: P('M4.500 12.500l5 5 10-11'),
+  dice: P('M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01'),
+  nodice: P('M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zM8.500 8.500h.01M15.500 15.500h.01M4 20L20 4'),
+};
+export const ico = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[n]}"/></svg>`;
+
+// Etiquetas cortas (siglas) de los fallos que se dibujan como parte del esquema eléctrico.
+export const SHORT = {
+  'elec:0': 'AC T1', 'elec:1': 'AC T2', 'elec:2': 'AC M1', 'elec:3': 'AC M2', 'elec:4': 'AC STBY', 'elec:5': 'GS 1', 'elec:6': 'GS 2',
+  'elec:7': 'HOT BAT', 'elec:8': 'SW HOT', 'elec:9': 'BAT', 'elec:10': 'DC 1', 'elec:11': 'DC 2', 'elec:12': 'DC GS', 'elec:13': 'DC STBY',
+  'elec:14': 'TR1', 'elec:15': 'TR2', 'elec:16': 'TR3', 'elec:17': 'IDG 1', 'elec:18': 'IDG 2', 'elec:19': 'APU GEN', 'elec:20': 'BPCU', 'elec:21': 'BTB 1', 'elec:22': 'BTB 2', 'elec:23': 'TRU3',
+  'hyd:0': 'A', 'hyd:1': 'B', 'hyd:2': 'STBY',
+};
+
 export const DIVS = [
-  { id: 'eng1', es: 'Motor 1', en: 'Engine 1', sub: ['Fuego, daño, aceite y arranques', 'Fire, damage, oil and starts'], art: ENG_ART, nodes: engNodes(L.eng1) },
-  { id: 'eng2', es: 'Motor 2', en: 'Engine 2', sub: ['Fuego, daño, aceite y arranques', 'Fire, damage, oil and starts'], art: ENG_ART, nodes: engNodes(L.eng2) },
-  { id: 'apu', es: 'APU', en: 'APU', sub: ['Unidad de potencia auxiliar', 'Auxiliary power unit'], art: APU_ART, nodes: [
+  { id: 'eng1', vb: [170, 84, 660, 280], n: '1', icon: 'eng', es: 'Motor 1', en: 'Engine 1', sub: ['Fuego, daño, aceite y arranques', 'Fire, damage, oil and starts'], art: ENG_ART, nodes: engNodes(L.eng1) },
+  { id: 'eng2', vb: [170, 84, 660, 280], n: '2', icon: 'eng', es: 'Motor 2', en: 'Engine 2', sub: ['Fuego, daño, aceite y arranques', 'Fire, damage, oil and starts'], art: ENG_ART, nodes: engNodes(L.eng2) },
+  { id: 'apu', vb: [250, 30, 620, 340], icon: 'apu', es: 'APU', en: 'APU', sub: ['Unidad de potencia auxiliar', 'Auxiliary power unit'], art: APU_ART, nodes: [
     ['eng:18', 120, 60, { a: [660, 240], fx: 'fire' }], ['eng:19', 120, 140, { a: [650, 250] }], ['eng:20', 120, 220, { a: [670, 236], fx: 'ovs' }], ['eng:21', 120, 300, { a: [672, 292], fx: 'oil' }], ['eng:22', 120, 380, { a: [650, 292], fx: 'oil' }],
     ['pres:6', 470, 420, { a: [640, 270] }], ['pres:15', 730, 420, { a: [700, 270] }]] },
-  { id: 'elecgen', es: 'Generación eléctrica', en: 'Electrical generation', sub: ['Generadores y convertidores', 'Generators and converters'], art: ELECGEN_ART, nodes: [
-    ['elec:17', 100, 80, { w: 170 }], ['elec:19', 100, 230, { w: 170 }], ['elec:18', 100, 380, { w: 170 }],
-    ['elec:21', 350, 140, { w: 170 }], ['elec:20', 350, 230, { w: 170 }], ['elec:22', 350, 320, { w: 170 }],
-    ['elec:14', 610, 80, { w: 170 }], ['elec:15', 610, 200, { w: 170 }], ['elec:16', 610, 320, { w: 170 }], ['elec:23', 810, 320, { w: 150 }]],
+  { id: 'elecgen', vb: [20, 10, 860, 420], icon: 'elecgen', diagram: true, es: 'Generación eléctrica', en: 'Electrical generation', sub: ['Generadores y convertidores', 'Generators and converters'], art: ELECGEN_ART, nodes: [
+    ['elec:17', 100, 80], ['elec:19', 100, 230], ['elec:18', 100, 380],
+    ['elec:21', 350, 140], ['elec:20', 350, 230], ['elec:22', 350, 320],
+    ['elec:14', 610, 80], ['elec:15', 610, 200], ['elec:16', 610, 320], ['elec:23', 810, 320]],
     links: [['elec:17', 'elec:21'], ['elec:18', 'elec:22'], ['elec:19', 'elec:20'], ['elec:21', 'elec:20'], ['elec:22', 'elec:20'], ['elec:20', 'elec:14'], ['elec:20', 'elec:15'], ['elec:20', 'elec:16'], ['elec:16', 'elec:23']] },
-  { id: 'elecbus', es: 'Barras eléctricas', en: 'Electrical buses', sub: ['AC y DC', 'AC and DC'], art: ELECBUS_ART, nodes: [
-    ...[0, 1, 2, 3, 4, 5, 6].map((i) => [`elec:${i}`, 78 + i * 124, 120, { w: 118, fs: .82, a: [78 + i * 124, 200] }]),
-    ...[7, 8, 9, 10, 11, 12, 13].map((i) => [`elec:${i}`, 78 + (i - 7) * 124, 345, { w: 118, fs: .82, a: [78 + (i - 7) * 124, 266] }])] },
-  { id: 'hyd', es: 'Hidráulico', en: 'Hydraulic', sub: ['Sistemas A, B y standby', 'Systems A, B and standby'], art: HYD_ART, nodes: [
-    ['hyd:0', 180, 70, { a: [180, 170], w: 180 }], ['hyd:1', 450, 70, { a: [450, 170], w: 180 }], ['hyd:2', 720, 70, { a: [720, 170], w: 180 }],
-    ['hyd:3', 180, 430, { fx: 'leakA', w: 180 }], ['hyd:4', 450, 430, { fx: 'leakB', w: 180 }]] },
-  { id: 'bleed', es: 'Sangrado de aire', en: 'Bleed air', sub: ['Válvulas, precoolers y packs', 'Valves, precoolers and packs'], art: BLEED_ART, nodes: [
-    ['pres:11', 110, 60, { w: 170 }], ['pres:13', 290, 60, { w: 170 }], ['pres:14', 610, 60, { w: 170 }], ['pres:12', 790, 60, { w: 170 }],
-    ['pres:7', 200, 160, { w: 170 }], ['pres:8', 700, 160, { w: 170 }], ['pres:5', 450, 300, { w: 180, a: [450, 238], fx: 'leakair' }],
-    ['pres:3', 250, 350, { w: 170, a: [250, 320] }], ['pres:4', 650, 350, { w: 170, a: [650, 320] }]] },
-  { id: 'press', es: 'Presurización', en: 'Pressurisation', sub: ['Cabina y válvula de salida', 'Cabin and outflow valve'], art: PRESS_ART, nodes: [
-    ['pres:9', 190, 80, { a: [250, 250] }], ['pres:10', 400, 80, { a: [400, 250] }], ['pres:2', 736, 420, { a: [736, 340], w: 190 }],
-    ['pres:0', 170, 400, { fx: 'depr', w: 200 }], ['pres:1', 400, 400, { fx: 'depr', w: 200 }]] },
-  { id: 'nav', es: 'Autoland y GPS', en: 'Autoland and GPS', sub: ['Aproximación automática y señal GPS', 'Automatic approach and GPS signal'], art: NAV_ART, nodes: [
-    ['sys:3', 110, 150, { w: 150 }], ['sys:2', 450, 130, { w: 200, fx: 'jam' }], ['sys:4', 790, 150, { w: 150 }], ['sys:0', 600, 330, { w: 150, fx: 'noland' }], ['sys:1', 790, 330, { w: 150, fx: 'noland' }]] },
-  { id: 'birds', es: 'Impacto de ave', en: 'Bird strike', sub: ['En cada motor', 'On each engine'], art: BIRDS_ART, nodes: [
-    ['eng:28', 130, 420, { w: 210, a: [270, 360], fx: 'birdr' }], ['eng:27', 770, 420, { w: 210, a: [630, 360], fx: 'birdl' }]] },
+  { id: 'elecbus', vb: [20, 112, 860, 250], icon: 'elecbus', es: 'Barras eléctricas', en: 'Electrical buses', sub: ['AC y DC', 'AC and DC'], art: ELECBUS_ART, nodes: [
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => [`elec:${i}`, 78 + i * 124, 120, { tag: [78 + i * 124, 176], a: [78 + i * 124, 200] }]),
+    ...[7, 8, 9, 10, 11, 12, 13].map((i) => [`elec:${i}`, 78 + (i - 7) * 124, 345, { tag: [78 + (i - 7) * 124, 304], a: [78 + (i - 7) * 124, 266] }])] },
+  { id: 'hyd', vb: [90, 130, 720, 290], icon: 'hyd', es: 'Hidráulico', en: 'Hydraulic', sub: ['Sistemas A, B y standby', 'Systems A, B and standby'], art: HYD_ART, nodes: [
+    ['hyd:0', 180, 70, { a: [180, 170] }], ['hyd:1', 450, 70, { a: [450, 170], tag: [450, 154] }], ['hyd:2', 720, 70, { a: [720, 170], tag: [720, 154] }],
+    ['hyd:3', 180, 430, { fx: 'leakA', a: [146, 312] }], ['hyd:4', 450, 430, { fx: 'leakB', a: [416, 312] }]] },
+  { id: 'bleed', vb: [60, 66, 780, 390], icon: 'bleed', es: 'Sangrado de aire', en: 'Bleed air', sub: ['Válvulas, precoolers y packs', 'Valves, precoolers and packs'], art: BLEED_ART, nodes: [
+    ['pres:11', 110, 60, { a: [110, 100] }], ['pres:13', 290, 60, { a: [290, 100] }], ['pres:14', 610, 60, { a: [610, 100] }], ['pres:12', 790, 60, { a: [790, 100] }],
+    ['pres:7', 200, 160, { a: [200, 190] }], ['pres:8', 700, 160, { a: [700, 190] }], ['pres:5', 450, 300, { a: [450, 238], fx: 'leakair' }],
+    ['pres:3', 250, 350, { a: [250, 320] }], ['pres:4', 650, 350, { a: [650, 320] }]] },
+  { id: 'press', vb: [40, 126, 840, 270], icon: 'press', es: 'Presurización', en: 'Pressurisation', sub: ['Cabina y válvula de salida', 'Cabin and outflow valve'], art: PRESS_ART, nodes: [
+    ['pres:9', 190, 80, { a: [250, 250] }], ['pres:10', 400, 80, { a: [400, 250] }], ['pres:2', 736, 420, { a: [736, 340] }],
+    ['pres:0', 170, 400, { fx: 'depr', a: [320, 276] }], ['pres:1', 400, 400, { fx: 'depr', a: [580, 276] }]] },
+  { id: 'nav', vb: [110, 10, 790, 440], icon: 'nav', es: 'Autoland y GPS', en: 'Autoland and GPS', sub: ['Aproximación automática y señal GPS', 'Automatic approach and GPS signal'], art: NAV_ART, nodes: [
+    ['sys:3', 110, 150, { a: [318, 240] }], ['sys:2', 450, 130, { fx: 'jam', a: [450, 38] }], ['sys:4', 790, 150, { a: [352, 232] }], ['sys:0', 600, 330, { fx: 'noland', a: [640, 405] }], ['sys:1', 790, 330, { fx: 'noland', a: [760, 405] }]] },
+  { id: 'birds', vb: [40, 40, 820, 390], icon: 'birds', es: 'Impacto de ave', en: 'Bird strike', sub: ['En cada motor', 'On each engine'], art: BIRDS_ART, nodes: [
+    ['eng:27', 770, 420, { a: [630, 360], fx: 'birdl' }], ['eng:28', 130, 420, { a: [270, 360], fx: 'birdr' }]] },
 ];
 
-// Dibujo del avión visto desde arriba y dónde se pone cada apartado.
-export const HUB_ART = `<defs><linearGradient id="zfg-plane" x1="0" x2="1"><stop offset="0" stop-color="#2a3748"/><stop offset=".5" stop-color="#3a4b61"/><stop offset="1" stop-color="#2a3748"/></linearGradient></defs>
-<path class="a-plane" d="M430 138 L248 222 L248 240 L430 212 Z M470 138 L652 222 L652 240 L470 212 Z M430 298 L384 326 L384 338 L430 322 Z M470 298 L516 326 L516 338 L470 322 Z"/>
-<path class="a-plane" d="M450 10 C463 12 471 30 471 54 L471 300 C471 318 463 338 450 350 C437 338 429 318 429 300 L429 54 C429 30 437 12 450 10Z"/>
-<ellipse class="a-plane eng" cx="338" cy="192" rx="13" ry="29"/><ellipse class="a-plane eng" cx="562" cy="192" rx="13" ry="29"/>
-<path class="a-plane" d="M437 36 q13 -14 26 0 l-4 12 h-18 z" opacity=".6"/>`;
+// Avión visto desde arriba (lienzo de 900 × 420).
+const half = (d) => `<path class="a-plane" d="${d}"/>`;
+const mir = (d) => d.replace(/([ML])(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)/g, (m, c, x, y) => `${c}${900 - Number(x)} ${y}`);
+export const HUB_ART = `<defs><linearGradient id="zfg-plane" x1="0" x2="1"><stop offset="0" stop-color="#3b5276"/><stop offset=".5" stop-color="#6486b4"/><stop offset="1" stop-color="#3b5276"/></linearGradient></defs>
+${half('M428 190 L262 268 L255 286 L428 262 Z')}${half(mir('M428 190 L262 268 L255 286 L428 262 Z'))}
+${half('M428 352 L350 382 L346 394 L428 380 Z')}${half(mir('M428 352 L350 382 L346 394 L428 380 Z'))}
+<path class="a-plane" d="M450 10 C464 10 472 34 472 68 L472 318 C472 354 464 388 450 410 C436 388 428 354 428 318 L428 68 C428 34 436 10 450 10Z"/>
+<path class="a-plane eng" d="M345 201 C353 201 357 212 357 226 C357 240 353 251 345 251 C337 251 333 240 333 226 C333 212 337 201 345 201Z"/>
+<path class="a-plane eng" d="M555 201 C563 201 567 212 567 226 C567 240 563 251 555 251 C547 251 543 240 543 226 C543 212 547 201 555 201Z"/>
+<path class="a-win" d="M438 44 Q450 36 462 44 L459 55 L441 55 Z"/>
+<path class="a-seam" d="M444 90 V308 M456 90 V308"/>`;
 export const HUB = [
-  // [apartado, lado, y de la etiqueta, punto del avión]
-  ['nav', 'l', 40, [446, 40]], ['elecbus', 'l', 110, [440, 92]], ['elecgen', 'l', 180, [440, 150]], ['eng1', 'l', 250, [338, 192]], ['hyd', 'l', 320, [400, 228]],
-  ['press', 'r', 40, [462, 100]], ['birds', 'r', 110, [562, 160]], ['eng2', 'r', 180, [562, 192]], ['bleed', 'r', 250, [520, 218]], ['apu', 'r', 320, [452, 340]],
+  // [apartado, lado, fila, punto del avión]
+  ['nav', 'l', 0, [450, 34]], ['eng1', 'l', 1, [345, 226]], ['hyd', 'l', 2, [394, 240]], ['elecgen', 'l', 3, [450, 266]], ['apu', 'l', 4, [450, 394]],
+  ['press', 'r', 0, [450, 150]], ['birds', 'r', 1, [555, 206]], ['eng2', 'r', 2, [555, 230]], ['bleed', 'r', 3, [506, 242]], ['elecbus', 'r', 4, [450, 308]],
 ];
