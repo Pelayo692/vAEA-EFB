@@ -9,6 +9,7 @@ import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
 import { sameRwy, atisWeather } from '../atis.js';
 import { loadRunwayDb, matchRunway } from '../rwydb.js';
 import { setPerfPrefill } from '../prefill.js';
+import { getPick, setPick } from '../rwypick.js';
 import { getSign, setSign, signKey } from '../signature.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt, moraFt } from '../levels.js';
@@ -836,6 +837,7 @@ export function mount(root, ctx) {
       const db = rwydb?.[ap.icao] || null;
       const atis = (r) => !!info?.list?.some((x) => sameRwy(x, r));
       const isPlan = (r) => !!plan && (sameRwy(plan, r) || matchRunway([r], plan) === r);
+      const picked = getPick(flight, ap.icao), isPick = (r) => !!picked && sameRwy(picked, r);
       const idents = db ? Object.keys(db) : [...new Set([...(info?.list || []), ...(plan ? [plan] : [])])];
       const closedOf = (r) => closed.find((x) => x.n.icao === ap.icao && x.c.rwys.some((z) => sameRwy(z, r)));
       const goKind = ap.role === 'dep' ? 'takeoff' : 'dispatch';
@@ -848,6 +850,7 @@ export function mount(root, ctx) {
         return h('span', { class: 'rw-tags' },
           atis(r) ? h('span', { class: 'rw-tag a' }, 'ATIS') : null,
           isPlan(r) ? h('span', { class: 'rw-tag p' }, 'PLAN') : null,
+          isPick(r) ? h('span', { class: 'rw-tag c' }, T('ELEGIDA', 'MY PICK')) : null,
           x ? h('span', { class: 'rw-tag b', title: brief(x.n, 140) }, T('NOTAM: CERRADA', 'NOTAM: CLOSED')) : null);
       };
       const toraOf = (r) => { const d = db?.[r], tr = t?.runways?.find((x) => sameRwy(x.ident, r)); return d && Number.isFinite(d.tora) ? d.tora : tr?.lengthFt ? Math.round(tr.lengthFt * 0.3048) : null; };
@@ -861,14 +864,14 @@ export function mount(root, ctx) {
         if (opp) used.add(opp);
         strips.push(opp ? [r, opp].sort((x, y) => parseInt(x, 10) - parseInt(y, 10)) : [r]);
       }
-      const mark = (ends) => ({ use: ends.some((r) => atis(r) || isPlan(r)), useEnds: ends.filter((r) => atis(r) || isPlan(r)), shut: ends.every((r) => closedOf(r)) });
-      strips.sort((x, y) => { const a = mark(x), b = mark(y); return (a.shut - b.shut) || (b.use - a.use) || (parseInt(x[0], 10) - parseInt(y[0], 10)) || x[0].localeCompare(y[0]); });
+      const mark = (ends) => ({ use: ends.some((r) => atis(r) || isPlan(r) || isPick(r)), useEnds: ends.filter((r) => atis(r) || isPlan(r) || isPick(r)), pick: ends.some(isPick), shut: ends.every((r) => closedOf(r)) });
+      strips.sort((x, y) => { const a = mark(x), b = mark(y); return (a.shut - b.shut) || (b.pick - a.pick) || (b.use - a.use) || (parseInt(x[0], 10) - parseInt(y[0], 10)) || x[0].localeCompare(y[0]); });
       const longest = Math.max(0, ...idents.map((r) => toraOf(r) || 0));
 
       const numbers = {}; let nn = 0;
       strips.forEach((ends) => ends.forEach((r) => { numbers[r] = ++nn; }));
       const numOf = (r) => numbers[r];
-      const endSt = (r) => ({ use: atis(r) || isPlan(r), shut: !!closedOf(r) });
+      const endSt = (r) => ({ use: atis(r) || isPlan(r) || isPick(r), shut: !!closedOf(r) });
       const badge = (r, big) => (m?.wind ? h('span', { class: `rw-badge${endSt(r).shut ? ' shut' : endSt(r).use ? ' use' : ''}${big ? ' lg' : ''}`, title: T('Mismo número que en la rosa de vientos', 'Same number as on the wind rose') }, String(numOf(r))) : null);
 
       const endBlock = (r) => {
@@ -890,12 +893,16 @@ export function mount(root, ctx) {
           h('div', { class: 'rw-wind' }, ...(wChips(c).length ? wChips(c) : [h('span', { class: 'muted' }, T('Sin viento', 'No wind'))])),
           h('div', { class: 'rw-facts' }, fact('TORA', tora ? fmtNum(tora) : '–', tora ? 'm' : '', dep), fact('LDA', d ? fmtNum(d.lda) : '–', d ? 'm' : '', !dep), fact(T('Pendiente', 'Slope'), slTxt)),
           dep && tr?.v1 ? h('div', { class: 'rw-v' }, h('small', {}, 'V1 / VR / V2'), h('b', {}, `${tr.v1} / ${tr.vr} / ${tr.v2}`)) : null,
-          intx, go(r));
+          intx,
+          h('div', { class: 'rw-acts' },
+            h('button', { class: `btn ghost small rw-pick${isPick(r) ? ' on' : ''}`, type: 'button', disabled: shut ? true : undefined, title: shut ? T('Pista cerrada por NOTAM', 'Runway closed by NOTAM') : undefined, 'aria-pressed': String(isPick(r)), onClick: () => { setPick(flight, ap.icao, isPick(r) ? null : r); paintTab(); } },
+              isPick(r) ? T('Elegida ✓', 'Selected ✓') : T('Elegir esta pista', 'Choose this runway')),
+            go(r)));
       };
 
       const stripCard = (ends) => {
         const st = mark(ends), len = Math.max(0, ...ends.map((r) => toraOf(r) || 0)), frac = longest && len ? Math.max(0.5, Math.min(1, len / longest)) : 0.85;
-        const num = (r, side) => h('span', { class: `rw-nw ${side}` }, side === 'l' ? badge(r, true) : null, h('b', { class: `rw-n ${side}${atis(r) || isPlan(r) ? ' on' : ''}` }, r), side === 'r' ? badge(r, true) : null);
+        const num = (r, side) => h('span', { class: `rw-nw ${side}` }, side === 'l' ? badge(r, true) : null, h('b', { class: `rw-n ${side}${atis(r) || isPlan(r) || isPick(r) ? ' on' : ''}` }, r), side === 'r' ? badge(r, true) : null);
         const bar = h('div', { class: 'rw-bar', style: { width: `${Math.round(frac * 100)}%` } }, num(ends[0], 'l'), h('span', { class: 'rw-line' }), h('span', { class: 'rw-len' }, len ? `${fmtNum(len)} m` : ''), ends[1] ? num(ends[1], 'r') : h('span', {}));
         return h('article', { class: `rw-strip${st.use ? ' use' : ''}${st.shut ? ' shut' : ''}` },
           h('div', { class: 'rw-track' }, bar), h('div', { class: `rw-ends${ends.length > 1 ? ' two' : ''}` }, ...ends.map(endBlock)));
@@ -922,7 +929,7 @@ export function mount(root, ctx) {
       h('div', { class: 'rw-legend' },
         h('span', { class: 'rw-c ok' }, h('b', {}, 'H'), T('cara', 'head')), h('span', { class: 'rw-c warn' }, h('b', {}, 'T'), T('cola', 'tail')),
         h('span', { class: 'rw-c' }, h('b', {}, T('I / D', 'L / R')), T('cruzado izquierdo / derecho', 'crosswind left / right')),
-        h('span', { class: 'muted' }, T('Viento en kt. ATIS = pista en uso según VATSIM; PLAN = pista del plan. El botón abre Performance con esa pista, viento, QNH y temperatura ya puestos.', 'Wind in kt. ATIS: runway in use according to VATSIM. PLAN: the runway in your plan. The button opens Performance with that runway, wind, QNH and temperature already filled in.'))),
+        h('span', { class: 'muted' }, T('Viento en kt. ATIS = pista en uso según VATSIM; PLAN = pista del plan; ELEGIDA = la que tú escoges. El botón Despegue o Aterrizaje abre Performance con esa pista, viento, QNH y temperatura ya puestos.', 'Wind in kt. ATIS: runway in use according to VATSIM. PLAN: the runway in your plan. MY PICK: the one you choose. The Takeoff or Landing button opens Performance with that runway, wind, QNH and temperature already filled in.'))),
       ...cards);
   }
 
@@ -1039,7 +1046,7 @@ export function mount(root, ctx) {
     // Solo si el plan no trae el de un aeródromo se usa el actual.
     const wxRows = [], rawLines = [], tafLines = [], noPlanWx = [];
     for (const ap of airportsOf(flight)) {
-      const info = rwyInfo(ap), rwy = info?.list?.[0] || ap.a?.rwy || '', planRaw = ap.a?.metar || '', raw = planRaw || live?.metars?.[ap.icao] || '';
+      const info = rwyInfo(ap), rwy = getPick(flight, ap.icao) || info?.list?.[0] || ap.a?.rwy || '', planRaw = ap.a?.metar || '', raw = planRaw || live?.metars?.[ap.icao] || '';
       if (!planRaw && raw) noPlanWx.push(ap.icao);
       const m = raw ? parseMetar(raw) : null;
       if (!m) { wxRows.push(row(h('b', {}, ap.icao), '–', '–', '–', '–', '–', '–', '–', '–')); continue; }

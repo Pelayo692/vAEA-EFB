@@ -25,6 +25,7 @@ const DEFAULTS = {
   checklist: {},            // { [flightKey]: { [listId]: { [itemId]: true } } }
   cgLimits: {},             // { [tipoAeronave]: {fwd, aft} } límites de CG introducidos por el piloto
   signs: {},                // { [flightKey|plan]: { at, name, img } } firmas del briefing
+  rwyPick: {},              // { [flightKey|plan]: { [icao]: pista } } pista que el piloto elige en Pistas
   demo: false,
 };
 
@@ -44,6 +45,7 @@ const state = {
   checklist: saved.checklist || {},
   cgLimits: saved.cgLimits || {},
   signs: saved.signs || {},
+  rwyPick: saved.rwyPick || {},
   demo: !!saved.demo,
   pilot: null,        // no se persiste (se vuelve a pedir a vAMSYS)
   bookings: [],       // idem
@@ -56,8 +58,8 @@ function flush() {
   clearTimeout(pending);
   pending = null;
   try {
-    const { settings, flight, checklist, cgLimits, signs, demo } = state;
-    localStorage.setItem(KEY, JSON.stringify({ settings, flight, checklist, cgLimits, signs, demo }));
+    const { settings, flight, checklist, cgLimits, signs, rwyPick, demo } = state;
+    localStorage.setItem(KEY, JSON.stringify({ settings, flight, checklist, cgLimits, signs, rwyPick, demo }));
   } catch { /* sin almacenamiento: la app sigue funcionando en memoria */ }
 }
 

@@ -1537,3 +1537,9 @@ main.opening { animation: app-open .22s var(--ease); }
 .pf-wc { display: inline-flex; align-items: baseline; gap: 6px; font: 700 20px/1.1 var(--font); font-variant-numeric: tabular-nums; }
 .pf-wc b { font-size: 12.5px; letter-spacing: .08em; }
 .pf-wc.tail { color: var(--ok); } .pf-wc.head { color: var(--warn, #d9822b); }
+
+/* Pista elegida por el piloto */
+.rw-tag.c { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.rw-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rw-acts .btn { justify-content: center; }
+.rw-pick.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
