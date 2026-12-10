@@ -749,31 +749,37 @@ export function mount(root, ctx) {
   };
 
   /** Rosa de vientos: las pistas del aeropuerto con su rumbo y la flecha del viento. */
-  function windRose(m, strips, mark) {
+  function windRose(m, strips, mark, numOf, endSt) {
     const S = 192, c = S / 2, R = 76, rot = (deg, r) => [c + r * Math.sin((deg * Math.PI) / 180), c - r * Math.cos((deg * Math.PI) / 180)];
     const g = [svg('circle', { cx: c, cy: c, r: R, class: 'rw-ring' })];
     for (let d = 0; d < 360; d += 10) { const k = d % 90 === 0 ? 10 : d % 30 === 0 ? 7 : 4, [x1, y1] = rot(d, R), [x2, y2] = rot(d, R - k); g.push(svg('line', { x1, y1, x2, y2, class: d % 90 === 0 ? 'rw-tk maj' : 'rw-tk' })); }
     ['N', 'E', 'S', 'W'].forEach((t, i) => { const [x, y] = rot(i * 90, R + 12); g.push(svg('text', { x, y: y + 4, 'text-anchor': 'middle', class: 'rw-cd' }, t)); });
-    // Cada pista lleva su número (el mismo de la tarjeta). Las paralelas (06L y 06R) se separan a un lado y otro para que no se tapen.
-    const info = strips.map((ends, i) => ({ ends, n: i + 1, hdg: runwayHeading(ends[0]), st: mark(ends), off: 0 }));
+    // Cada cabecera lleva su propio número (el mismo de la lista y de la tarjeta), en el extremo donde está pintada en el asfalto.
+    // Las paralelas (06L y 06R) se separan a un lado y otro para que no se tapen.
+    const info = strips.map((ends) => ({ ends, hdg: runwayHeading(ends[0]), st: mark(ends), off: 0 }));
     const group = {};
     info.forEach((x) => { if (x.hdg !== null) (group[x.hdg] = group[x.hdg] || []).push(x); });
     const sideOf = (x) => ({ L: 0, C: 1, R: 2 }[/[LRC]$/i.exec(x.ends[0])?.[0]?.toUpperCase()] ?? 1);
-    Object.values(group).forEach((g) => { if (g.length > 1) g.sort((x, y) => sideOf(x) - sideOf(y)).forEach((x, i) => { x.off = (i - (g.length - 1) / 2) * 17; }); });
+    Object.values(group).forEach((gr) => { if (gr.length > 1) gr.sort((x, y) => sideOf(x) - sideOf(y)).forEach((x, i) => { x.off = (i - (gr.length - 1) / 2) * 17; }); });
     const rank = (x) => (x.st.use ? 2 : x.st.shut ? 1 : 0), badges = [];
     [...info].sort((x, y) => rank(x) - rank(y)).forEach((x) => {
       if (x.hdg === null) return;
       const dx = Math.cos((x.hdg * Math.PI) / 180) * x.off, dy = Math.sin((x.hdg * Math.PI) / 180) * x.off;
       const [x1, y1] = rot(x.hdg, 56), [x2, y2] = rot(x.hdg + 180, 56), cls = x.st.use ? ' use' : x.st.shut ? ' shut' : '';
       g.push(svg('line', { x1: x1 + dx, y1: y1 + dy, x2: x2 + dx, y2: y2 + dy, class: `rw-sl${cls}` }));
-      badges.push(...[[x1, y1], [x2, y2]].map(([bx, by]) => svg('g', { class: `rw-bd${cls}` }, svg('circle', { cx: bx + dx, cy: by + dy, r: 8.5 }), svg('text', { x: bx + dx, y: by + dy + 3.6, 'text-anchor': 'middle' }, String(x.n)))));
+      // La primera cabecera (06L) está en el extremo de donde se sale (abajo, rumbo opuesto); la segunda (24R), en el otro.
+      [[x.ends[0], x2, y2], [x.ends[1], x1, y1]].forEach(([r, bx, by]) => {
+        if (!r) return;
+        const e = endSt(r), c2 = e.shut ? ' shut' : e.use ? ' use' : '';
+        badges.push(svg('g', { class: `rw-bd${c2}` }, svg('circle', { cx: bx + dx, cy: by + dy, r: 8.5 }), svg('text', { x: bx + dx, y: by + dy + 3.6, 'text-anchor': 'middle' }, String(numOf(r)))));
+      });
     });
-    g.push(...badges);
     const w = m?.wind;
     if (w && !w.vrb && w.dir !== null && w.dir !== undefined) {
       g.push(svg('g', { transform: `rotate(${w.dir} ${c} ${c})` }, svg('line', { x1: c, y1: c - (R - 12), x2: c, y2: c - 40, class: 'rw-wa' }), svg('polygon', { points: `${c},${c - 27} ${c - 7},${c - 41} ${c + 7},${c - 41}`, class: 'rw-wh' })));
     }
     g.push(svg('circle', { cx: c, cy: c, r: 25, class: 'rw-ctr' }), svg('text', { x: c, y: c + 6, 'text-anchor': 'middle', class: 'rw-sp' }, w ? (w.vrb ? 'VRB' : String(w.spd)) : '–'), svg('text', { x: c, y: c + 18, 'text-anchor': 'middle', class: 'rw-su' }, 'kt'));
+    g.push(...badges); // los números van encima de la flecha del viento
     return svg('svg', { viewBox: `0 0 ${S} ${S}`, class: 'rw-rose-svg', role: 'img', 'aria-label': lang === 'en' ? 'Wind and runways' : 'Viento y pistas' }, ...g);
   }
 
@@ -817,6 +823,12 @@ export function mount(root, ctx) {
       strips.sort((x, y) => { const a = mark(x), b = mark(y); return (a.shut - b.shut) || (b.use - a.use) || (parseInt(x[0], 10) - parseInt(y[0], 10)) || x[0].localeCompare(y[0]); });
       const longest = Math.max(0, ...idents.map((r) => toraOf(r) || 0));
 
+      const numbers = {}; let nn = 0;
+      strips.forEach((ends) => ends.forEach((r) => { numbers[r] = ++nn; }));
+      const numOf = (r) => numbers[r];
+      const endSt = (r) => ({ use: atis(r) || isPlan(r), shut: !!closedOf(r) });
+      const badge = (r, big) => (m?.wind ? h('span', { class: `rw-badge${endSt(r).shut ? ' shut' : endSt(r).use ? ' use' : ''}${big ? ' lg' : ''}`, title: T('Mismo número que en la rosa de vientos', 'Same number as on the wind rose') }, String(numOf(r))) : null);
+
       const endBlock = (r) => {
         const c = comps(m, r), d = db?.[r], tr = t?.runways?.find((x) => sameRwy(x.ident, r)), shut = closedOf(r);
         const sl = d && Number.isFinite(d.slope) ? d.slope : null;
@@ -832,30 +844,27 @@ export function mount(root, ctx) {
             h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-rwytbl' }, h('thead', {}, h('tr', {}, hd)), h('tbody', {}, full, ...body))));
         })() : null;
         return h('div', { class: `rw-end${shut ? ' shut' : ''}` },
-          h('div', { class: 'rw-eh' }, h('b', { class: 'rw-id' }, r), tags(r)),
+          h('div', { class: 'rw-eh' }, badge(r), h('b', { class: 'rw-id' }, r), tags(r)),
           h('div', { class: 'rw-wind' }, ...(wChips(c).length ? wChips(c) : [h('span', { class: 'muted' }, T('Sin viento', 'No wind'))])),
           h('div', { class: 'rw-facts' }, fact('TORA', tora ? fmtNum(tora) : '–', tora ? 'm' : '', dep), fact('LDA', d ? fmtNum(d.lda) : '–', d ? 'm' : '', !dep), fact(T('Pendiente', 'Slope'), slTxt)),
           dep && tr?.v1 ? h('div', { class: 'rw-v' }, h('small', {}, 'V1 / VR / V2'), h('b', {}, `${tr.v1} / ${tr.vr} / ${tr.v2}`)) : null,
           intx, go(r));
       };
 
-      const stripCard = (ends, i) => {
+      const stripCard = (ends) => {
         const st = mark(ends), len = Math.max(0, ...ends.map((r) => toraOf(r) || 0)), frac = longest && len ? Math.max(0.5, Math.min(1, len / longest)) : 0.85;
-        const num = (r, side) => h('b', { class: `rw-n ${side}${atis(r) || isPlan(r) ? ' on' : ''}` }, r);
-        const bar = h('div', { class: 'rw-bar', style: { width: `${Math.round(frac * 100)}%` } }, num(ends[0], 'l'), h('span', { class: 'rw-len' }, len ? `${fmtNum(len)} m` : ''), ends[1] ? num(ends[1], 'r') : h('span', {}));
+        const num = (r, side) => h('span', { class: `rw-nw ${side}` }, side === 'l' ? badge(r, true) : null, h('b', { class: `rw-n ${side}${atis(r) || isPlan(r) ? ' on' : ''}` }, r), side === 'r' ? badge(r, true) : null);
+        const bar = h('div', { class: 'rw-bar', style: { width: `${Math.round(frac * 100)}%` } }, num(ends[0], 'l'), h('span', { class: 'rw-line' }), h('span', { class: 'rw-len' }, len ? `${fmtNum(len)} m` : ''), ends[1] ? num(ends[1], 'r') : h('span', {}));
         return h('article', { class: `rw-strip${st.use ? ' use' : ''}${st.shut ? ' shut' : ''}` },
-          m?.wind ? h('span', { class: `rw-badge${st.use ? ' use' : st.shut ? ' shut' : ''}`, title: T('Mismo número que en la rosa de vientos', 'Same number as on the wind rose') }, String(i + 1)) : null,
           h('div', { class: 'rw-track' }, bar), h('div', { class: `rw-ends${ends.length > 1 ? ' two' : ''}` }, ...ends.map(endBlock)));
       };
 
       const fact = (label, val) => (val ? h('div', { class: 'rw-wf' }, h('small', {}, label), h('b', {}, val)) : null);
       const cardEls = strips.map(stripCard);
-      const key = strips.length > 1 ? h('ol', { class: 'rw-key' }, ...strips.map((ends, i) => {
-        const st = mark(ends);
-        return h('li', {}, h('button', { type: 'button', class: 'rw-kb', onClick: () => cardEls[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' }) },
-          h('span', { class: `rw-badge${st.use ? ' use' : st.shut ? ' shut' : ''}` }, String(i + 1)), h('span', {}, ends.join(' / '))));
-      })) : null;
-      const rose = m?.wind ? h('div', { class: 'rw-rose' }, windRose(m, strips, mark), h('small', {}, windTxt(m)), key) : null;
+      const key = strips.length > 1 ? h('ol', { class: 'rw-key' }, ...strips.map((ends, i) => h('li', {},
+        h('button', { type: 'button', class: 'rw-kb', onClick: () => cardEls[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' }) },
+          ...ends.map((r) => h('span', { class: 'rw-ke' }, badge(r), h('span', {}, r)))))) ) : null;
+      const rose = m?.wind ? h('div', { class: 'rw-rose' }, windRose(m, strips, mark, numOf, endSt), h('small', {}, windTxt(m)), key) : null;
       return panel('', h('div', { class: 'stack' },
         h('div', { class: 'rw-head' },
           h('div', { class: 'stack' },
