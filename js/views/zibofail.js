@@ -5,7 +5,7 @@ import { lang } from '../i18n.js';
 import { xpInfo, xpList, xpSocket } from '../xpapi.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
-const FAIL = ['Fallo', 'Fail'], LEAK = ['Fuga', 'Leak'];
+const FAIL = ['Fallo', 'Fail'], LEAK = ['Fuga', 'Leak'], OK = ['OK', 'OK'], DEPRESS = ['Despresurizar', 'Depress'], NONE = ['Ninguna', 'None'];
 
 // Cada categoría es una lista del Zibo. Los fallos van numerados en el mismo orden que en el iPad del Zibo: el primero es la posición 0, y así seguido.
 // Cada grupo trae [español, inglés] y sus fallos [español, inglés, etiqueta del 1 (por defecto Fallo)].
@@ -29,7 +29,7 @@ const RAW = [
     g('Sistemas GPS', 'GPS systems', ['Señal GPS (interferencia)', 'GPS signal (jamming)'], ['GPS izquierdo', 'GPS L'], ['GPS derecho', 'GPS R']),
   ] },
   { id: 'pres', es: 'Presurización', en: 'Pressurisation', ref: 'laminar/B738/failure/pressurisation', groups: [
-    g('Sistema de presurización', 'Pressurization system', ['Despresurización rápida', 'Rapid depressurization'], ['Despresurización lenta', 'Slow depressurization'], ['Válvula de salida (outflow)', 'Outflow valve'],
+    g('Sistema de presurización', 'Pressurization system', ['Despresurización rápida', 'Rapid depressurization', DEPRESS, NONE], ['Despresurización lenta', 'Slow depressurization', DEPRESS, NONE], ['Válvula de salida (outflow)', 'Outflow valve'],
       ['Válvula del pack izquierdo', 'L pack valve'], ['Válvula del pack derecho', 'R pack valve'], ['Válvula de aislamiento', 'Isolation valve'], ['Unidad de presurización principal', 'PRI pressurization unit'], ['Unidad de presurización alterna', 'ALT pressurization unit']),
     g('Sistema de sangrado (bleed)', 'Bleed system', ['Válvula de sangrado del motor 1', 'Engine 1 bleed valve'], ['Válvula de sangrado del motor 2', 'Engine 2 bleed valve'], ['Válvula de sangrado del APU', 'APU bleed valve'],
       ['Válvula de alta etapa del motor 1', 'Engine 1 high stage valve'], ['Válvula de alta etapa del motor 2', 'Engine 2 high stage valve'], ['Válvula precooler del motor 1', 'Engine 1 precooler valve'], ['Válvula precooler del motor 2', 'Engine 2 precooler valve'], ['Presurización del APU', 'APU pressurization']),
@@ -45,7 +45,7 @@ const RAW = [
   ] },
 ];
 // Numera cada fallo según su lugar en la lista.
-export const CATS = RAW.map((c) => { let n = 0; return { ...c, groups: c.groups.map((gr) => ({ ...gr, items: gr.items.map(([es, en, bad]) => ({ i: n++, es, en, bad: bad || FAIL })) })) }; });
+export const CATS = RAW.map((c) => { let n = 0; return { ...c, groups: c.groups.map((gr) => ({ ...gr, items: gr.items.map(([es, en, bad, ok]) => ({ i: n++, es, en, bad: bad || FAIL, ok: ok || OK })) })) }; });
 
 export function buildZiboFailures() {
   const root = h('div', { class: 'stack zf' });
@@ -94,7 +94,7 @@ export function buildZiboFailures() {
     for (const g of cat.groups) {
       const box = h('div', { class: 'panel' }, h('div', { class: 'panel-b stack' }, h('h3', {}, T(g.es, g.en))));
       for (const it of g.items) {
-        const opts = [[0, T('OK', 'OK')], [1, T(...it.bad)], [2, T('Aleatorio', 'Random')]];
+        const opts = [[0, T(...it.ok)], [1, T(...it.bad)], [2, T('Aleatorio', 'Random')]];
         const btns = opts.map(([v, label]) => h('button', { type: 'button', class: `zf-b v${v}`, onClick: () => put(cat, it.i, v) }, label));
         rows.push({ it, btns });
         box.firstChild.append(h('div', { class: 'zf-row' }, h('span', { class: 'zf-n' }, T(it.es, it.en)), h('div', { class: 'zf-seg', role: 'group', 'aria-label': T(it.es, it.en) }, ...btns)));
