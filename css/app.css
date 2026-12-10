@@ -836,7 +836,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-wl tr.plan { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .ok-t { color: var(--ok); font-weight: 700; }
 .fl-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; margin-right: 6px; }
-.fl-tag.plan { background: var(--accent); color: #fff; }
+.fl-tag.t-plan { background: var(--accent); color: #fff; }
 .fl-tag.best { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
 /* niveles */
 .lv-rows { display: grid; gap: 8px; }
@@ -1388,3 +1388,12 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-sign:hover { background: rgba(110,140,200,.35); }
 .opt-sign:focus-visible { outline: 2px solid #3d86ff; outline-offset: 0; }
 .opt-cell.has-sign .opt-in { padding-right: 6.6em; }
+
+/* Flight → Pistas: etiquetas de cada pista y tabla de pistas */
+.rw-tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.rw-tag { font: 700 11.5px/1 var(--font); letter-spacing: .05em; padding: 5px 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); }
+.rw-tag.a { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+.rw-tag.p { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.rw-tag.w { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 60%, transparent); }
+.rw-tag.b { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.fl-rwytbl td.l, .fl-rwytbl th.l { text-align: left; }

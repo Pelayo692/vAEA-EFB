@@ -7,6 +7,8 @@ import { windComponents, runwayHeading } from '../calc.js';
 import { metarSource } from '../wx.js';
 import { loadFlightLive, atisRunwayInfo, atcName } from '../flightlive.js';
 import { sameRwy, atisWeather } from '../atis.js';
+import { loadRunwayDb, matchRunway } from '../rwydb.js';
+import { setPerfPrefill } from '../prefill.js';
 import { getSign, setSign, signKey } from '../signature.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt, moraFt } from '../levels.js';
@@ -23,6 +25,8 @@ export function mount(root, ctx) {
   root.append(view);
 
   let route = null, tod = null, refs = {}, lastNext = -1, live = null, alive = true;
+  let rwydb; // base de pistas (undefined mientras carga, null si no se pudo cargar)
+  loadRunwayDb().then((d) => { rwydb = d || null; if (alive && tabSel === 'pistas') paintTab(); });
 
   const planeSvg = () => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: PLANE }));
 
@@ -712,30 +716,75 @@ export function mount(root, ctx) {
 
   // ── Pistas ─────────────────────────────────────────────────────────────────
   function tabPistas(flight) {
-    const aps = airportsOf(flight), tlr = flight.ofp?.tlr;
+    const T = (es, en) => (lang === 'en' ? en : es);
+    const aps = airportsOf(flight), tlr = flight.ofp?.tlr, o = flight.ofp, tm = o?.times || {};
+    // NOTAMs de cierre de pista vigentes durante el vuelo
+    const closed = o ? activeNotams(o.notams || [], tm.estOut ?? tm.schedOut ?? null, tm.estIn ?? tm.schedIn ?? null).map((n) => ({ n, c: classifyNotam(n) })).filter((x) => x.c.kind === 'rwy') : [];
     const cards = aps.map((ap) => {
       const m = wxCard(ap), info = rwyInfo(ap), plan = ap.a?.rwy || '';
       const t = ap.role === 'dep' ? tlr?.takeoff : ap.role === 'arr' ? tlr?.landing : null;
-      const shown = [...new Set([...(info?.list || []), ...(plan ? [plan] : [])])];
-      const others = info ? (ap.role === 'dep' ? info.rw.arr : info.rw.dep) : [];
-      const rows = shown.map((r) => {
-        const c = comps(m, r), tr = t?.runways?.find((x) => sameRwy(x.ident, r));
-        return h('tr', {}, h('td', { class: 'l' }, h('span', { class: `fl-rwy${info?.list?.some((x) => sameRwy(x, r)) ? ' on' : ''}${plan && sameRwy(plan, r) ? ' plan' : ''}` }, r)),
-          h('td', {}, c ? (c.head >= 0 ? `+${fmtNum(c.head)}` : `−${fmtNum(-c.head)}`) : '–'), h('td', { class: c && c.gustCross > 25 ? 'bad-t' : c && c.gustCross > 15 ? 'warn-t' : '' }, c ? `${fmtNum(c.cross)} ${c.side === 'R' ? 'D' : 'I'}` : '–'),
-          h('td', {}, tr?.lengthFt ? `${fmtNum(tr.lengthFt)} ft` : '–'),
-          ap.role === 'dep' ? h('td', {}, tr?.v1 ? `${tr.v1}/${tr.vr}/${tr.v2}` : '–') : null);
+      const db = rwydb?.[ap.icao] || null;
+      const atis = (r) => !!info?.list?.some((x) => sameRwy(x, r));
+      const isPlan = (r) => !!plan && (sameRwy(plan, r) || matchRunway([r], plan) === r);
+      const idents = db ? Object.keys(db).sort((x, y) => x.localeCompare(y, 'en', { numeric: true }))
+        : [...new Set([...(info?.list || []), ...(plan ? [plan] : [])])];
+      const closedOf = (r) => closed.find((x) => x.n.icao === ap.icao && x.c.rwys.some((z) => sameRwy(z, r)));
+      // Mejor pista por viento: la de más viento de cara (a igualdad, menos cruzado). Con viento flojo o variable no hay preferencia.
+      const calm = !m?.wind || m.wind.vrb || m.wind.spd < 3;
+      let best = null;
+      if (!calm) idents.forEach((r) => { const c = comps(m, r); if (c && c.head > 0 && !closedOf(r) && (!best || c.head > best.c.head + 0.5 || (Math.abs(c.head - best.c.head) <= 0.5 && c.cross < best.c.cross))) best = { r, c }; });
+      const goKind = ap.role === 'dep' ? 'takeoff' : 'dispatch';
+      const go = (r) => h('button', { class: 'btn small', type: 'button', onClick: () => {
+        setPerfPrefill({ kind: goKind, icao: ap.icao, rwy: r, wind: m?.wind || null, qnh_hpa: m?.qnh_hpa ?? null, temp: m?.temp ?? null });
+        ctx.go('calculos');
+      } }, goKind === 'takeoff' ? T('Despegue', 'Takeoff') : T('Aterrizaje', 'Landing'));
+      const tags = (r) => {
+        const x = closedOf(r);
+        return h('span', { class: 'rw-tags' },
+          atis(r) ? h('span', { class: 'rw-tag a' }, 'ATIS') : null,
+          isPlan(r) ? h('span', { class: 'rw-tag p' }, T('PLAN', 'PLAN')) : null,
+          best?.r === r ? h('span', { class: 'rw-tag w', title: T('La de más viento de cara', 'The one with the most headwind') }, T('VIENTO', 'WIND')) : null,
+          x ? h('span', { class: 'rw-tag b', title: brief(x.n, 140) }, T('NOTAM: CERRADA', 'NOTAM: CLOSED')) : null);
+      };
+      const rows = idents.map((r) => {
+        const c = comps(m, r), d = db?.[r], tr = t?.runways?.find((x) => sameRwy(x.ident, r));
+        const sl = d && Number.isFinite(d.slope) ? (d.slope > 0 ? '+' : d.slope < 0 ? '−' : '') + fmtNum(Math.abs(d.slope), 2) : '–';
+        return h('tr', {}, h('td', { class: 'l' }, h('span', { class: `fl-rwy${atis(r) ? ' on' : ''}${isPlan(r) ? ' plan' : ''}` }, r)),
+          h('td', {}, c ? (c.head >= 0 ? `+${fmtNum(c.head)}` : `−${fmtNum(-c.head)}`) : '–'),
+          h('td', { class: c && c.gustCross > 25 ? 'bad-t' : c && c.gustCross > 15 ? 'warn-t' : '' }, c ? `${fmtNum(c.cross)} ${c.side === 'R' ? 'D' : 'I'}` : '–'),
+          h('td', {}, d ? fmtNum(d.tora) : tr?.lengthFt ? fmtNum(Math.round(tr.lengthFt * 0.3048)) : '–'),
+          h('td', {}, d ? fmtNum(d.lda) : '–'),
+          h('td', {}, sl),
+          ap.role === 'dep' ? h('td', {}, tr?.v1 ? `${tr.v1}/${tr.vr}/${tr.v2}` : '–') : null,
+          h('td', { class: 'l' }, tags(r)),
+          h('td', {}, go(r)));
       });
+      // Intersecciones de salida de la pista en uso (ATIS o plan; si no hay, la de mejor viento)
+      const inUse = idents.filter((r) => atis(r) || isPlan(r));
+      const intxFor = ap.role === 'dep' && db ? (inUse.length ? inUse : best ? [best.r] : []).filter((r) => db[r]?.intx?.length) : [];
+      const intx = intxFor.map((r) => {
+        const d = db[r], list = [...d.intx].sort((x, y) => y.tora - x.tora || x.id.localeCompare(y.id, 'en', { numeric: true }));
+        const hd = [T('Intersección', 'Intersection'), 'TORA m', T('Se pierde m', 'Lost m')].map((x, i) => h('th', { class: i ? '' : 'l' }, x));
+        const full = h('tr', {}, h('td', { class: 'l' }, T('Pista completa', 'Full length')), h('td', {}, fmtNum(d.tora)), h('td', {}, '0'));
+        const body = list.map((x) => h('tr', {}, h('td', { class: 'l' }, x.id), h('td', {}, fmtNum(x.tora)), h('td', {}, fmtNum(Math.max(0, d.tora - x.tora)))));
+        return h('details', { class: 'wx-det' },
+          h('summary', {}, T(`Intersecciones, pista ${r} (${list.length})`, `Runway ${r} intersections (${list.length})`)),
+          h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-rwytbl' }, h('thead', {}, h('tr', {}, hd)), h('tbody', {}, full, ...body))));
+      });
+      const heads = [T('Pista', 'Runway'), T('Cara/cola kt', 'Head/tail kt'), T('Cruzado kt', 'Crosswind kt'), 'TORA m', 'LDA m', T('Pend. %', 'Slope %'), ap.role === 'dep' ? 'V1/VR/V2' : null, '', ''].filter((x) => x !== null);
       return panel('', h('div', { class: 'stack' },
         h('div', { class: 'row between' }, h('div', { class: 'row' }, h('b', { class: 'fl-icao sm' }, ap.icao), h('small', { class: 'muted' }, ap.label)), m ? h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]) : null),
         rwyBlock(ap, { big: true }),
-        others.length ? h('div', { class: 'muted' }, `${ap.role === 'dep' ? 'Llegadas' : 'Salidas'} en este aeropuerto: ${others.join(', ')}`) : null,
-        m ? h('div', { class: 'muted' }, `Viento ${windTxt(m)}${m.qnh_hpa !== null ? ` · QNH ${fmtPressure(m.qnh_hpa)}` : ''}`) : null,
-        rows.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ['Pista', 'Cara/cola kt', 'Cruzado kt', 'Longitud', ap.role === 'dep' ? 'V1/VR/V2' : null].filter(Boolean).map((x) => h('th', {}, x)))), h('tbody', {}, rows))) : null,
-        t?.plannedWeight ? h('div', { class: 'muted' }, `Cálculo de SimBrief con ${fmtWeight(t.plannedWeight, flight.ofp.units)}${t.runways?.[0]?.flaps ? ` · flaps ${t.runways[0].flaps}` : ''}`) : null));
+        m ? h('div', { class: 'muted' }, `${T('Viento', 'Wind')} ${windTxt(m)}${m.qnh_hpa !== null ? ` · QNH ${fmtPressure(m.qnh_hpa)}` : ''}${m.src ? ` · ${m.src}` : ''}`) : null,
+        rows.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-rwytbl' }, h('thead', {}, h('tr', {}, heads.map((x, i) => h('th', { class: i === 0 || x === '' && i === heads.length - 2 ? 'l' : '' }, x)))), h('tbody', {}, rows))) : null,
+        rwydb && !db ? h('small', { class: 'muted' }, T('Faltan los datos de pistas de este aeropuerto. Se muestran las pistas del ATIS o del plan.', 'This airport is not in the runway database: only the ATIS and planned runways are shown.')) : null,
+        calm && m ? h('small', { class: 'muted' }, T('Viento flojo o variable: ninguna pista tiene preferencia por viento.', 'Light or variable wind: no runway is preferred for wind.')) : null,
+        ...intx,
+        t?.plannedWeight ? h('div', { class: 'muted' }, T(`Cálculo de SimBrief con ${fmtWeight(t.plannedWeight, flight.ofp.units)}${t.runways?.[0]?.flaps ? ` · flaps ${t.runways[0].flaps}` : ''}`, `SimBrief calculation at ${fmtWeight(t.plannedWeight, flight.ofp.units)}${t.runways?.[0]?.flaps ? ` · flaps ${t.runways[0].flaps}` : ''}`)) : null));
     });
     return h('div', { class: 'stack' },
-      note('Las pistas activas salen del ATIS de VATSIM cuando hay uno conectado: de salida en el origen y de llegada en el destino y el alternativo. Si no hay ATIS verás la pista de tu plan.'),
-      h('div', { class: 'grid two' }, ...cards));
+      note(T('Etiquetas: ATIS = pista en uso según VATSIM; PLAN = pista del plan; VIENTO = pista con más viento de cara. El botón abre Performance ya rellenado con esa pista y su tiempo.', 'ATIS: runway in use according to the VATSIM ATIS. PLAN: the one in your plan. WIND: the one with the most headwind from the METAR or ATIS. The button opens Performance with that runway and the weather already filled in.')),
+      ...cards);
   }
 
   // ── Tiempo ─────────────────────────────────────────────────────────────────

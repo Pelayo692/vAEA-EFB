@@ -11,6 +11,7 @@ import { checkTakeoff } from '../limits.js';
 import { lookupProcedures, onProcedureDb } from '../procdb.js';
 import { loadPerfDb, importPerfFile, onPerfDb, perfMeta, getFcom } from '../perfdb.js';
 import { computeTakeoff, computeLanding, vref40, rwycc } from '../opt.js';
+import { peekPerfPrefill, forgetPerfPrefill } from '../prefill.js';
 
 let procOff = null; // suscripción a la base de procedimientos de la pantalla de despegue visible
 let RWY = null; // base de pistas cargada por el piloto (rwydb.js)
@@ -105,7 +106,7 @@ export function mount(root, ctx) {
   const { store } = ctx;
   const view = h('div', { class: 'view' });
   root.append(view);
-  let active = 'takeoff';
+  let active = peekPerfPrefill()?.kind || 'takeoff'; // desde Flight → Pistas se puede abrir ya en despegue o en aterrizaje
   let alive = true;
   let ready = false;
   const body = h('div', {});
@@ -123,7 +124,7 @@ export function mount(root, ctx) {
   };
   const bar = h('nav', { class: 'opt-tabs', role: 'tablist' }, TABS.map(([id, label]) => h('button', {
     type: 'button', role: 'tab', disabled: id === 'wb', title: id === 'wb' ? T('Pendiente', 'Coming soon') : null, dataset: { id }, 'aria-selected': String(id === active),
-    onClick: () => { active = id; [...bar.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id))); draw(); },
+    onClick: () => { forgetPerfPrefill(); active = id; [...bar.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.id === id))); draw(); },
   }, label)));
   view.append(h('div', { class: 'opt' }, body, bar));
   loadRunwayDb().then((d) => { RWY = d; ready = true; if (alive) draw(); });
@@ -131,7 +132,7 @@ export function mount(root, ctx) {
   const offPerf = onPerfDb(() => { if (alive) draw(); });
   const offDb = onRunwayDb(async () => { RWY = await loadRunwayDb(); ready = true; if (alive) draw(); });
   const off = store.subscribe((_s, k) => { if (k.includes('flight')) draw(); });
-  return () => { alive = false; off(); offDb(); offPerf(); procOff?.(); procOff = null; };
+  return () => { alive = false; forgetPerfPrefill(); off(); offDb(); offPerf(); procOff?.(); procOff = null; };
 }
 
 // ───── base de pistas ─────
@@ -176,15 +177,19 @@ function shell(flight, kind, cols, resultEl, toolbarExtra) {
     resultEl);
 }
 
+/** Pone viento, QNH y temperatura de un METAR ya leído en las casillas (en las unidades elegidas). */
+function fillWx(I, m) {
+  if (m.wind) I.wind.value = windText({ dir: m.wind.vrb ? NaN : m.wind.dir, spd: m.wind.spd, gust: m.wind.gust || 0 });
+  if (m.qnh_hpa !== null && m.qnh_hpa !== undefined) I.qnh.value = hpaOut(m.qnh_hpa);
+  if (m.temp !== null && m.temp !== undefined) I.oat.value = UNITS.temp === 'f' ? round(C.conv.cToF(m.temp), 1) : m.temp;
+}
+
 async function metarInto(icao, I, apply) {
   if (!icao) { toast(T('Escribe un aeropuerto (ICAO) primero', 'Type an airport (ICAO) first'), 'error'); return; }
   try {
     const raw = (await fetchMetars([icao], true))[icao];
     if (!raw) { toast(T(`Sin METAR de ${icao}`, `No METAR for ${icao}`), 'error'); return; }
-    const m = parseMetar(raw);
-    if (m.wind) I.wind.value = windText({ dir: m.wind.vrb ? NaN : m.wind.dir, spd: m.wind.spd, gust: m.wind.gust || 0 });
-    if (m.qnh_hpa !== null) I.qnh.value = hpaOut(m.qnh_hpa);
-    if (m.temp !== null) I.oat.value = UNITS.temp === 'f' ? round(C.conv.cToF(m.temp), 1) : m.temp;
+    fillWx(I, parseMetar(raw));
     apply(); toast(T(`Datos del METAR de ${icao} aplicados`, `${icao} METAR data applied`), 'ok');
   } catch { toast(T('No se pudo descargar el METAR', 'Could not download the METAR'), 'error'); }
 }
@@ -427,6 +432,12 @@ function takeoffScreen(flight, settings) {
     metar: () => metarInto(icao(), I, onAny),
   });
   calcEl = screen.querySelector('.opt-calcbtn'); calcEl.classList.add('stale');
+  const pf = peekPerfPrefill(); // aeropuerto, pista y tiempo que deja Flight → Pistas
+  if (pf?.kind === 'takeoff' && pf.icao) {
+    I.arpt.value = pf.icao; I.arpt.dispatchEvent(new Event('change'));
+    if (pf.rwy) I.rwy.value = pf.rwy;
+    fillWx(I, pf); refreshRunway(); updProc(); onAny();
+  }
   return h('div', {}, screen, notes);
 }
 
@@ -505,6 +516,12 @@ function landingScreen(flight, settings, enroute) {
   const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('COND', S.cond), row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)), row('OAT', cell(I.oat, unitBtn('temp', I), oatSub, signBtn(I.oat))), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/B', S.ab), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
   const col3 = h('div', { class: 'opt-col' }, row('LDW', cell(I.w, u.toUpperCase())), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
+  const pf = peekPerfPrefill();
+  if (pf?.kind === (enroute ? 'enroute' : 'dispatch') && pf.icao) {
+    I.arpt.value = pf.icao; I.arpt.dispatchEvent(new Event('change'));
+    if (pf.rwy) I.rwy.value = pf.rwy;
+    fillWx(I, pf);
+  }
   applyDbL();
   updWind(); calc();
   return h('div', {}, shell(flight, 'landing', [col1, col2, col3], res, {
