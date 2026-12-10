@@ -754,13 +754,21 @@ export function mount(root, ctx) {
     const g = [svg('circle', { cx: c, cy: c, r: R, class: 'rw-ring' })];
     for (let d = 0; d < 360; d += 10) { const k = d % 90 === 0 ? 10 : d % 30 === 0 ? 7 : 4, [x1, y1] = rot(d, R), [x2, y2] = rot(d, R - k); g.push(svg('line', { x1, y1, x2, y2, class: d % 90 === 0 ? 'rw-tk maj' : 'rw-tk' })); }
     ['N', 'E', 'S', 'W'].forEach((t, i) => { const [x, y] = rot(i * 90, R + 12); g.push(svg('text', { x, y: y + 4, 'text-anchor': 'middle', class: 'rw-cd' }, t)); });
-    // Primero las normales, luego las cerradas y al final las que están en uso, para que no se tapen entre sí (06L y 06R tienen el mismo rumbo)
-    const rank = (st) => (st.use ? 2 : st.shut ? 1 : 0);
-    [...strips].sort((x, y) => rank(mark(x)) - rank(mark(y))).forEach((ends) => {
-      const hdg = runwayHeading(ends[0]); if (hdg === null) return;
-      const st = mark(ends), [x1, y1] = rot(hdg, 58), [x2, y2] = rot(hdg + 180, 58);
-      g.push(svg('line', { x1, y1, x2, y2, class: `rw-sl${st.use ? ' use' : ''}${st.shut && !st.use ? ' shut' : ''}` }));
+    // Cada pista lleva su número (el mismo de la tarjeta). Las paralelas (06L y 06R) se separan a un lado y otro para que no se tapen.
+    const info = strips.map((ends, i) => ({ ends, n: i + 1, hdg: runwayHeading(ends[0]), st: mark(ends), off: 0 }));
+    const group = {};
+    info.forEach((x) => { if (x.hdg !== null) (group[x.hdg] = group[x.hdg] || []).push(x); });
+    const sideOf = (x) => ({ L: 0, C: 1, R: 2 }[/[LRC]$/i.exec(x.ends[0])?.[0]?.toUpperCase()] ?? 1);
+    Object.values(group).forEach((g) => { if (g.length > 1) g.sort((x, y) => sideOf(x) - sideOf(y)).forEach((x, i) => { x.off = (i - (g.length - 1) / 2) * 17; }); });
+    const rank = (x) => (x.st.use ? 2 : x.st.shut ? 1 : 0), badges = [];
+    [...info].sort((x, y) => rank(x) - rank(y)).forEach((x) => {
+      if (x.hdg === null) return;
+      const dx = Math.cos((x.hdg * Math.PI) / 180) * x.off, dy = Math.sin((x.hdg * Math.PI) / 180) * x.off;
+      const [x1, y1] = rot(x.hdg, 56), [x2, y2] = rot(x.hdg + 180, 56), cls = x.st.use ? ' use' : x.st.shut ? ' shut' : '';
+      g.push(svg('line', { x1: x1 + dx, y1: y1 + dy, x2: x2 + dx, y2: y2 + dy, class: `rw-sl${cls}` }));
+      badges.push(...[[x1, y1], [x2, y2]].map(([bx, by]) => svg('g', { class: `rw-bd${cls}` }, svg('circle', { cx: bx + dx, cy: by + dy, r: 8.5 }), svg('text', { x: bx + dx, y: by + dy + 3.6, 'text-anchor': 'middle' }, String(x.n)))));
     });
+    g.push(...badges);
     const w = m?.wind;
     if (w && !w.vrb && w.dir !== null && w.dir !== undefined) {
       g.push(svg('g', { transform: `rotate(${w.dir} ${c} ${c})` }, svg('line', { x1: c, y1: c - (R - 12), x2: c, y2: c - 40, class: 'rw-wa' }), svg('polygon', { points: `${c},${c - 27} ${c - 7},${c - 41} ${c + 7},${c - 41}`, class: 'rw-wh' })));
@@ -831,16 +839,23 @@ export function mount(root, ctx) {
           intx, go(r));
       };
 
-      const stripCard = (ends) => {
+      const stripCard = (ends, i) => {
         const st = mark(ends), len = Math.max(0, ...ends.map((r) => toraOf(r) || 0)), frac = longest && len ? Math.max(0.5, Math.min(1, len / longest)) : 0.85;
         const num = (r, side) => h('b', { class: `rw-n ${side}${atis(r) || isPlan(r) ? ' on' : ''}` }, r);
         const bar = h('div', { class: 'rw-bar', style: { width: `${Math.round(frac * 100)}%` } }, num(ends[0], 'l'), h('span', { class: 'rw-len' }, len ? `${fmtNum(len)} m` : ''), ends[1] ? num(ends[1], 'r') : h('span', {}));
         return h('article', { class: `rw-strip${st.use ? ' use' : ''}${st.shut ? ' shut' : ''}` },
+          m?.wind ? h('span', { class: `rw-badge${st.use ? ' use' : st.shut ? ' shut' : ''}`, title: T('Mismo número que en la rosa de vientos', 'Same number as on the wind rose') }, String(i + 1)) : null,
           h('div', { class: 'rw-track' }, bar), h('div', { class: `rw-ends${ends.length > 1 ? ' two' : ''}` }, ...ends.map(endBlock)));
       };
 
       const fact = (label, val) => (val ? h('div', { class: 'rw-wf' }, h('small', {}, label), h('b', {}, val)) : null);
-      const rose = m?.wind ? h('div', { class: 'rw-rose' }, windRose(m, strips, mark), h('small', {}, windTxt(m))) : null;
+      const cardEls = strips.map(stripCard);
+      const key = strips.length > 1 ? h('ol', { class: 'rw-key' }, ...strips.map((ends, i) => {
+        const st = mark(ends);
+        return h('li', {}, h('button', { type: 'button', class: 'rw-kb', onClick: () => cardEls[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' }) },
+          h('span', { class: `rw-badge${st.use ? ' use' : st.shut ? ' shut' : ''}` }, String(i + 1)), h('span', {}, ends.join(' / '))));
+      })) : null;
+      const rose = m?.wind ? h('div', { class: 'rw-rose' }, windRose(m, strips, mark), h('small', {}, windTxt(m)), key) : null;
       return panel('', h('div', { class: 'stack' },
         h('div', { class: 'rw-head' },
           h('div', { class: 'stack' },
@@ -848,7 +863,7 @@ export function mount(root, ctx) {
             m ? h('div', { class: 'rw-wx' }, fact(T('Viento', 'Wind'), windTxt(m)), fact('QNH', m.qnh_hpa !== null && m.qnh_hpa !== undefined ? fmtPressure(m.qnh_hpa) : null), fact(T('Temperatura', 'Temperature'), m.temp !== null && m.temp !== undefined ? `${m.temp} °C` : null), fact(T('Fuente', 'Source'), m.src || null)) : null,
             rwyBlock(ap, { big: true })),
           rose),
-        strips.length ? h('div', { class: 'rw-grid' }, ...strips.map(stripCard)) : null,
+        strips.length ? h('div', { class: 'rw-grid' }, ...cardEls) : null,
         rwydb && !db ? h('small', { class: 'muted' }, T('Faltan los datos de pistas de este aeropuerto. Se muestran las pistas del ATIS o del plan.', 'This airport is not in the runway database: only the ATIS and planned runways are shown.')) : null,
         t?.plannedWeight ? h('div', { class: 'muted' }, T(`Cálculo de SimBrief con ${fmtWeight(t.plannedWeight, flight.ofp.units)}${t.runways?.[0]?.flaps ? ` · flaps ${t.runways[0].flaps}` : ''}`, `SimBrief calculation at ${fmtWeight(t.plannedWeight, flight.ofp.units)}${t.runways?.[0]?.flaps ? ` · flaps ${t.runways[0].flaps}` : ''}`)) : null));
     });

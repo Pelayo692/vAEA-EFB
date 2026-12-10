@@ -1502,3 +1502,17 @@ main.opening { animation: app-open .22s var(--ease); }
 .fl-skey .k { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
 .fl-skey .k.lv { background: var(--accent); } .fl-skey .k.al { background: #9a8cf0; } .fl-skey .k.rs { background: #e5484d; }
 .fl-skey .k.gh { border: 1px solid var(--muted); }
+
+/* Pistas: números que unen la rosa, la lista y las tarjetas */
+.rw-bd circle { fill: var(--muted); stroke: var(--surface-2); stroke-width: 2; }
+.rw-bd text { fill: var(--surface); font: 700 10.5px var(--font); }
+.rw-bd.use circle { fill: var(--accent); } .rw-bd.use text { fill: var(--accent-ink); }
+.rw-bd.shut circle { fill: var(--bad); } .rw-bd.shut text { fill: #fff; }
+.rw-badge { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--muted); color: var(--surface); font: 700 14px/1 var(--font); }
+.rw-badge.use { background: var(--accent); color: var(--accent-ink); }
+.rw-badge.shut { background: var(--bad); color: #fff; }
+.rw-strip { position: relative; }
+.rw-strip > .rw-badge { position: absolute; top: -10px; left: -10px; width: 32px; height: 32px; font-size: 17px; border: 3px solid var(--surface); z-index: 2; }
+.rw-key { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; width: 192px; }
+.rw-kb { display: flex; align-items: center; gap: 9px; width: 100%; padding: 4px 6px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: 600 15px var(--font); cursor: pointer; text-align: left; }
+.rw-kb:hover { background: var(--surface-2); }
