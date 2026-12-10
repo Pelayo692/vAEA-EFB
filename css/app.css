@@ -1755,6 +1755,14 @@ main.opening { animation: app-open .22s var(--ease); }
 .xp-val { font: 600 13px var(--mono); width: 100%; }
 .xp-val.sent { outline: 2px solid var(--ok); }
 .xp-ch { display: flex; gap: 8px; align-items: center; font: 600 13px var(--mono); flex-wrap: wrap; }
+.zf-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 6px 0; }
+.zf-n { font-weight: 600; }
+.zf-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface-2); }
+.zf-b { padding: 8px 16px; border: 0; background: transparent; color: var(--text); font: 600 14px var(--font, inherit); cursor: pointer; min-width: 78px; }
+.zf-b + .zf-b { border-left: 1px solid var(--line); }
+.zf-b.on.v0 { background: var(--ok, #1f9d62); color: #fff; }
+.zf-b.on.v1 { background: var(--bad, #e5484d); color: #fff; }
+.zf-b.on.v2 { background: var(--warn, #d98a00); color: #fff; }
 .xp-item { display: grid; gap: 6px; }
 .xp-elems { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .xp-el { display: grid; gap: 0; padding: 3px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; font: 600 12px var(--mono); text-align: center; }

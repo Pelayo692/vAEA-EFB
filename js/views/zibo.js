@@ -5,11 +5,12 @@ import { getSign } from '../signature.js';
 import { openBriefing } from './flight.js';
 import { buildGround } from './ground.js';
 import { buildXpExplorer } from './xpexplorer.js';
+import { buildZiboFailures } from './zibofail.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 
 // Ground necesita un vuelo con el briefing firmado (cuarto valor); el explorador de X-Plane no.
-const SECTIONS = [['ground', 'Ground', (flight) => buildGround(flight), true], ['xplane', 'X-Plane', () => buildXpExplorer(), false]];
+const SECTIONS = [['ground', 'Ground', (flight) => buildGround(flight), true], ['fails', T('Fallos', 'Failures'), () => buildZiboFailures(), false], ['xplane', 'X-Plane', () => buildXpExplorer(), false]];
 let sel = 'ground';
 
 export function mount(root, ctx) {
