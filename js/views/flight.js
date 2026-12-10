@@ -104,9 +104,19 @@ export function mount(root, ctx) {
     const c = windComponents(w.dir, w.gust || w.spd, hdg), s = windComponents(w.dir, w.spd, hdg);
     return { head: s.head, cross: Math.abs(s.cross), side: s.side, gustCross: Math.abs(c.cross), gustHead: c.head };
   };
-  const compsEl = (c) => (c ? h('span', { class: 'fl-comp' },
-    h('span', { class: c.head < -2 ? 'bad-t' : '' }, c.head >= 0 ? `Cara ${fmtNum(c.head)} kt` : `Cola ${fmtNum(-c.head)} kt`),
-    h('span', { class: c.gustCross > 25 ? 'bad-t' : c.gustCross > 15 ? 'warn-t' : '' }, `Cruzado ${fmtNum(c.cross)} kt ${c.side === 'R' ? 'der.' : 'izq.'}`)) : null);
+  /** Viento sobre una pista en letras y sin signos: H cara, T cola; I D (L R en inglés) para el cruzado. */
+  const wChips = (c) => {
+    if (!c) return [];
+    const en = lang === 'en', hd = Math.round(Math.abs(c.head)), xw = Math.round(c.cross), tail = c.head < -0.5;
+    const hcls = tail ? (hd >= 10 ? 'bad' : hd > 2 ? 'warn' : '') : 'ok';
+    const xcls = c.gustCross > 25 ? 'bad' : c.gustCross > 15 ? 'warn' : '';
+    const side = c.side === 'R' ? (en ? 'R' : 'D') : (en ? 'L' : 'I');
+    return [
+      h('span', { class: `rw-c ${hcls}`, title: tail ? (en ? 'Tailwind' : 'Viento de cola') : (en ? 'Headwind' : 'Viento de cara') }, h('b', {}, tail ? 'T' : 'H'), String(hd)),
+      h('span', { class: `rw-c ${xcls}`, title: c.side === 'R' ? (en ? 'Crosswind, right' : 'Cruzado, derecha') : (en ? 'Crosswind, left' : 'Cruzado, izquierda') }, h('b', {}, side), String(xw)),
+    ];
+  };
+  const compsEl = (c) => (c ? h('span', { class: 'fl-comp' }, ...wChips(c)) : null);
 
   /** Pistas de un aeropuerto: las activas según el ATIS (si hay) y la planificada. */
   function rwyBlock(ap, { big = false } = {}) {
@@ -577,10 +587,10 @@ export function mount(root, ctx) {
 
   // ── Plan ───────────────────────────────────────────────────────────────────
   // ── Plan: Navlog, Combustible y Ruta ───────────────────────────────────────
-  let planSub = 'navlog', fuelUnitK = true;
+  let planSub = 'fuel', fuelUnitK = true;
   function tabPlan(flight) {
     const o = flight.ofp, has = (o?.navlog?.length || 0) > 1;
-    const subs = [['navlog', 'Navlog'], ['fuel', 'Combustible'], ['ruta', 'Ruta y reservas']].filter(([k]) => has || k === 'ruta');
+    const subs = [['fuel', 'Combustible'], ['navlog', 'Navlog'], ['ruta', 'Ruta y reservas']].filter(([k]) => has || k === 'ruta');
     if (!subs.some(([k]) => k === planSub)) planSub = subs[0][0];
     const body = h('div', { class: 'stack' });
     const nav = h('nav', { class: 'fl-sub', 'aria-label': 'Secciones del plan' });
@@ -665,57 +675,100 @@ export function mount(root, ctx) {
     return h('div', { class: 'stack' }, top, wts, fuelChart(o, v, unit));
   }
 
-  /** Combustible a bordo como el nivel de un depósito: lo que queda a lo largo de la ruta, la franja intocable (mínimo con desvío) y lo que cuesta cada fase. */
+  /**
+   * Combustible a lo largo de la ruta como una escalera de celdas: cada columna es un tramo de la ruta y cada celda una cantidad fija de combustible.
+   * Abajo, las celdas rojas (reserva final) y moradas (alternativa) son lo que no se toca; encima, el combustible libre; las celdas vacías son lo ya gastado.
+   */
   function fuelChart(o, v, unit) {
+    const T = (es, en) => (lang === 'en' ? en : es);
     const pts = []; let cum = 0;
     for (const f of o.navlog) { cum += f.distLeg || 0; if (f.fuelRem !== null && f.fuelRem !== undefined) pts.push({ x: cum, ident: f.ident, pln: f.fuelRem, min: f.fuelMin, ete: f.eteTotS }); }
     if (pts.length < 3 || !cum) return null;
-    const flat = (o.fuel.alternate || 0) + (o.fuel.reserve || 0);
+    const flatAlt = o.fuel.alternate || 0, flatRes = o.fuel.reserve || 0, flat = flatAlt + flatRes;
     pts.forEach((p) => { p.floor = p.min && p.min > 0 ? p.min : flat; });
-    const W = 800, H = 280, padL = 46, padR = 18, padT = 30, padB = 26;
-    const max = Math.max(...pts.map((p) => p.pln)), step = max > 20000 ? 5000 : max > 8000 ? 2500 : 1000, top = Math.ceil(max / step) * step;
-    const X = (x) => padL + (x / cum) * (W - padL - padR), Y = (y) => padT + (1 - y / top) * (H - padT - padB), base = Y(0);
-    const pl = (arr, key) => arr.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join(' ');
     const first = pts[0], last = pts[pts.length - 1];
-    const area = `${pl(pts, 'pln')} L${X(last.x)} ${base} L${X(first.x)} ${base} Z`;
-    const zone = flat || pts.some((p) => p.min) ? `${pl(pts, 'floor')} L${X(last.x)} ${base} L${X(first.x)} ${base} Z` : '';
-    const grid = []; for (let y = 0; y <= top; y += step) grid.push(svg('g', {}, svg('line', { x1: padL, x2: W - padR, y1: Y(y), y2: Y(y), stroke: 'var(--line)' }), svg('text', { x: padL - 8, y: Y(y) + 4, 'text-anchor': 'end' }, v(y))));
-    const toc = pts.find((p) => /^TOC$/i.test(p.ident)), tod = pts.find((p) => /^TOD$/i.test(p.ident));
-    const marks = [toc && ['TOC', toc], tod && ['TOD', tod]].filter(Boolean).map(([n, p]) => svg('g', {}, svg('line', { x1: X(p.x), x2: X(p.x), y1: padT - 6, y2: base, stroke: 'var(--text)', 'stroke-opacity': .25, 'stroke-dasharray': '2 4' }), svg('text', { x: X(p.x), y: 16, 'text-anchor': 'middle', class: 'ph' }, n)));
-    const defs = svg('defs', {},
-      svg('linearGradient', { id: 'fgrad', x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0%', 'stop-color': 'var(--accent)', 'stop-opacity': .55 }), svg('stop', { offset: '100%', 'stop-color': 'var(--accent)', 'stop-opacity': .08 })),
-      svg('pattern', { id: 'fhatch', width: 8, height: 8, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, svg('rect', { width: 8, height: 8, fill: 'rgba(229,72,77,.16)' }), svg('line', { x1: 0, y1: 0, x2: 0, y2: 8, stroke: 'rgba(229,72,77,.55)', 'stroke-width': 2 })));
-    const cursor = svg('g', { style: 'display:none' }, svg('line', { y1: padT - 8, y2: base, stroke: 'var(--text)', 'stroke-opacity': .5 }), svg('circle', { r: 5.5, fill: 'var(--text)', stroke: 'var(--accent)', 'stroke-width': 3, class: 'c-pln' }));
-    const chart = svg('svg', { class: 'fl-prof fl-fchart', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Nivel de combustible a bordo a lo largo de la ruta' },
-      defs, ...grid, svg('path', { d: area, fill: 'url(#fgrad)' }),
-      ...(zone ? [svg('path', { d: zone, fill: 'url(#fhatch)' }), svg('path', { d: pl(pts, 'floor'), fill: 'none', stroke: 'var(--bad)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' })] : []),
-      svg('path', { d: pl(pts, 'pln'), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-linejoin': 'round' }), ...marks,
-      svg('text', { x: X(first.x) + 8, y: Y(first.pln) - 10, class: 'ends' }, v(first.pln)), svg('text', { x: X(last.x) - 8, y: Y(last.pln) - 10, 'text-anchor': 'end', class: 'ends' }, v(last.pln)),
-      ...(zone ? [svg('text', { x: padL + 8, y: base - 8, class: 'zl' }, 'Intocable: alternativa + reserva final')] : []), cursor);
-    const read = h('div', { class: 'fl-fread' });
-    const idle = () => { cursor.style.display = 'none'; clear(read); read.append(h('span', { class: 'muted' }, 'Pasa el ratón o el dedo por el depósito para ver cuánto queda en cada punto.')); };
-    const show = (p) => {
-      cursor.style.display = ''; const ln = cursor.querySelector('line'); ln.setAttribute('x1', X(p.x)); ln.setAttribute('x2', X(p.x));
-      const cp = cursor.querySelector('.c-pln'); cp.setAttribute('cx', X(p.x)); cp.setAttribute('cy', Y(p.pln));
-      clear(read);
-      read.append(...[h('b', {}, p.ident || '–'), h('span', {}, `${fmtNum(Math.round(cum - p.x))} NM por recorrer`), h('span', {}, 'Queda ', h('b', { class: 'a' }, `${v(p.pln)} ${unit}`)),
-        h('span', {}, 'Libre ', h('b', { class: 'g' }, `${v(Math.max(0, p.pln - p.floor))} ${unit}`)), h('span', {}, 'Intocable ', h('b', { class: 'r' }, `${v(p.floor)} ${unit}`))]);
+    const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
+    const W = narrow ? 440 : 800, N = narrow ? 24 : 40, padL = narrow ? 42 : 48, padR = 8, padT = 30, Hc = narrow ? 190 : 214, padB = 44, H = padT + Hc + padB;
+    const max = Math.max(...pts.map((p) => p.pln)), step = max > 20000 ? 5000 : max > 8000 ? 2500 : 1000, top = Math.ceil(max / step) * step;
+    const R = Math.max(10, Math.min(40, (top / step) * 5)), q = top / R, colW = (W - padL - padR) / N, ch = Hc / R;
+    const lerp = (x, key) => {
+      if (x <= pts[0].x) return pts[0][key];
+      for (let i = 1; i < pts.length; i++) if (x <= pts[i].x) { const a = pts[i - 1], b = pts[i], t = b.x === a.x ? 0 : (x - a.x) / (b.x - a.x); return a[key] + (b[key] - a[key]) * t; }
+      return last[key];
     };
-    const at = (e) => { const r = chart.getBoundingClientRect(), xv = ((e.clientX - r.left) / r.width) * W; let best = pts[0], d = Infinity; for (const p of pts) { const dd = Math.abs(X(p.x) - xv); if (dd < d) { d = dd; best = p; } } show(best); };
+    const cols = Array.from({ length: N }, (_, i) => { const x = ((i + 0.5) / N) * cum; return { i, x, pln: lerp(x, 'pln'), floor: lerp(x, 'floor') }; });
+    const rows = (x) => Math.max(0, Math.min(R, Math.round(x / q)));
+    const X = (nm) => padL + (nm / cum) * (W - padL - padR), Yb = padT + Hc;
+    const cells = [], startRows = rows(first.pln), resRows = rows(flatRes);
+    for (const c of cols) {
+      const lit = rows(c.pln), fl = Math.min(lit, rows(c.floor));
+      for (let j = 0; j < startRows; j++) {
+        const kind = j < Math.min(fl, resRows) ? 'rs' : j < fl ? 'al' : j < lit ? 'lv' : 'gh';
+        const edge = j === lit - 1 ? ' top' : '';
+        cells.push(svg('rect', { x: (padL + c.i * colW + 1).toFixed(1), y: (Yb - (j + 1) * ch + 1).toFixed(1), width: (colW - 2).toFixed(1), height: (ch - 2).toFixed(1), rx: 1.6, class: `c ${kind}${edge}` }));
+      }
+    }
+    const ticks = []; for (let y = 0; y <= top; y += step) ticks.push(svg('g', {}, svg('line', { x1: padL - 5, x2: padL - 1, y1: Yb - (y / top) * Hc, y2: Yb - (y / top) * Hc, class: 'tk' }), svg('text', { x: padL - 8, y: Yb - (y / top) * Hc + 4, 'text-anchor': 'end' }, v(y))));
+    const toc = pts.find((p) => /^TOC$/i.test(p.ident)), tod = pts.find((p) => /^TOD$/i.test(p.ident));
+    const colors = ['#4aa8ff', '#3fdc8a', '#ff9a2e'];
+    const cuts = [first, ...(toc ? [toc] : []), ...(tod ? [tod] : []), last].filter((p, i, a) => a.indexOf(p) === i);
+    const names = toc && tod ? ['Ascenso', 'Crucero', 'Descenso'] : toc ? ['Ascenso', 'Resto'] : tod ? ['Hasta el descenso', 'Descenso'] : ['Vuelo'];
+    const strip = names.map((n, i) => { const a = cuts[i], b = cuts[i + 1]; if (!a || !b) return null; const x1 = X(a.x) + 1, x2 = X(b.x) - 1; return svg('g', {}, svg('rect', { x: x1, y: Yb + 10, width: Math.max(2, x2 - x1), height: 7, rx: 3.5, fill: colors[i % 3] }), svg('text', { x: (x1 + x2) / 2, y: Yb + 33, 'text-anchor': 'middle', class: 'ph' }, n)); }).filter(Boolean);
+    const hl = svg('rect', { y: padT - 4, height: Hc + 8, width: colW, rx: 3, class: 'hl', style: 'display:none' });
+    const chart = svg('svg', { class: 'fl-prof fl-stair', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': T('Combustible por tramos, en celdas', 'Fuel on board along the route, in cells') },
+      hl, ...ticks, ...cells, ...strip,
+      svg('text', { x: padL + 2, y: padT - 12, class: 'ends' }, v(first.pln)), svg('text', { x: W - padR, y: Yb - rows(last.pln) * ch - 10, 'text-anchor': 'end', class: 'ends' }, v(last.pln)));
+    const read = h('div', { class: 'fl-fread' });
+    const idle = () => { hl.style.display = 'none'; clear(read); read.append(h('span', { class: 'muted' }, T('Desliza el dedo o el ratón sobre las columnas: verás lo que queda en cada tramo.', 'Move your finger or the mouse over the columns to see how much is left on each leg.'))); };
+    const show = (c) => {
+      hl.style.display = ''; hl.setAttribute('x', (padL + c.i * colW).toFixed(1));
+      const near = pts.reduce((b, p) => (Math.abs(p.x - c.x) < Math.abs(b.x - c.x) ? p : b), pts[0]);
+      clear(read);
+      read.append(h('b', {}, near.ident || '–'), h('span', {}, T(`${fmtNum(Math.round(cum - c.x))} NM por recorrer`, `${fmtNum(Math.round(cum - c.x))} NM to go`)), h('span', {}, T('Queda ', 'Left '), h('b', { class: 'a' }, `${v(c.pln)} ${unit}`)),
+        h('span', {}, T('Libre ', 'Free '), h('b', { class: 'g' }, `${v(Math.max(0, c.pln - c.floor))} ${unit}`)), h('span', {}, T('Intocable ', 'Untouchable '), h('b', { class: 'r' }, `${v(c.floor)} ${unit}`)));
+    };
+    const at = (e) => { const r = chart.getBoundingClientRect(), xv = ((e.clientX - r.left) / r.width) * W; show(cols[Math.max(0, Math.min(N - 1, Math.floor((xv - padL) / colW)))]); };
     chart.addEventListener('pointermove', at); chart.addEventListener('pointerdown', at); chart.addEventListener('pointerleave', idle);
     idle();
+    const key = h('div', { class: 'fl-skey' },
+      h('span', {}, h('i', { class: 'k lv' }), T('Libre', 'Free')), flatAlt ? h('span', {}, h('i', { class: 'k al' }), T('Alternativa', 'Alternate')) : null, flatRes ? h('span', {}, h('i', { class: 'k rs' }), T('Reserva final', 'Final reserve')) : null, h('span', {}, h('i', { class: 'k gh' }), T('Ya gastado', 'Already burned')),
+      h('span', { class: 'muted' }, T(`1 celda = ${v(q)} ${unit}`, `1 cell = ${v(q)} ${unit}`)));
     // Lo que cuesta cada fase.
-    const idx = (p) => pts.indexOf(p), cutsP = [first, ...(toc ? [toc] : []), ...(tod ? [tod] : []), last].filter((p, i, a) => a.indexOf(p) === i);
-    const names = toc && tod ? ['Ascenso', 'Crucero', 'Descenso'] : toc ? ['Ascenso', 'Resto'] : tod ? ['Hasta el descenso', 'Descenso'] : ['Vuelo'];
-    const colors = ['#4aa8ff', '#3fdc8a', '#ff9a2e'];
-    const tripBurn = Math.max(1, first.pln - last.pln);
-    const phases = names.map((n, i) => { const a = cutsP[i], b = cutsP[i + 1]; if (!a || !b) return null; const burn = a.pln - b.pln, t = a.ete !== null && b.ete !== null && a.ete !== undefined ? b.ete - a.ete : null;
+    const phases = names.map((n, i) => { const a = cuts[i], b = cuts[i + 1]; if (!a || !b) return null; const burn = a.pln - b.pln, t = a.ete !== null && b.ete !== null && a.ete !== undefined ? b.ete - a.ete : null, tripBurn = Math.max(1, first.pln - last.pln);
       return h('div', { class: 'fp', style: `--pc:${colors[i % 3]}` }, h('small', {}, n), h('b', {}, `${v(burn)} ${unit}`), h('em', {}, `${Math.round((burn / tripBurn) * 100)} % del consumo${t ? ` · ${fmtDur(t)}` : ''}`)); }).filter(Boolean);
-    void idx;
-    return panel(`Nivel de combustible (${unit})`, h('div', { class: 'stack' }, read, chart, h('div', { class: 'fl-fphases' }, ...phases)));
+    return panel(T(`Combustible por tramos (${unit})`, `Fuel along the route (${unit})`), h('div', { class: 'stack' }, read, chart, key, h('div', { class: 'fl-fphases' }, ...phases)));
   }
 
   // ── Pistas ─────────────────────────────────────────────────────────────────
+  /** Pista opuesta: 06L → 24R, 18 → 36. */
+  const recip = (r) => {
+    const m = /^(\d{1,2})([LRC]?)$/i.exec(String(r).trim());
+    if (!m) return null;
+    const side = { L: 'R', R: 'L', C: 'C', '': '' }[m[2].toUpperCase()];
+    return String((((parseInt(m[1], 10) + 17) % 36) + 1)).padStart(2, '0') + side;
+  };
+
+  /** Rosa de vientos: las pistas del aeropuerto con su rumbo y la flecha del viento. */
+  function windRose(m, strips, mark) {
+    const S = 192, c = S / 2, R = 76, rot = (deg, r) => [c + r * Math.sin((deg * Math.PI) / 180), c - r * Math.cos((deg * Math.PI) / 180)];
+    const g = [svg('circle', { cx: c, cy: c, r: R, class: 'rw-ring' })];
+    for (let d = 0; d < 360; d += 10) { const k = d % 90 === 0 ? 10 : d % 30 === 0 ? 7 : 4, [x1, y1] = rot(d, R), [x2, y2] = rot(d, R - k); g.push(svg('line', { x1, y1, x2, y2, class: d % 90 === 0 ? 'rw-tk maj' : 'rw-tk' })); }
+    ['N', 'E', 'S', 'W'].forEach((t, i) => { const [x, y] = rot(i * 90, R + 12); g.push(svg('text', { x, y: y + 4, 'text-anchor': 'middle', class: 'rw-cd' }, t)); });
+    // Primero las normales, luego las cerradas y al final las que están en uso, para que no se tapen entre sí (06L y 06R tienen el mismo rumbo)
+    const rank = (st) => (st.use ? 2 : st.shut ? 1 : 0);
+    [...strips].sort((x, y) => rank(mark(x)) - rank(mark(y))).forEach((ends) => {
+      const hdg = runwayHeading(ends[0]); if (hdg === null) return;
+      const st = mark(ends), [x1, y1] = rot(hdg, 58), [x2, y2] = rot(hdg + 180, 58);
+      g.push(svg('line', { x1, y1, x2, y2, class: `rw-sl${st.use ? ' use' : ''}${st.shut && !st.use ? ' shut' : ''}` }));
+    });
+    const w = m?.wind;
+    if (w && !w.vrb && w.dir !== null && w.dir !== undefined) {
+      g.push(svg('g', { transform: `rotate(${w.dir} ${c} ${c})` }, svg('line', { x1: c, y1: c - (R - 12), x2: c, y2: c - 40, class: 'rw-wa' }), svg('polygon', { points: `${c},${c - 27} ${c - 7},${c - 41} ${c + 7},${c - 41}`, class: 'rw-wh' })));
+    }
+    g.push(svg('circle', { cx: c, cy: c, r: 25, class: 'rw-ctr' }), svg('text', { x: c, y: c + 6, 'text-anchor': 'middle', class: 'rw-sp' }, w ? (w.vrb ? 'VRB' : String(w.spd)) : '–'), svg('text', { x: c, y: c + 18, 'text-anchor': 'middle', class: 'rw-su' }, 'kt'));
+    return svg('svg', { viewBox: `0 0 ${S} ${S}`, class: 'rw-rose-svg', role: 'img', 'aria-label': lang === 'en' ? 'Wind and runways' : 'Viento y pistas' }, ...g);
+  }
+
   function tabPistas(flight) {
     const T = (es, en) => (lang === 'en' ? en : es);
     const aps = airportsOf(flight), tlr = flight.ofp?.tlr, o = flight.ofp, tm = o?.times || {};
@@ -727,15 +780,10 @@ export function mount(root, ctx) {
       const db = rwydb?.[ap.icao] || null;
       const atis = (r) => !!info?.list?.some((x) => sameRwy(x, r));
       const isPlan = (r) => !!plan && (sameRwy(plan, r) || matchRunway([r], plan) === r);
-      const idents = db ? Object.keys(db).sort((x, y) => x.localeCompare(y, 'en', { numeric: true }))
-        : [...new Set([...(info?.list || []), ...(plan ? [plan] : [])])];
+      const idents = db ? Object.keys(db) : [...new Set([...(info?.list || []), ...(plan ? [plan] : [])])];
       const closedOf = (r) => closed.find((x) => x.n.icao === ap.icao && x.c.rwys.some((z) => sameRwy(z, r)));
-      // Mejor pista por viento: la de más viento de cara (a igualdad, menos cruzado). Con viento flojo o variable no hay preferencia.
-      const calm = !m?.wind || m.wind.vrb || m.wind.spd < 3;
-      let best = null;
-      if (!calm) idents.forEach((r) => { const c = comps(m, r); if (c && c.head > 0 && !closedOf(r) && (!best || c.head > best.c.head + 0.5 || (Math.abs(c.head - best.c.head) <= 0.5 && c.cross < best.c.cross))) best = { r, c }; });
       const goKind = ap.role === 'dep' ? 'takeoff' : 'dispatch';
-      const go = (r) => h('button', { class: 'btn small', type: 'button', onClick: () => {
+      const go = (r) => h('button', { class: 'btn small rw-go', type: 'button', onClick: () => {
         setPerfPrefill({ kind: goKind, icao: ap.icao, rwy: r, wind: m?.wind || null, qnh_hpa: m?.qnh_hpa ?? null, temp: m?.temp ?? null });
         ctx.go('calculos');
       } }, goKind === 'takeoff' ? T('Despegue', 'Takeoff') : T('Aterrizaje', 'Landing'));
@@ -743,48 +791,72 @@ export function mount(root, ctx) {
         const x = closedOf(r);
         return h('span', { class: 'rw-tags' },
           atis(r) ? h('span', { class: 'rw-tag a' }, 'ATIS') : null,
-          isPlan(r) ? h('span', { class: 'rw-tag p' }, T('PLAN', 'PLAN')) : null,
-          best?.r === r ? h('span', { class: 'rw-tag w', title: T('La de más viento de cara', 'The one with the most headwind') }, T('VIENTO', 'WIND')) : null,
+          isPlan(r) ? h('span', { class: 'rw-tag p' }, 'PLAN') : null,
           x ? h('span', { class: 'rw-tag b', title: brief(x.n, 140) }, T('NOTAM: CERRADA', 'NOTAM: CLOSED')) : null);
       };
-      const rows = idents.map((r) => {
-        const c = comps(m, r), d = db?.[r], tr = t?.runways?.find((x) => sameRwy(x.ident, r));
-        const sl = d && Number.isFinite(d.slope) ? (d.slope > 0 ? '+' : d.slope < 0 ? '−' : '') + fmtNum(Math.abs(d.slope), 2) : '–';
-        return h('tr', {}, h('td', { class: 'l' }, h('span', { class: `fl-rwy${atis(r) ? ' on' : ''}${isPlan(r) ? ' plan' : ''}` }, r)),
-          h('td', {}, c ? (c.head >= 0 ? `+${fmtNum(c.head)}` : `−${fmtNum(-c.head)}`) : '–'),
-          h('td', { class: c && c.gustCross > 25 ? 'bad-t' : c && c.gustCross > 15 ? 'warn-t' : '' }, c ? `${fmtNum(c.cross)} ${c.side === 'R' ? 'D' : 'I'}` : '–'),
-          h('td', {}, d ? fmtNum(d.tora) : tr?.lengthFt ? fmtNum(Math.round(tr.lengthFt * 0.3048)) : '–'),
-          h('td', {}, d ? fmtNum(d.lda) : '–'),
-          h('td', {}, sl),
-          ap.role === 'dep' ? h('td', {}, tr?.v1 ? `${tr.v1}/${tr.vr}/${tr.v2}` : '–') : null,
-          h('td', { class: 'l' }, tags(r)),
-          h('td', {}, go(r)));
-      });
-      // Intersecciones de salida de la pista en uso (ATIS o plan; si no hay, la de mejor viento)
-      const inUse = idents.filter((r) => atis(r) || isPlan(r));
-      const intxFor = ap.role === 'dep' && db ? (inUse.length ? inUse : best ? [best.r] : []).filter((r) => db[r]?.intx?.length) : [];
-      const intx = intxFor.map((r) => {
-        const d = db[r], list = [...d.intx].sort((x, y) => y.tora - x.tora || x.id.localeCompare(y.id, 'en', { numeric: true }));
-        const hd = [T('Intersección', 'Intersection'), 'TORA m', T('Se pierde m', 'Lost m')].map((x, i) => h('th', { class: i ? '' : 'l' }, x));
-        const full = h('tr', {}, h('td', { class: 'l' }, T('Pista completa', 'Full length')), h('td', {}, fmtNum(d.tora)), h('td', {}, '0'));
-        const body = list.map((x) => h('tr', {}, h('td', { class: 'l' }, x.id), h('td', {}, fmtNum(x.tora)), h('td', {}, fmtNum(Math.max(0, d.tora - x.tora)))));
-        return h('details', { class: 'wx-det' },
-          h('summary', {}, T(`Intersecciones, pista ${r} (${list.length})`, `Runway ${r} intersections (${list.length})`)),
-          h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-rwytbl' }, h('thead', {}, h('tr', {}, hd)), h('tbody', {}, full, ...body))));
-      });
-      const heads = [T('Pista', 'Runway'), T('Cara/cola kt', 'Head/tail kt'), T('Cruzado kt', 'Crosswind kt'), 'TORA m', 'LDA m', T('Pend. %', 'Slope %'), ap.role === 'dep' ? 'V1/VR/V2' : null, '', ''].filter((x) => x !== null);
+      const toraOf = (r) => { const d = db?.[r], tr = t?.runways?.find((x) => sameRwy(x.ident, r)); return d && Number.isFinite(d.tora) ? d.tora : tr?.lengthFt ? Math.round(tr.lengthFt * 0.3048) : null; };
+
+      // Pistas emparejadas por eje: 06L/24R en una sola tarjeta
+      const used = new Set(), strips = [];
+      for (const r of idents) {
+        if (used.has(r)) continue;
+        used.add(r);
+        const rc = recip(r), opp = rc ? idents.find((x) => !used.has(x) && sameRwy(x, rc)) : null;
+        if (opp) used.add(opp);
+        strips.push(opp ? [r, opp].sort((x, y) => parseInt(x, 10) - parseInt(y, 10)) : [r]);
+      }
+      const mark = (ends) => ({ use: ends.some((r) => atis(r) || isPlan(r)), useEnds: ends.filter((r) => atis(r) || isPlan(r)), shut: ends.every((r) => closedOf(r)) });
+      strips.sort((x, y) => { const a = mark(x), b = mark(y); return (a.shut - b.shut) || (b.use - a.use) || (parseInt(x[0], 10) - parseInt(y[0], 10)) || x[0].localeCompare(y[0]); });
+      const longest = Math.max(0, ...idents.map((r) => toraOf(r) || 0));
+
+      const endBlock = (r) => {
+        const c = comps(m, r), d = db?.[r], tr = t?.runways?.find((x) => sameRwy(x.ident, r)), shut = closedOf(r);
+        const sl = d && Number.isFinite(d.slope) ? d.slope : null;
+        const slTxt = sl === null ? '–' : `${sl > 0.004 ? '▲ ' : sl < -0.004 ? '▼ ' : ''}${fmtNum(Math.abs(sl), 2)} %`;
+        const fact = (label, val, unit, em) => h('div', { class: `rw-f${em ? ' em' : ''}` }, h('small', {}, label), h('b', {}, val, unit ? h('em', {}, unit) : null));
+        const tora = toraOf(r), dep = ap.role === 'dep';
+        const intx = dep && d?.intx?.length ? (() => {
+          const list = [...d.intx].sort((x, y) => y.tora - x.tora || x.id.localeCompare(y.id, 'en', { numeric: true }));
+          const hd = [T('Intersección', 'Intersection'), 'TORA m', T('Se pierde m', 'Lost m')].map((x, i) => h('th', { class: i ? '' : 'l' }, x));
+          const full = h('tr', {}, h('td', { class: 'l' }, T('Pista completa', 'Full length')), h('td', {}, fmtNum(d.tora)), h('td', {}, '0'));
+          const body = list.map((x) => h('tr', {}, h('td', { class: 'l' }, x.id), h('td', {}, fmtNum(x.tora)), h('td', {}, fmtNum(Math.max(0, d.tora - x.tora)))));
+          return h('details', { class: 'wx-det rw-det' }, h('summary', {}, T(`Intersecciones (${list.length})`, `Intersections (${list.length})`)),
+            h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-rwytbl' }, h('thead', {}, h('tr', {}, hd)), h('tbody', {}, full, ...body))));
+        })() : null;
+        return h('div', { class: `rw-end${shut ? ' shut' : ''}` },
+          h('div', { class: 'rw-eh' }, h('b', { class: 'rw-id' }, r), tags(r)),
+          h('div', { class: 'rw-wind' }, ...(wChips(c).length ? wChips(c) : [h('span', { class: 'muted' }, T('Sin viento', 'No wind'))])),
+          h('div', { class: 'rw-facts' }, fact('TORA', tora ? fmtNum(tora) : '–', tora ? 'm' : '', dep), fact('LDA', d ? fmtNum(d.lda) : '–', d ? 'm' : '', !dep), fact(T('Pendiente', 'Slope'), slTxt)),
+          dep && tr?.v1 ? h('div', { class: 'rw-v' }, h('small', {}, 'V1 / VR / V2'), h('b', {}, `${tr.v1} / ${tr.vr} / ${tr.v2}`)) : null,
+          intx, go(r));
+      };
+
+      const stripCard = (ends) => {
+        const st = mark(ends), len = Math.max(0, ...ends.map((r) => toraOf(r) || 0)), frac = longest && len ? Math.max(0.5, Math.min(1, len / longest)) : 0.85;
+        const num = (r, side) => h('b', { class: `rw-n ${side}${atis(r) || isPlan(r) ? ' on' : ''}` }, r);
+        const bar = h('div', { class: 'rw-bar', style: { width: `${Math.round(frac * 100)}%` } }, num(ends[0], 'l'), h('span', { class: 'rw-len' }, len ? `${fmtNum(len)} m` : ''), ends[1] ? num(ends[1], 'r') : h('span', {}));
+        return h('article', { class: `rw-strip${st.use ? ' use' : ''}${st.shut ? ' shut' : ''}` },
+          h('div', { class: 'rw-track' }, bar), h('div', { class: `rw-ends${ends.length > 1 ? ' two' : ''}` }, ...ends.map(endBlock)));
+      };
+
+      const fact = (label, val) => (val ? h('div', { class: 'rw-wf' }, h('small', {}, label), h('b', {}, val)) : null);
+      const rose = m?.wind ? h('div', { class: 'rw-rose' }, windRose(m, strips, mark), h('small', {}, windTxt(m))) : null;
       return panel('', h('div', { class: 'stack' },
-        h('div', { class: 'row between' }, h('div', { class: 'row' }, h('b', { class: 'fl-icao sm' }, ap.icao), h('small', { class: 'muted' }, ap.label)), m ? h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]) : null),
-        rwyBlock(ap, { big: true }),
-        m ? h('div', { class: 'muted' }, `${T('Viento', 'Wind')} ${windTxt(m)}${m.qnh_hpa !== null ? ` · QNH ${fmtPressure(m.qnh_hpa)}` : ''}${m.src ? ` · ${m.src}` : ''}`) : null,
-        rows.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl fl-rwytbl' }, h('thead', {}, h('tr', {}, heads.map((x, i) => h('th', { class: i === 0 || x === '' && i === heads.length - 2 ? 'l' : '' }, x)))), h('tbody', {}, rows))) : null,
+        h('div', { class: 'rw-head' },
+          h('div', { class: 'stack' },
+            h('div', { class: 'row between' }, h('div', { class: 'row' }, h('b', { class: 'fl-icao' }, ap.icao), h('small', { class: 'muted' }, ap.label)), m ? h('span', { class: `badge ${m.category}` }, CATEGORY_LABEL[m.category]) : null),
+            m ? h('div', { class: 'rw-wx' }, fact(T('Viento', 'Wind'), windTxt(m)), fact('QNH', m.qnh_hpa !== null && m.qnh_hpa !== undefined ? fmtPressure(m.qnh_hpa) : null), fact(T('Temperatura', 'Temperature'), m.temp !== null && m.temp !== undefined ? `${m.temp} °C` : null), fact(T('Fuente', 'Source'), m.src || null)) : null,
+            rwyBlock(ap, { big: true })),
+          rose),
+        strips.length ? h('div', { class: 'rw-grid' }, ...strips.map(stripCard)) : null,
         rwydb && !db ? h('small', { class: 'muted' }, T('Faltan los datos de pistas de este aeropuerto. Se muestran las pistas del ATIS o del plan.', 'This airport is not in the runway database: only the ATIS and planned runways are shown.')) : null,
-        calm && m ? h('small', { class: 'muted' }, T('Viento flojo o variable: ninguna pista tiene preferencia por viento.', 'Light or variable wind: no runway is preferred for wind.')) : null,
-        ...intx,
         t?.plannedWeight ? h('div', { class: 'muted' }, T(`Cálculo de SimBrief con ${fmtWeight(t.plannedWeight, flight.ofp.units)}${t.runways?.[0]?.flaps ? ` · flaps ${t.runways[0].flaps}` : ''}`, `SimBrief calculation at ${fmtWeight(t.plannedWeight, flight.ofp.units)}${t.runways?.[0]?.flaps ? ` · flaps ${t.runways[0].flaps}` : ''}`)) : null));
     });
     return h('div', { class: 'stack' },
-      note(T('Etiquetas: ATIS = pista en uso según VATSIM; PLAN = pista del plan; VIENTO = pista con más viento de cara. El botón abre Performance ya rellenado con esa pista y su tiempo.', 'ATIS: runway in use according to the VATSIM ATIS. PLAN: the one in your plan. WIND: the one with the most headwind from the METAR or ATIS. The button opens Performance with that runway and the weather already filled in.')),
+      h('div', { class: 'rw-legend' },
+        h('span', { class: 'rw-c ok' }, h('b', {}, 'H'), T('cara', 'head')), h('span', { class: 'rw-c warn' }, h('b', {}, 'T'), T('cola', 'tail')),
+        h('span', { class: 'rw-c' }, h('b', {}, T('I / D', 'L / R')), T('cruzado izquierdo / derecho', 'crosswind left / right')),
+        h('span', { class: 'muted' }, T('Viento en kt. ATIS = pista en uso según VATSIM; PLAN = pista del plan. El botón abre Performance con esa pista, viento, QNH y temperatura ya puestos.', 'Wind in kt. ATIS: runway in use according to VATSIM. PLAN: the runway in your plan. The button opens Performance with that runway, wind, QNH and temperature already filled in.'))),
       ...cards);
   }
 
