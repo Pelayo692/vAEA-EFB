@@ -5,7 +5,7 @@
 import { h, icon, clear, svg, toast, icaoOk } from '../util.js';
 import { panel, field, numInput, textInput, empty, note, loading } from '../ui.js';
 import { fetchAirportPos, fetchAirportElevFt } from '../wx.js';
-import { parseMetar, decodeMetarRows, metarMs } from '../metar.js';
+import { parseMetar, decodeMetarRows, metarMs, flightCategory } from '../metar.js';
 import { wxText, CAT_COLOR, zTime } from '../wxwords.js';
 import { sunPos, sunTimes, dayPhase } from '../sun.js';
 import { windComponents, runwayHeading, densityAlt, fmtNum } from '../calc.js';
@@ -163,10 +163,20 @@ export function mount(root, ctx) {
   const sunAt = (s) => { const p = posOf(s); return p ? { ...sunPos(p.lat, p.lon, Date.now()), p } : null; };
 
   // ── piezas de la primera pantalla ────────────────────────────────────────────────────────────────────────────────
+  /** Por qué es esa categoría: qué la limita, el techo o la visibilidad. */
+  function catWhy(c) {
+    if (!c.category || c.category === 'VFR' || c.category === 'UNK') return '';
+    const rank = { VFR: 0, MVFR: 1, IFR: 2, LIFR: 3 }, byCeil = flightCategory(99999, c.ceiling_ft ?? null), byVis = flightCategory(c.vis_m, null);
+    const parts = [];
+    if (rank[byCeil] >= rank[c.category] && c.ceiling_ft !== null && c.ceiling_ft !== undefined) parts.push(T(`el techo (${fmtFt(c.ceiling_ft)} ft)`, `the ceiling (${fmtFt(c.ceiling_ft)} ft)`));
+    if (rank[byVis] >= rank[c.category]) parts.push(T(`la visibilidad (${visTxt(c.vis_m)})`, `the visibility (${visTxt(c.vis_m)})`));
+    return parts.length ? `${c.category} ${T('por', 'because of')} ${parts.join(T(' y ', ' and '))}` : '';
+  }
   function idBlock(s, c) {
-    const age = c.obs ? ageMin(c.obs) : null;
+    const age = c.obs ? ageMin(c.obs) : null, why = catWhy(c);
     return h('header', { class: 'wk-id' },
       h('div', { class: 'wk-id-main' }, h('b', {}, s.icao), catBadge(c.category)),
+      why ? h('strong', { class: 'wk-why', style: `--c:${CAT_COLOR[c.category] || CAT_COLOR.UNK}` }, why) : null,
       h('small', {}, [s.name, ROLE[s.role]()].filter(Boolean).join(' · ')),
       h('span', { class: 'wk-mode' }, 'METAR', c.obs ? h('b', {}, zTime(c.obs)) : null, age !== null ? h('em', {}, ageTxt(age)) : null));
   }
@@ -192,38 +202,56 @@ export function mount(root, ctx) {
       tile('sun', T('Luz', 'Light'), sun ? PHASE[dayPhase(sun.alt)]() : '–', lightTxt || (p ? '' : T('Sin posición del aeropuerto', 'Airport position unknown'))));
   }
 
-  /** Avisos: lo que conviene mirar con este METAR (y con la pista elegida). */
+  /** Avisos: lo que conviene mirar con este METAR (y con la pista elegida), cada uno con su porqué. */
   function flags(s, c, rwy) {
-    const out = [], add = (sev, text) => out.push({ sev, text });
+    const out = [], add = (sev, text, why) => out.push({ sev, text, why });
     const vis = c.vis_m;
-    if (vis !== null && vis !== undefined) { if (vis < 800) add('bad', T(`Visibilidad muy baja: ${visTxt(vis)}`, `Very low visibility: ${visTxt(vis)}`)); else if (vis < 3000) add('warn', T(`Visibilidad reducida: ${visTxt(vis)}`, `Reduced visibility: ${visTxt(vis)}`)); }
-    if (c.ceiling_ft !== null && c.ceiling_ft !== undefined) { if (c.ceiling_ft < 300) add('bad', T(`Techo muy bajo: ${fmtFt(c.ceiling_ft)} ft`, `Very low ceiling: ${fmtFt(c.ceiling_ft)} ft`)); else if (c.ceiling_ft < 1000) add('warn', T(`Techo bajo: ${fmtFt(c.ceiling_ft)} ft`, `Low ceiling: ${fmtFt(c.ceiling_ft)} ft`)); }
+    if (vis !== null && vis !== undefined) {
+      if (vis < 1600) add('bad', T(`Visibilidad muy baja: ${visTxt(vis)}`, `Very low visibility: ${visTxt(vis)}`), T('Casi no ves nada fuera: despegar y aproximar es muy complicado.', 'You can hardly see outside: taking off and approaching is very hard.'));
+      else if (vis < 4800) add('warn', T(`Visibilidad reducida: ${visTxt(vis)}`, `Reduced visibility: ${visTxt(vis)}`), T('Menos referencias visuales: la aproximación pide más atención.', 'Fewer visual references: the approach needs more attention.'));
+    }
+    if (c.ceiling_ft !== null && c.ceiling_ft !== undefined) {
+      if (c.ceiling_ft < 500) add('bad', T(`Techo muy bajo: ${fmtFt(c.ceiling_ft)} ft`, `Very low ceiling: ${fmtFt(c.ceiling_ft)} ft`), T('Las nubes casi tocan el suelo: apenas ves la pista antes de tocar.', 'The clouds almost touch the ground: you barely see the runway before touchdown.'));
+      else if (c.ceiling_ft < 1000) add('warn', T(`Techo bajo: ${fmtFt(c.ceiling_ft)} ft`, `Low ceiling: ${fmtFt(c.ceiling_ft)} ft`), T('Ves la pista muy tarde bajo las nubes: poco margen para aterrizar.', 'You break out of the cloud late on approach: little time to see the runway.'));
+    }
     const wx = c.wx || [];
-    if (wx.some((x) => /TS/.test(x))) add('bad', T('Tormenta en el aeropuerto', 'Thunderstorm at the airport'));
-    else if ((c.clouds || []).some((x) => x.type === 'CB')) add('warn', T('Cumulonimbos (CB) en la zona', 'Cumulonimbus (CB) around'));
-    if (wx.some((x) => /FZ/.test(x))) add('bad', T('Precipitación o niebla engelante', 'Freezing precipitation or fog'));
-    if (wx.some((x) => /^\+/.test(x) && /RA|SN|GR/.test(x))) add('warn', T('Precipitación fuerte', 'Heavy precipitation'));
-    if (wx.some((x) => /SN|GR|GS|PL|SG/.test(x))) add('warn', T('Nieve o granizo: pista posiblemente contaminada', 'Snow or hail: runway possibly contaminated'));
+    if (wx.some((x) => /TS/.test(x))) add('bad', T('Tormenta en el aeropuerto', 'Thunderstorm at the airport'), T('Rayos, turbulencia fuerte y cizalladura posibles. Evita la zona.', 'Lightning, severe turbulence and wind shear possible. Avoid the area.'));
+    else if ((c.clouds || []).some((x) => x.type === 'CB')) add('warn', T('Cumulonimbos (CB) en la zona', 'Cumulonimbus (CB) around'), T('Torres de tormenta cerca: turbulencia y rachas posibles.', 'Storm towers nearby: turbulence and gusts possible.'));
+    if (wx.some((x) => /FZ/.test(x))) add('bad', T('Precipitación o niebla engelante', 'Freezing precipitation or fog'), T('Riesgo de hielo en el avión y en la pista.', 'Risk of ice on the aircraft and on the runway.'));
+    if (wx.some((x) => /^\+/.test(x) && /RA|SN|GR/.test(x))) add('warn', T('Precipitación fuerte', 'Heavy precipitation'), T('Menos visibilidad y peor frenada.', 'Less visibility and poorer braking.'));
+    if (wx.some((x) => /SN|GR|GS|PL|SG/.test(x))) add('warn', T('Nieve o granizo: pista posiblemente contaminada', 'Snow or hail: runway possibly contaminated'), T('Comprueba la pista y calcula bien la frenada.', 'Check the runway condition and the braking distance.'));
     const w = c.wind;
-    if (w && w.spd >= 25) add('warn', T(`Viento fuerte: ${w.spd} kt`, `Strong wind: ${w.spd} kt`));
-    if (w?.gust && w.gust - w.spd >= 10) add('warn', T(`Rachas hasta ${w.gust} kt`, `Gusts up to ${w.gust} kt`));
+    if (w && w.spd >= 25) add('warn', T(`Viento fuerte: ${w.spd} kt`, `Strong wind: ${w.spd} kt`), T('Más carga de trabajo en el control del avión.', 'More workload to control the aircraft.'));
+    if (w?.gust && w.gust - w.spd >= 10) add('warn', T(`Rachas hasta ${w.gust} kt`, `Gusts up to ${w.gust} kt`), T('La velocidad del viento cambia de golpe: vigila la velocidad de aproximación.', 'The wind speed changes suddenly: watch your approach speed.'));
     const k = rwy ? compsFor(w, rwy) : null;
     if (k) {
       const lim = st.xwLimit || 0, xw = Math.round(k.gustCross);
-      if (lim && xw > lim) add('bad', T(`Viento cruzado de ${xw} kt en la ${rwy}: pasa tu límite (${lim} kt)`, `${xw} kt crosswind on ${rwy}: above your limit (${lim} kt)`));
-      else if (lim && xw > lim * 0.8) add('warn', T(`Viento cruzado ${xw} kt en pista ${rwy}: cerca del límite (${lim} kt)`, `${xw} kt crosswind on ${rwy}: close to your limit (${lim} kt)`));
+      if (lim && xw > lim) add('bad', T(`Viento cruzado de ${xw} kt en la ${rwy}: pasa tu límite (${lim} kt)`, `${xw} kt crosswind on ${rwy}: above your limit (${lim} kt)`), T('Prueba otra pista o espera a que baje.', 'Try another runway or wait for it to ease.'));
+      else if (lim && xw > lim * 0.8) add('warn', T(`Viento cruzado ${xw} kt en pista ${rwy}: cerca del límite (${lim} kt)`, `${xw} kt crosswind on ${rwy}: close to your limit (${lim} kt)`), T('Queda poco margen si las rachas suben.', 'Little margin left if the gusts rise.'));
       const tl = Math.round(-k.head);
-      if (tl >= 10) add('bad', T(`Viento de cola de ${tl} kt en la ${rwy}`, `${tl} kt tailwind on ${rwy}`)); else if (tl >= 5) add('warn', T(`Viento de cola de ${tl} kt en la ${rwy}`, `${tl} kt tailwind on ${rwy}`));
+      if (tl >= 10) add('bad', T(`Viento de cola de ${tl} kt en la ${rwy}`, `${tl} kt tailwind on ${rwy}`), T('Necesitas bastante más pista para frenar.', 'You need much more runway to stop.')); else if (tl >= 5) add('warn', T(`Viento de cola de ${tl} kt en la ${rwy}`, `${tl} kt tailwind on ${rwy}`), T('Necesitas más pista para frenar.', 'You need more runway to stop.'));
     }
     if (c.temp !== null && c.temp !== undefined && c.dew !== null && c.dew !== undefined) {
       const sp = c.temp - c.dew;
-      if (sp <= 2 && c.temp <= 15 && !wx.some((x) => /FG|BR/.test(x))) add('warn', T(`Temperatura y rocío casi iguales (${sp}°): riesgo de niebla o nubes bajas`, `Temperature and dew point almost equal (${sp}°): fog or low cloud risk`));
-      if (c.temp <= 3 && (sp <= 3 || wx.length)) add('warn', T(`Cerca de 0 °C con humedad: posible hielo en tierra (${c.temp}°)`, `Near 0 °C with moisture: possible ground icing (${c.temp}°)`));
+      if (sp <= 2 && c.temp <= 15 && !wx.some((x) => /FG|BR/.test(x))) add('warn', T(`Temperatura y rocío casi iguales (${sp}°): riesgo de niebla o nubes bajas`, `Temperature and dew point almost equal (${sp}°): fog or low cloud risk`), T('Con esa diferencia la niebla se forma rápido.', 'With that spread, fog forms quickly.'));
+      if (c.temp <= 3 && (sp <= 3 || wx.length)) add('warn', T(`Cerca de 0 °C con humedad: posible hielo en tierra (${c.temp}°)`, `Near 0 °C with moisture: possible ground icing (${c.temp}°)`), T('Plantéate el deshielo antes de despegar.', 'Consider de-icing before takeoff.'));
     }
     if (!out.length) out.push({ sev: 'ok', text: T('Sin avisos: condiciones tranquilas', 'No warnings: calm conditions') });
     return out;
   }
-  const flagsCard = (list) => panel(T('Avisos', 'Warnings'), h('div', { class: 'wk-flags' }, ...list.map((f) => h('div', { class: `wk-flag ${f.sev}` }, h('i', {}, f.sev === 'ok' ? '✓' : '!'), h('span', {}, f.text)))));
+  const flagsCard = (list) => panel(T('Avisos', 'Warnings'), h('div', { class: 'wk-flags' }, ...list.map((f) => h('div', { class: `wk-flag ${f.sev}` }, h('i', {}, f.sev === 'ok' ? '✓' : '!'), h('span', {}, f.text, f.why ? h('em', {}, f.why) : null)))));
+
+  /** Lo grave, a la vista dentro de la pantalla: lo peor primero y su porqué. */
+  function paintHud() {
+    const s = cur(), c = ui.c; if (!s || !c || !ui.alerts) return;
+    const list = flags(s, c, defaultRwy(s, c)).filter((f) => f.sev === 'bad' || f.sev === 'warn').sort((a, b) => (a.sev === 'bad' ? 0 : 1) - (b.sev === 'bad' ? 0 : 1));
+    clear(ui.alerts);
+    const max = window.innerWidth < 640 ? 2 : 3;
+    ui.alerts.append(...list.slice(0, max).map((f) => h('div', { class: `wk-alert ${f.sev}`, role: 'alert' }, h('i', {}, '!'), h('div', {}, h('b', {}, f.text), f.why ? h('small', {}, f.why) : null))));
+    if (list.length > max) ui.alerts.append(h('div', { class: 'wk-more' }, T(`+${list.length - max} más en Avisos`, `+${list.length - max} more in Warnings`)));
+    bg.dataset.sev = list.some((f) => f.sev === 'bad') ? 'bad' : list.length ? 'warn' : '';
+    schedScene();
+  }
 
   // ── pista y viento ───────────────────────────────────────────────────────────────────────────────────────────────
   function runwayCard(s, c) {
@@ -321,17 +349,18 @@ export function mount(root, ctx) {
   /** El fondo: la escena del tamaño de la pantalla, con la zona de arriba (aeropuertos) y la de abajo (baldosas) reservadas. */
   function paintScene() {
     const s = cur(), c = ui.c;
-    if (!s || !c || !ui.tiles || !ui.id) { clear(bg); bg.className = 'wk-bg idle'; sceneKey = ''; return; }
+    if (!s || !c || !ui.tiles || !ui.hud) { clear(bg); bg.className = 'wk-bg idle'; sceneKey = ''; return; }
     const W = Math.round(bg.clientWidth), H = Math.round(bg.clientHeight);
     if (!W || !H) return;
-    const r0 = bg.getBoundingClientRect(), top = Math.round(clamp01(ui.id.getBoundingClientRect().bottom - r0.top + 16, 110, H * 0.5));
-    const ground = Math.round(clamp01(H - (ui.tiles.getBoundingClientRect().top - r0.top) + 50, 120, H * 0.55));
+    const r0 = bg.getBoundingClientRect(), top = Math.round(clamp01(ui.hud.getBoundingClientRect().bottom - r0.top + 16, 110, H * 0.5));
+    const ground = isNarrow() ? 150 : Math.round(clamp01(H - (ui.tiles.getBoundingClientRect().top - r0.top) + 66, 130, H * 0.55));
     const sun = sunAt(s), key = `${s.icao}|${W}|${H}|${top}|${ground}|${lang}|${Math.round((sun?.alt ?? 99) * 2)}|${JSON.stringify([c.wind, c.vis_m, c.clouds, c.wx, c.ceiling_ft])}`;
     if (key === sceneKey) return;
     sceneKey = key;
     bg.className = 'wk-bg';
-    bg.replaceChildren(skyScene({ cond: c, sun, W, H, seed: s.icao, T, narrow: W < 640, top, ground }));
+    bg.replaceChildren(skyScene({ cond: c, sun, W, H, seed: s.icao, T, narrow: W < 640, top, ground, lang }));
   }
+  const isNarrow = () => window.innerWidth < 640;
   const clamp01 = (x, a, b) => Math.max(a, Math.min(b, x));
   const schedScene = () => { if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = 0; fit(); paintScene(); }); };
   function paintTiles() { const s = cur(); if (!s || !ui.tiles || !ui.c) return; clear(ui.tiles); ui.tiles.append(tiles(s, ui.c)); }
@@ -347,7 +376,7 @@ export function mount(root, ctx) {
     clear(ui.rw); ui.rw.append(runwayCard(s, c));
     paintFlags();
   }
-  function paintFlags() { const s = cur(), c = ui.c; if (!s || !c || !ui.flagsBox) return; clear(ui.flagsBox); ui.flagsBox.append(flagsCard(flags(s, c, defaultRwy(s, c)))); }
+  function paintFlags() { const s = cur(), c = ui.c; if (!s || !c || !ui.flagsBox) return; clear(ui.flagsBox); ui.flagsBox.append(flagsCard(flags(s, c, defaultRwy(s, c)))); paintHud(); }
   function paintDyn() { paintTiles(); paintCards(); schedScene(); }
 
   function render() {
@@ -369,8 +398,10 @@ export function mount(root, ctx) {
     if (!c) {
       ui.screen.append(panel('', empty(`${T('Sin METAR de', 'No METAR for')} ${s.icao}`, T('Este aeropuerto no publica METAR o la fuente no lo devuelve ahora mismo.', 'This airport does not publish a METAR or the source is not returning it right now.'))));
     } else {
-      ui.id = idBlock(s, c); ui.tiles = h('div', { class: 'wk-tiles-wrap' }); ui.cards = h('div', { class: 'stack' });
-      ui.screen.append(ui.id, h('div', { class: 'wk-sp' }), ui.tiles);
+      ui.id = idBlock(s, c); ui.alerts = h('div', { class: 'wk-alerts' }); ui.hud = h('div', { class: 'wk-hud' }, ui.id, ui.alerts); ui.tiles = h('div', { class: 'wk-tiles-wrap' }); ui.cards = h('div', { class: 'stack' });
+      ui.screen.append(ui.hud, h('div', { class: 'wk-sp' }));
+      // en pantallas estrechas las baldosas van justo debajo del cielo, no encima: el cielo necesita sitio
+      if (isNarrow()) inner.append(ui.tiles); else ui.screen.append(ui.tiles);
       rest.append(ui.cards);
     }
     const rb = routeBlock(); if (rb) rest.append(rb);
