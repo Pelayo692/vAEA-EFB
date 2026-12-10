@@ -105,7 +105,19 @@ export function buildZiboFailures() {
     busy = false; root.classList.remove('busy');
   }
   const mine = (d) => d.nodes.map(([k, x, y, o = {}]) => ({ k, x, y, o, m: ITEM.get(k) })).filter((n) => n.m && ids.has(n.m.c.id));
-  const divCount = (d) => mine(d).reduce((n, { m }) => n + (val(m.c, m.it) !== 0 ? 1 : 0), 0);
+  // Cuenta por clase: f = fallo de verdad, w = programado (para más tarde), r = aleatorio (puede pasar o no).
+  const kind = (v) => (v === 1 ? 'f' : v === 2 ? 'r' : v >= 3 ? 'w' : '');
+  const tally = (list) => { const t = { f: 0, w: 0, r: 0 }; for (const [c, it] of list) { const k = kind(val(c, it)); if (k) t[k]++; } return t; };
+  const worst = (t) => (t.f ? 'fail' : t.w ? 'when' : t.r ? 'rand' : '');
+  const allItems = () => { const l = []; every((c, it) => l.push([c, it])); return l; };
+  const divTally = (d) => tally(mine(d).map(({ m }) => [m.c, m.it]));
+  const plural = (n, a, b, c, e) => `${n} ${T(n === 1 ? a : b, n === 1 ? c : e)}`;
+  // Marcas con el número de fallos (rojo), programados (ámbar) y aleatorios (azul) de un grupo.
+  function badges() {
+    const f = h('i', { class: 'zf-rc f' }, '0'), w = h('i', { class: 'zf-rc w' }, '0'), r = h('i', { class: 'zf-rc r' }, '0');
+    const el = h('span', { class: 'zf-cn' }, f, w, r);
+    return { el, set(t) { [[f, t.f], [w, t.w], [r, t.r]].forEach(([e, n]) => { e.textContent = String(n); e.classList.toggle('on', n > 0); }); el.dataset.k = worst(t); } };
+  }
   const stateOf = (it, v) => (v === 0 ? 'off' : v === 1 ? (/Fuego/.test(it.es) ? 'warn' : 'fail') : v === 2 ? 'rand' : 'when');
   const stateText = (it, v) => (it.sel && it.sel[v] ? T(...it.sel[v]) : v === 0 ? T(...it.ok) : v === 1 ? T(...it.bad) : T('Aleatorio', 'Random'));
 
@@ -129,11 +141,11 @@ export function buildZiboFailures() {
 
   function draw() {
     clear(root);
-    // Barra superior: la luz con el número de fallos activos y los tres botones generales.
+    // Barra superior: la luz con el número de fallos y los tres botones generales.
     const lamp = html('div', 'zf-lampbox', ico('ok')); const nFail = h('b', {}, '0'); lamp.append(nFail);
     const st = h('p', { class: 'zf-st' });
     const key = (label, cls, ic, fn) => { const b = h('button', { type: 'button', class: `zf-key ${cls}`, onClick: fn }, label); b.prepend(html('i', 'zf-ki', ico(ic))); return b; };
-    const bar = h('header', { class: 'zf-bar', dataset: { on: '0' } }, lamp,
+    const bar = h('header', { class: 'zf-bar', dataset: { on: '' } }, lamp,
       h('div', { class: 'zf-ht' }, h('h2', {}, T('Situaciones anormales', 'Abnormal situations')), st),
       h('div', { class: 'zf-acts' },
         key(T('Arreglar todo', 'Fix everything'), 'fix', 'ok', () => bulk((v) => (v !== 0 && v !== 2 ? 0 : null))),
@@ -144,11 +156,11 @@ export function buildZiboFailures() {
     const main = h('div', { class: 'zf-main' });
     const rail = h('nav', { class: 'zf-rail', 'aria-label': T('Sistemas', 'Systems') });
     const tabs = [{ id: 'ov', icon: 'ov', es: 'Vista general', en: 'Overview' }, ...DIVS].map((d) => {
-      const n = h('i', { class: 'zf-rc' }, '0');
+      const bg = badges();
       const b = h('button', { type: 'button', class: 'zf-rt', onClick: () => { cur = d.id; renderMain(); paintAll(); } },
-        html('span', 'zf-ri', ico(d.icon) + (d.n ? `<small>${d.n}</small>` : '')), h('span', { class: 'zf-rn' }, T(d.es, d.en)), n);
+        html('span', 'zf-ri', ico(d.icon) + (d.n ? `<small>${d.n}</small>` : '')), h('span', { class: 'zf-rn' }, T(d.es, d.en)), bg.el);
       rail.append(b);
-      return { d, b, n };
+      return { d, b, bg };
     });
     root.append(bar, h('div', { class: 'zf-shell' }, rail, main));
 
@@ -158,13 +170,18 @@ export function buildZiboFailures() {
     }
 
     paintAll = () => {
-      let f = 0, r = 0;
-      every((c, it) => { const v = val(c, it); if (v !== 0) { f++; if (v === 2) r++; } });
-      nFail.textContent = String(f); bar.dataset.on = f ? '1' : '0';
-      st.replaceChildren(...(f ? [h('b', {}, `${f} ${T(f === 1 ? 'fallo activo' : 'fallos activos', f === 1 ? 'active failure' : 'active failures')}`), r ? h('span', { class: 'r' }, `${r} ${T('en aleatorio', 'on random')}`) : null] : [h('b', {}, T('Todo en orden', 'All systems normal'))]));
-      tabs.forEach(({ d, b, n }) => {
-        const k = d.id === 'ov' ? f : divCount(d);
-        n.textContent = String(k); b.classList.toggle('hot', k > 0);
+      const t = tally(allItems()), w = worst(t);
+      nFail.textContent = String(t.f || t.w || t.r); bar.dataset.on = w;
+      const parts = [];
+      if (t.f) parts.push(h('b', { class: 'f' }, plural(t.f, 'fallo activo', 'fallos activos', 'active failure', 'active failures')));
+      else if (t.w || t.r) parts.push(h('b', {}, T('Sin fallos activos', 'No active failures')));
+      else parts.push(h('b', {}, T('Todo en orden', 'All systems normal')));
+      if (t.w) parts.push(h('span', { class: 'w' }, plural(t.w, 'programado', 'programados', 'scheduled', 'scheduled')));
+      if (t.r) parts.push(h('span', { class: 'r' }, `${t.r} ${T('en aleatorio', 'on random')}`));
+      st.replaceChildren(...parts);
+      tabs.forEach(({ d, b, bg }) => {
+        const k = d.id === 'ov' ? t : divTally(d);
+        bg.set(k); b.dataset.k = worst(k);
         if (d.id === cur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
       paintMain?.();
@@ -176,32 +193,44 @@ export function buildZiboFailures() {
       const rowY = (row) => 44 + row * 83;
       stage.innerHTML = `<svg viewBox="0 0 900 420" aria-hidden="true">${HUB_ART}${HUB.map(([id, side, row, [tx, ty]]) => `<line class="zf-hl" data-d="${id}" x1="${side === 'l' ? 246 : 654}" y1="${rowY(row)}" x2="${tx}" y2="${ty}"/><circle class="zf-tg" data-d="${id}" cx="${tx}" cy="${ty}" r="7"/>`).join('')}</svg>`;
       const pins = HUB.map(([id, side, row]) => {
-        const d = DIVS.find((x) => x.id === id), n = h('i', { class: 'zf-rc' }, '0');
+        const d = DIVS.find((x) => x.id === id), bg = badges();
         const b = h('button', { type: 'button', class: `zf-pin ${side}`, style: { top: `${rowY(row) / 4.2}%` }, onClick: () => go(id) },
-          html('span', 'zf-ri', ico(d.icon) + (d.n ? `<small>${d.n}</small>` : '')), h('span', { class: 'zf-rn' }, T(d.es, d.en)), n);
+          html('span', 'zf-ri', ico(d.icon) + (d.n ? `<small>${d.n}</small>` : '')), h('span', { class: 'zf-rn' }, T(d.es, d.en)), bg.el);
         const mark = (on) => stage.querySelectorAll(`[data-d="${id}"]`).forEach((e) => e.classList.toggle('hl', on));
         b.addEventListener('mouseenter', () => mark(true)); b.addEventListener('mouseleave', () => mark(false)); b.addEventListener('focus', () => mark(true)); b.addEventListener('blur', () => mark(false));
         stage.append(b);
-        return { d, b, n };
+        return { d, b, bg };
       });
       const act = h('section', { class: 'zf-act' });
       host.append(stage, act);
       let sig = null;
       paintMain = () => {
-        pins.forEach(({ d, b, n }) => { const k = divCount(d); n.textContent = String(k); b.classList.toggle('hot', k > 0); stage.querySelectorAll(`[data-d="${d.id}"]`).forEach((e) => e.classList.toggle('on', k > 0)); });
+        pins.forEach(({ d, b, bg }) => { const t = divTally(d), k = worst(t); bg.set(t); b.dataset.k = k; stage.querySelectorAll(`[data-d="${d.id}"]`).forEach((e) => { e.dataset.s = k; }); });
+        stage.dataset.hot = worst(tally(allItems()));
         const on = []; every((c, it) => { const v = val(c, it); if (v !== 0) on.push({ c, it, v }); });
         const s = on.map(({ c, it, v }) => `${c.id}:${it.i}=${v}`).join(',');
-        stage.dataset.hot = on.length ? '1' : '0';
         if (s === sig) return; sig = s;
         clear(act);
         if (!on.length) { act.append(html('div', 'zf-none', ico('ok') + `<b>${esc(T('Todo funciona', 'Everything works'))}</b><span>${esc(T('Toca una zona del avión o elige un sistema para provocar un fallo.', 'Tap a part of the aircraft or pick a system to cause a failure.'))}</span>`)); return; }
-        act.append(h('h3', { class: 'zf-ah' }, T('Fallando ahora', 'Failing now'), h('i', { class: 'zf-rc on' }, String(on.length))));
-        on.forEach(({ c, it, v }) => {
+        const row = ({ c, it, v }) => {
           const d = OWNER.get(`${c.id}:${it.i}`);
-          act.append(h('div', { class: 'zf-ar', dataset: { s: stateOf(it, v) } }, h('i', { class: 'zf-dot' }),
+          return h('div', { class: 'zf-ar', dataset: { s: stateOf(it, v) } }, h('i', { class: 'zf-dot' }),
             h('div', { class: 'zf-an' }, h('b', {}, T(it.es, it.en)), h('small', {}, `${d ? T(d.es, d.en) : ''}${d ? ' — ' : ''}${stateText(it, v)}`)),
-            h('button', { type: 'button', class: 'zf-fixit', onClick: () => put(c, it.i, 0) }, T('Arreglar', 'Fix'))));
-        });
+            h('button', { type: 'button', class: 'zf-fixit', onClick: () => put(c, it.i, 0) }, T('Arreglar', 'Fix')));
+        };
+        const group = (cls, title, list, chips) => {
+          if (!list.length) return;
+          act.append(h('h3', { class: `zf-ah ${cls}` }, title, h('i', { class: `zf-rc ${cls} on` }, String(list.length))));
+          if (!chips) { list.forEach((x) => act.append(row(x))); return; }
+          // Los aleatorios pueden ser muchos: se muestran como etiquetas pequeñas que se quitan con un toque.
+          const box = h('div', { class: 'zf-chips' });
+          list.slice(0, 30).forEach(({ c, it }) => box.append(h('button', { type: 'button', class: 'zf-rchip', title: T('Quitar aleatorio', 'Remove random'), onClick: () => put(c, it.i, 0) }, T(it.es, it.en), html('i', '', ico('close')))));
+          if (list.length > 30) box.append(h('span', { class: 'zf-more' }, `+${list.length - 30} ${T('más', 'more')}`));
+          act.append(box);
+        };
+        group('f', T('Fallando ahora', 'Failing now'), on.filter((x) => x.v === 1));
+        group('w', T('Programados', 'Scheduled'), on.filter((x) => x.v >= 3));
+        group('r', T('En aleatorio', 'On random'), on.filter((x) => x.v === 2), true);
       };
     }
 
@@ -223,8 +252,8 @@ export function buildZiboFailures() {
       const cards = new Map(), order = [...nodes].sort((a, b) => (b.m.it.sel ? 1 : 0) - (a.m.it.sel ? 1 : 0));
       const grid = h('div', { class: 'zf-grid' });
       order.forEach(({ k, m }) => { const cd = card(m.c, m.it, k); cards.set(k, cd); grid.append(cd.el); });
-      const cnt = h('span', { class: 'zf-rc' }, '0');
-      host.append(h('div', { class: 'zf-sh' }, h('h2', {}, T(d.es, d.en)), h('small', {}, T(...d.sub)), cnt), stage, grid);
+      const cnt = badges();
+      host.append(h('div', { class: 'zf-sh' }, h('h2', {}, T(d.es, d.en)), h('small', {}, T(...d.sub)), cnt.el), stage, grid);
       const fxAll = new Set(nodes.map((n) => n.o.fx).filter(Boolean));
       const showTip = (g) => { const r = g.getBoundingClientRect(), s = stage.getBoundingClientRect(); tip.textContent = g.getAttribute('aria-label'); tip.style.left = `${r.left - s.left + r.width / 2}px`; tip.style.top = `${r.top - s.top + (g.classList.contains('node') ? 0 : r.height / 2 - 10)}px`; tip.classList.add('on'); };
       const marker = new Map();
@@ -237,10 +266,11 @@ export function buildZiboFailures() {
       });
       cards.forEach(({ el }, k) => { const on = (v) => marker.get(k)?.classList.toggle('hl', v); el.addEventListener('mouseenter', () => on(true)); el.addEventListener('mouseleave', () => on(false)); el.addEventListener('focusin', () => on(true)); el.addEventListener('focusout', () => on(false)); });
       paintMain = () => {
-        const fx = new Set(); let n = 0;
-        nodes.forEach(({ k, m, o }) => { const v = val(m.c, m.it); cards.get(k).upd(v); const g = marker.get(k); if (g) g.dataset.s = stateOf(m.it, v); if (v !== 0) { n++; if (o.fx) fx.add(o.fx); } });
+        // Los efectos del dibujo (fuego, fugas…) solo se encienden con un fallo de verdad; el aleatorio y lo programado aún no han pasado.
+        const fx = new Set(), list = [];
+        nodes.forEach(({ k, m, o }) => { const v = val(m.c, m.it); cards.get(k).upd(v); const g = marker.get(k); if (g) g.dataset.s = stateOf(m.it, v); list.push([m.c, m.it]); if (v === 1 && o.fx) fx.add(o.fx); });
         fxAll.forEach((f) => stage.classList.toggle(`fx-${f}`, fx.has(f)));
-        stage.dataset.hot = n ? '1' : '0'; cnt.textContent = String(n); cnt.classList.toggle('on', n > 0);
+        const t = tally(list); stage.dataset.hot = worst(t); cnt.set(t);
       };
     }
 
