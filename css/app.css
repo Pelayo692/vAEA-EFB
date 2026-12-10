@@ -1376,3 +1376,8 @@ main.opening { animation: app-open .22s var(--ease); }
 /* EOSID y NADP mínimamente más pequeños, con un poco más de margen vertical (el panel sigue acabando a la misma altura) */
 .opt-slot-v { min-height: 61.5px; }
 .opt-side { gap: 6px; }
+
+/* unidades pulsables dentro de las casillas (viento KT/M/S, temperatura °C/°F, presión hPa/mmHg) */
+.opt-unit-btn { pointer-events: auto; cursor: pointer; background: none; border: 0; padding: 7px 8px; margin-right: -8px; font-family: inherit; font-weight: inherit; border-radius: 6px; }
+.opt-unit-btn:hover { color: #d6e4ff; background: rgba(110,140,200,.2); }
+.opt-unit-btn:focus-visible { outline: 2px solid #3d86ff; outline-offset: 0; }

@@ -31,6 +31,13 @@ test('75 t: la temperatura asumida la limita el peso de ascenso (no la tabla 1)'
   assert.ok(atm.vr <= atm.v2 && atm.v1 <= atm.vr);
 });
 
+test('frío (−10 °C): la temperatura asumida sube hasta el tope de la tabla 1, no hasta OAT + 60', { skip }, () => {
+  const atm = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: -10, thrust: 'TO', fcom: F });
+  assert.deepEqual([atm.sel, atm.n1], [66, 85.3]);
+  const full = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: -10, thrust: 'FULL', fcom: F });
+  assert.equal(full.n1, 94.0);
+});
+
 test('sin tablas el cálculo sigue funcionando (modelo aproximado)', () => {
   const r = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'TO' });
   assert.equal(r.fcom, false);

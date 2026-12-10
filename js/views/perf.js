@@ -24,14 +24,51 @@ const weightIn = (kg, from = 'kg', u) => { if (kg === null || kg === undefined) 
 // Todas las celdas de valor miden lo mismo: un control que ocupa toda la celda, con la unidad dentro y, debajo, la conversión.
 const inp = (value, { type = 'text', ph = '', upper = false, max = null } = {}) => h('input', { class: `opt-in${upper ? ' upper' : ''}`, type, inputmode: type === 'number' ? 'decimal' : null, step: type === 'number' ? 'any' : null, value: value ?? '', placeholder: ph, maxlength: max, autocomplete: 'off', spellcheck: 'false' });
 const sel = (opts, value) => h('select', { class: 'opt-in opt-sel' }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value) }, l)));
-const cell = (ctl, unit = '', sub = null) => h('div', { class: `opt-cell${unit ? ' has-unit' : ''}` }, h('div', { class: 'opt-box' }, ctl, unit ? h('span', { class: 'opt-unit' }, unit) : null), sub);
+const cell = (ctl, unit = '', sub = null) => h('div', { class: `opt-cell${unit ? ' has-unit' : ''}` }, h('div', { class: 'opt-box' }, ctl, unit ? (typeof unit === 'string' ? h('span', { class: 'opt-unit' }, unit) : unit) : null), sub);
 const row = (label, ...ctl) => h('div', { class: 'opt-row' }, h('span', { class: 'opt-l' }, label), h('div', { class: 'opt-v' }, ...ctl.map((c) => (c?.classList?.contains('opt-cell') ? c : cell(c)))));
 const rowR = (label, ...ctl) => { const r = row(label, ...ctl); r.classList.add('rev'); return r; }; // etiqueta a la derecha, como en la columna central del OPT
 const wnd = (el) => parseWind(el.value) || { dir: NaN, spd: NaN, gust: NaN };
+
+// ───── unidades: pulsando la unidad dentro de la casilla cambia viento (KT / M/S), temperatura (°C / °F) y presión (hPa / mmHg) ─────
+// Todo se calcula siempre en kt, °C y hPa: la casilla solo cambia lo que se escribe y lo que se lee. La elección dura mientras la EFB esté abierta.
+const UNITS = { wind: 'kt', temp: 'c', press: null }; // press null = la de ajustes (hPa o IN HG)
+const KT_MS = 0.514444, MMHG_HPA = 1.333224;
+const pressUnit = () => UNITS.press || (pUnit() === 'inhg' ? 'inhg' : 'hpa');
+const windKt = (w) => (UNITS.wind === 'ms' ? { ...w, spd: w.spd / KT_MS, gust: w.gust / KT_MS } : w);
+const wndKt = (el) => windKt(wnd(el));
+const oatC = (v) => (UNITS.temp === 'f' ? C.conv.fToC(v) : v);
+const qnhHpa = (v, u = pressUnit()) => (u === 'inhg' ? C.conv.inhgToHpa(v) : u === 'mmhg' ? v * MMHG_HPA : v);
+const hpaOut = (hpa, u = pressUnit()) => (u === 'inhg' ? round(C.conv.hpaToInhg(hpa), 2) : u === 'mmhg' ? round(hpa / MMHG_HPA, 1) : round(hpa, 0));
+const UNIT_LABEL = { wind: () => (UNITS.wind === 'ms' ? 'M/S' : 'KT'), temp: () => (UNITS.temp === 'f' ? '°F' : '°C'), press: () => ({ hpa: 'hPa', inhg: 'IN HG', mmhg: 'mmHg' })[pressUnit()] };
+function switchUnit(kind, I) {
+  if (kind === 'wind') {
+    const w = parseWind(I.wind.value), kt = w ? windKt(w) : null; // en kt, antes de cambiar la unidad
+    UNITS.wind = UNITS.wind === 'ms' ? 'kt' : 'ms';
+    if (w) I.wind.value = windText({ dir: w.dir, spd: kt.spd, gust: kt.gust || 0 });
+    I.wind.dispatchEvent(new Event('input'));
+  } else if (kind === 'temp') {
+    const t = val(I.oat), c = ok(t) ? oatC(t) : NaN;
+    UNITS.temp = UNITS.temp === 'f' ? 'c' : 'f';
+    if (ok(c)) I.oat.value = round(UNITS.temp === 'f' ? C.conv.cToF(c) : c, 1);
+    I.oat.dispatchEvent(new Event('input'));
+  } else {
+    const q = val(I.qnh), hpa = ok(q) ? qnhHpa(q) : NaN;
+    const cycle = [...new Set([pUnit() === 'inhg' ? 'inhg' : 'hpa', 'hpa', 'mmhg'])];
+    UNITS.press = cycle[(cycle.indexOf(pressUnit()) + 1) % cycle.length];
+    if (ok(hpa)) I.qnh.value = hpaOut(hpa);
+    I.qnh.dispatchEvent(new Event('input'));
+  }
+}
+/** Unidad pulsable dentro de la casilla. */
+const unitBtn = (kind, I) => {
+  const b = h('button', { type: 'button', class: 'opt-unit opt-unit-btn', title: T('Cambiar unidad', 'Change unit'), 'aria-label': T('Cambiar unidad', 'Change unit') }, UNIT_LABEL[kind]());
+  b.addEventListener('click', () => { switchUnit(kind, I); b.textContent = UNIT_LABEL[kind](); });
+  return b;
+};
 const updSubs = (I, oatSub, qnhSub) => {
-  const t = val(I.oat), q = val(I.qnh);
-  oatSub.textContent = ok(t) ? `(${Math.round(C.conv.cToF(t))} °F)` : '';
-  qnhSub.textContent = ok(q) ? (pUnit() === 'inhg' ? `(${Math.round(C.conv.inhgToHpa(q))} hPa)` : `(${C.conv.hpaToInhg(q).toFixed(2)} IN HG)`) : '';
+  const t = val(I.oat), q = val(I.qnh), u = pressUnit();
+  oatSub.textContent = ok(t) ? (UNITS.temp === 'f' ? `(${round(C.conv.fToC(t), 1)} °C)` : `(${Math.round(C.conv.cToF(t))} °F)`) : '';
+  qnhSub.textContent = ok(q) ? (u === 'hpa' ? `(${C.conv.hpaToInhg(q).toFixed(2)} IN HG)` : `(${Math.round(qnhHpa(q, u))} hPa)`) : '';
 };
 const out = (label, value, cls = '', subtext = '') => h('div', { class: `opt-o ${cls}` }, h('small', {}, label), h('b', {}, value, subtext ? h('i', {}, subtext) : null));
 const vsp = (label, value) => h('div', { class: 'opt-vs' }, h('small', {}, label), h('b', {}, value, h('em', {}, ' KT')));
@@ -39,7 +76,7 @@ const subEl = () => h('small', { class: 'opt-sub' });
 
 /** «320/8», «320/8G15» o «VRB/3» → { dir, spd, gust } (dir NaN si es variable) o null. */
 export const parseWind = (t) => {
-  const m = /^\s*(\d{3}|VRB)\s*\/\s*(\d{1,3})(?:\s*G\s*(\d{1,3}))?\s*$/i.exec(t || '');
+  const m = /^\s*(\d{3}|VRB)\s*\/\s*(\d{1,3}(?:\.\d)?)(?:\s*G\s*(\d{1,3}(?:\.\d)?))?\s*$/i.exec(t || '');
   return m ? { dir: m[1].toUpperCase() === 'VRB' ? NaN : Number(m[1]), spd: Number(m[2]), gust: m[3] ? Number(m[3]) : NaN } : null;
 };
 /** Pone la barra sola tras el tercer dígito del viento (320 → 320/); al borrar no la vuelve a poner. */
@@ -49,7 +86,10 @@ const windAuto = (el) => el.addEventListener('input', (e) => {
   if (/^\d{3}$/.test(v)) v += '/';
   if (v !== el.value) el.value = v;
 });
-const windText = (w) => `${Number.isFinite(w.dir) ? String(w.dir).padStart(3, '0') : 'VRB'}/${w.spd}${w.gust ? `G${w.gust}` : ''}`;
+const windText = (w) => { // w en kt; se escribe en la unidad elegida
+  const f = UNITS.wind === 'ms' ? (v) => Math.round(v * KT_MS * 10) / 10 : (v) => Math.round(v); // m/s con un decimal; kt enteros
+  return `${Number.isFinite(w.dir) ? String(w.dir).padStart(3, '0') : 'VRB'}/${f(w.spd)}${w.gust ? `G${f(w.gust)}` : ''}`;
+};
 
 export function mount(root, ctx) {
   const { store } = ctx;
@@ -133,8 +173,8 @@ async function metarInto(icao, I, apply) {
     if (!raw) { toast(T(`Sin METAR de ${icao}`, `No METAR for ${icao}`), 'error'); return; }
     const m = parseMetar(raw);
     if (m.wind) I.wind.value = windText({ dir: m.wind.vrb ? NaN : m.wind.dir, spd: m.wind.spd, gust: m.wind.gust || 0 });
-    if (m.qnh_hpa !== null) I.qnh.value = round(pUnit() === 'inhg' ? C.conv.hpaToInhg(m.qnh_hpa) : m.qnh_hpa, pUnit() === 'inhg' ? 2 : 0);
-    if (m.temp !== null) I.oat.value = m.temp;
+    if (m.qnh_hpa !== null) I.qnh.value = hpaOut(m.qnh_hpa);
+    if (m.temp !== null) I.oat.value = UNITS.temp === 'f' ? round(C.conv.cToF(m.temp), 1) : m.temp;
     apply(); toast(T(`Datos del METAR de ${icao} aplicados`, `${icao} METAR data applied`), 'ok');
   } catch { toast(T('No se pudo descargar el METAR', 'Could not download the METAR'), 'error'); }
 }
@@ -163,7 +203,11 @@ function airportField(planIcao, I, onAny, restore) {
   return cur;
 }
 
-const windSub = (r, has) => (has ? `${Math.abs(Math.round(r.head))} ${r.head >= 0 ? 'HW' : 'TW'}/${Math.abs(Math.round(r.cross))} XW KT` : '');
+const windSub = (r, has) => { // componentes en kt → unidad elegida
+  if (!has) return '';
+  const f = (v) => Math.abs(Math.round(UNITS.wind === 'ms' ? v * KT_MS : v));
+  return `${f(r.head)} ${r.head >= 0 ? 'HW' : 'TW'}/${f(r.cross)} XW ${UNIT_LABEL.wind()}`;
+};
 
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -203,7 +247,7 @@ function takeoffScreen(flight, settings) {
   const I = {
     rwy: inp(tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wind: inp('', { ph: 'HHH/SS', max: 9, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
+    wind: inp('', { ph: 'HHH/SS', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     cg: inp('', { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
@@ -231,7 +275,7 @@ function takeoffScreen(flight, settings) {
   const calc = () => {
     calcEl?.classList.remove('stale');
     clear(res); clear(notes);
-    const w = val(I.w), elev = val(I.elev), oat = val(I.oat), qv = val(I.qnh), cg = val(I.cg);
+    const w = val(I.w), elev = val(I.elev), oat = oatC(val(I.oat)), qv = qnhHpa(val(I.qnh)), cg = val(I.cg);
     const tora = S.intx.value === 'ALL' && !(val(I.tora) > 0) ? NaN : val(I.tora);
     // Límites de peso y CG: si alguno está fuera (o falta el CG) no se calcula
     I.w.classList.remove('bad'); I.cg.classList.remove('bad');
@@ -253,8 +297,7 @@ function takeoffScreen(flight, settings) {
     }
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
-    const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
-    const inp0 = { wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd, fcom: getFcom() };
+    const inp0 = { wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: qv, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, fcom: getFcom() };
     const ic = { OFF: 0, BAL: 3, MAX: 6 }[S.ic.value]; // improved climb: V2 mayor (aprox.)
     // Se calculan las dos opciones a la vez (FULL y ATM); el botón FULL/ATM solo cambia cuál se ve
     const both = (thrust) => {
@@ -338,7 +381,7 @@ function takeoffScreen(flight, settings) {
   S.intx.addEventListener('change', applyDb);
   const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
   const updWind = () => {
-    const hdg = C.runwayHeading(I.rwy.value); const w = wnd(I.wind);
+    const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind);
     windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true) : '';
     updSubs(I, oatSub, qnhSub);
   };
@@ -352,8 +395,8 @@ function takeoffScreen(flight, settings) {
   const icao = () => icaoNow();
   const col1 = h('div', { class: 'opt-col' },
     row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('INTX', S.intx), row('COND', S.cond),
-    row('WIND', cell(I.wind, 'KT', windSubEl)),
-    row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
+    row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)),
+    row('OAT', cell(I.oat, unitBtn('temp', I), oatSub)), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, rowR('RTG', S.rtg), rowR('ATM', S.atm), rowR('FLAP', S.flap), rowR('A/C', S.ac), rowR('A/I', S.ai), rowR('I/C', S.ic), rowR('REV', S.rev));
   const cgCell = cell(I.cg, '%'); cgCell.classList.add('pct'); // el % va dentro de la casilla, igual que las demás unidades
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
@@ -387,7 +430,7 @@ function landingScreen(flight, settings, enroute) {
   const I = {
     rwy: inp(lr?.planned || o?.destination?.rwy || '', { upper: true, ph: '32L', w: '5.2em' }), elev: inp(round(o?.destination?.elevFt), { type: 'number', w: '6em' }),
     lda: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
-    wind: inp('', { ph: 'HHH/SS', max: 9, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
+    wind: inp('', { ph: 'HHH/SS', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     w: inp(weightIn(o?.weights?.ldw ?? null, o?.units || 'kg', u), { type: 'number' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
   windAuto(I.wind);
@@ -404,10 +447,10 @@ function landingScreen(flight, settings, enroute) {
   let last = null;
   const calc = () => {
     clear(res); clear(notes);
-    const w = val(I.w), elev = val(I.elev), lda = val(I.lda), qv = val(I.qnh), oat = val(I.oat);
+    const w = val(I.w), elev = val(I.elev), lda = val(I.lda), qv = qnhHpa(val(I.qnh)), oat = oatC(val(I.oat));
     if (!ok(w, elev, lda, qv)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
-    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd, wg: wnd(I.wind).gust, ab: S.ab.value, enroute, slope: val(I.slope) || 0 });
+    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, ab: S.ab.value, enroute, slope: val(I.slope) || 0 });
     last = { r };
     res.append(
       h('div', { class: 'opt-mark' }, enroute ? 'ENR' : 'DISP'),
@@ -444,12 +487,12 @@ function landingScreen(flight, settings, enroute) {
   I.rwy.addEventListener('input', applyDbL);
   rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); });
   const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
-  const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wnd(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true) : ''; updSubs(I, oatSub, qnhSub); };
+  const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true) : ''; updSubs(I, oatSub, qnhSub); };
   const onAny = () => { updWind(); calc(); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
   const icao = () => icaoNow();
-  const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('COND', S.cond), row('WIND', cell(I.wind, 'KT', windSubEl)), row('OAT', cell(I.oat, '°C', oatSub)), row('QNH', cell(I.qnh, pUnit() === 'inhg' ? 'IN HG' : 'hPa', qnhSub)));
+  const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('COND', S.cond), row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)), row('OAT', cell(I.oat, unitBtn('temp', I), oatSub)), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/B', S.ab), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
   const col3 = h('div', { class: 'opt-col' }, row('LDW', cell(I.w, u.toUpperCase())), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
   applyDbL();

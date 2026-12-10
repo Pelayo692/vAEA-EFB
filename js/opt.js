@@ -96,7 +96,7 @@ export function computeTakeoff(i) {
       const E = fcomOf(d);
       const tMax = E && Number.isFinite(E.maxAtm(oat, dd.pa)) ? Math.floor(E.maxAtm(oat, dd.pa)) : 51; // con tablas del FCOM manda su tabla 1; sin ellas, 51 °C (125 °F) como el OPT
       let best = null;
-      for (let t = Math.ceil(oat) + (d === 'TO' ? 1 : 0); t <= Math.min(oat + 60, tMax); t += 1) {
+      for (let t = Math.ceil(oat) + (d === 'TO' ? 1 : 0); t <= Math.min(E ? tMax : oat + 60, tMax); t += 1) { // con tablas del FCOM no hay más tope que su tabla 1
         const th = Math.min(f, thrustFactor(t, dd.pa)) * pen;
         if (!E && th < 0.75) break;
         if (fitsAt(t, th)) best = { t, th }; else break;
