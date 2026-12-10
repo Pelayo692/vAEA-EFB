@@ -88,15 +88,15 @@ const BIRDS_ART = (t) => {
   return `<path class="a-fill" d="M120 270 H780 V282 H120Z" opacity=".55"/>
   <ellipse class="a-fill" cx="450" cy="230" rx="84" ry="110"/>
   <path class="a-wind" d="M392 150 C420 138 480 138 508 150 L498 190 C470 182 430 182 402 190 Z"/>
-  <text class="a-txt c" x="450" y="236">${t('Cabina', 'Cockpit')}</text>
+  <text class="a-txt c" x="450" y="236">${t('Cabina', 'Cockpit')}</text><text class="a-txt c" x="270" y="254">${t('Motor 2', 'Engine 2')}</text><text class="a-txt c" x="630" y="254">${t('Motor 1', 'Engine 1')}</text>
   ${[[270, 320], [630, 320]].map(([x, y]) => `<g class="a-nac"><circle class="a-fill" cx="${x}" cy="${y}" r="56"/><circle cx="${x}" cy="${y}" r="38" fill="#0b0f15" stroke="#45566e"/><path class="a-line" d="M${x} ${y - 38} V${y + 38} M${x - 38} ${y} H${x + 38} M${x - 27} ${y - 27} L${x + 27} ${y + 27} M${x + 27} ${y - 27} L${x - 27} ${y + 27}"/></g>`).join('')}
-  ${bird('l', 270, 320)}${bird('r', 630, 320)}
+  ${bird('l', 630, 320)}${bird('r', 270, 320)}
   <g class="a-flock"><path d="M70 70 q8 -9 16 0 q8 -9 16 0 M150 100 q8 -9 16 0 q8 -9 16 0 M760 60 q8 -9 16 0 q8 -9 16 0 M820 110 q8 -9 16 0 q8 -9 16 0"/></g>`;
 };
 
 export const DIVS = [
-  { id: 'eng1', es: 'Motor 1', en: 'Engine 1', sub: ['Izquierdo', 'Left'], art: ENG_ART, nodes: engNodes(L.eng1) },
-  { id: 'eng2', es: 'Motor 2', en: 'Engine 2', sub: ['Derecho', 'Right'], art: ENG_ART, nodes: engNodes(L.eng2) },
+  { id: 'eng1', es: 'Motor 1', en: 'Engine 1', sub: ['Fuego, daño, aceite y arranques', 'Fire, damage, oil and starts'], art: ENG_ART, nodes: engNodes(L.eng1) },
+  { id: 'eng2', es: 'Motor 2', en: 'Engine 2', sub: ['Fuego, daño, aceite y arranques', 'Fire, damage, oil and starts'], art: ENG_ART, nodes: engNodes(L.eng2) },
   { id: 'apu', es: 'APU', en: 'APU', sub: ['Unidad de potencia auxiliar', 'Auxiliary power unit'], art: APU_ART, nodes: [
     ['eng:18', 120, 60, { a: [660, 240], fx: 'fire' }], ['eng:19', 120, 140, { a: [650, 250] }], ['eng:20', 120, 220, { a: [670, 236], fx: 'ovs' }], ['eng:21', 120, 300, { a: [672, 292], fx: 'oil' }], ['eng:22', 120, 380, { a: [650, 292], fx: 'oil' }],
     ['pres:6', 470, 420, { a: [640, 270] }], ['pres:15', 730, 420, { a: [700, 270] }]] },
@@ -121,7 +121,7 @@ export const DIVS = [
   { id: 'nav', es: 'Autoland y GPS', en: 'Autoland and GPS', sub: ['Aproximación automática y señal GPS', 'Automatic approach and GPS signal'], art: NAV_ART, nodes: [
     ['sys:3', 110, 150, { w: 150 }], ['sys:2', 450, 130, { w: 200, fx: 'jam' }], ['sys:4', 790, 150, { w: 150 }], ['sys:0', 600, 330, { w: 150, fx: 'noland' }], ['sys:1', 790, 330, { w: 150, fx: 'noland' }]] },
   { id: 'birds', es: 'Impacto de ave', en: 'Bird strike', sub: ['En cada motor', 'On each engine'], art: BIRDS_ART, nodes: [
-    ['eng:27', 130, 420, { w: 210, a: [270, 360], fx: 'birdl' }], ['eng:28', 770, 420, { w: 210, a: [630, 360], fx: 'birdr' }]] },
+    ['eng:28', 130, 420, { w: 210, a: [270, 360], fx: 'birdr' }], ['eng:27', 770, 420, { w: 210, a: [630, 360], fx: 'birdl' }]] },
 ];
 
 // Dibujo del avión visto desde arriba y dónde se pone cada apartado.

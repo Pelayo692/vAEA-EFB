@@ -1848,7 +1848,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .fx-flame .art-eng { opacity: .5; } .fx-flame .a-core { opacity: 0; } .fx-sep .art-eng { transform: translate(80px, 190px) rotate(18deg); opacity: .8; }
 .fx-leakA .leakA .a-drip, .fx-leakB .leakB .a-drip { opacity: 1; animation: zf-drip 1.1s ease-in infinite; } .fx-leakA .leakA .a-fluid, .fx-leakB .leakB .a-fluid { transform: scaleY(.4); }
 .fx-depr .a-cabin { fill: #5a1a1a; } .fx-jam .a-sig { stroke: var(--red); } .fx-noland .a-gs { stroke: var(--red); }
-.fx-birdl .art-bird.l { opacity: 1; animation: zf-fly-l 1.2s cubic-bezier(.4, 0, 1, 1) forwards; } .fx-birdr .art-bird.r { opacity: 1; animation: zf-fly-r 1.2s cubic-bezier(.4, 0, 1, 1) forwards; }
+.fx-birdl .art-bird.l { opacity: 1; animation: zf-fly-r 1.2s cubic-bezier(.4, 0, 1, 1) forwards; } .fx-birdr .art-bird.r { opacity: 1; animation: zf-fly-l 1.2s cubic-bezier(.4, 0, 1, 1) forwards; }
 .fx-birdl .art-burst.l, .fx-birdr .art-burst.r { animation: zf-burst .5s 1.15s both; }
 @keyframes zf-flick { to { transform: scale(1.12, 1.22) skewX(-4deg); } }
 @keyframes zf-ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
