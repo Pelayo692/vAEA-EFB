@@ -6,9 +6,10 @@ import { xpInfo, xpList, xpSocket } from '../xpapi.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const FAIL = ['Fallo', 'Fail'], LEAK = ['Fuga', 'Leak'], OK = ['OK', 'OK'], DEPRESS = ['Despresurizar', 'Depress'], NONE = ['Ninguna', 'None'];
-
 // Cada categoría es una lista del Zibo. Los fallos van numerados en el mismo orden que en el iPad del Zibo: el primero es la posición 0, y así seguido.
 // Cada grupo trae [español, inglés] y sus fallos [español, inglés, etiqueta del 1 (por defecto Fallo), etiqueta del 0, posición en la lista (si no sigue el orden del iPad)].
+// Los ocho fallos principales de motor tienen más opciones que OK, Fallo y Aleatorio: cuándo se produce el fallo.
+const WHEN = [['No', 'No'], ['Sí', 'Yes'], ['Aleatorio', 'Random'], ['A 65 kt', 'At 65 kt'], ['A V1', 'At V1'], ['A V2', 'At V2'], ['A 1000 ft RA', 'At 1000 ft RA'], ['A 10000 ft', 'At 10000 ft'], ['En go-around', 'At go-around']];
 const g = (es, en, ...items) => ({ es, en, items });
 const RAW = [
   { id: 'elec', es: 'Eléctrico', en: 'Electrical', ref: 'laminar/B738/failure/electric', groups: [
@@ -35,8 +36,8 @@ const RAW = [
       ['Válvula de alta etapa del motor 1', 'Engine 1 high stage valve', FAIL, OK, 11], ['Válvula de alta etapa del motor 2', 'Engine 2 high stage valve', FAIL, OK, 12], ['Válvula precooler del motor 1', 'Engine 1 precooler valve', FAIL, OK, 13], ['Válvula precooler del motor 2', 'Engine 2 precooler valve', FAIL, OK, 14], ['Presurización del APU', 'APU pressurization', FAIL, OK, 15]),
   ] },
   { id: 'eng', es: 'Motores', en: 'Engines', ref: 'laminar/B738/failure/engine', groups: [
-    g('Fallos principales', 'Main failures', ['Fuego motor izquierdo', 'Left engine fire'], ['Fuego motor derecho', 'Right engine fire'], ['Flameout motor izquierdo', 'Left engine flameout'], ['Flameout motor derecho', 'Right engine flameout'],
-      ['Daño motor izquierdo', 'Left engine damage'], ['Daño motor derecho', 'Right engine damage'], ['Motor izquierdo se desprende', 'Left engine separates'], ['Motor derecho se desprende', 'Right engine separates']),
+    g('Fallos principales', 'Main failures', ['Fuego motor izquierdo', 'Left engine fire', FAIL, OK, undefined, WHEN], ['Fuego motor derecho', 'Right engine fire', FAIL, OK, undefined, WHEN], ['Flameout motor izquierdo', 'Left engine flameout', FAIL, OK, undefined, WHEN], ['Flameout motor derecho', 'Right engine flameout', FAIL, OK, undefined, WHEN],
+      ['Daño motor izquierdo', 'Left engine damage', FAIL, OK, undefined, WHEN], ['Daño motor derecho', 'Right engine damage', FAIL, OK, undefined, WHEN], ['Motor izquierdo se desprende', 'Left engine separates', FAIL, OK, undefined, WHEN], ['Motor derecho se desprende', 'Right engine separates', FAIL, OK, undefined, WHEN]),
     g('Otros fallos', 'Other failures', ['Generador motor izquierdo', 'Left engine generator'], ['Generador motor derecho', 'Right engine generator'], ['Bomba de aceite motor izquierdo', 'Left engine oil pump'], ['Bomba de aceite motor derecho', 'Right engine oil pump'],
       ['Cantidad de aceite motor izquierdo', 'Left engine oil quantity'], ['Cantidad de aceite motor derecho', 'Right engine oil quantity'], ['EEC1 datos de vuelo', 'EEC1 flight data'], ['EEC2 datos de vuelo', 'EEC2 flight data']),
     g('Unidades y arranques', 'Units and starts', ['EEC1 unidad principal', 'EEC1 main unit'], ['EEC2 unidad principal', 'EEC2 main unit'], ['Arranque colgado motor izquierdo', 'Left engine hung start'], ['Arranque colgado motor derecho', 'Right engine hung start'],
@@ -45,7 +46,7 @@ const RAW = [
   ] },
 ];
 // Numera cada fallo según su lugar en la lista.
-export const CATS = RAW.map((c) => { let n = 0; return { ...c, groups: c.groups.map((gr) => ({ ...gr, items: gr.items.map(([es, en, bad, ok, pos]) => ({ i: pos ?? n++, es, en, bad: bad || FAIL, ok: ok || OK })) })) }; });
+export const CATS = RAW.map((c) => { let n = 0; return { ...c, groups: c.groups.map((gr) => ({ ...gr, items: gr.items.map(([es, en, bad, ok, pos, sel]) => ({ i: pos ?? n++, es, en, bad: bad || FAIL, ok: ok || OK, sel })) })) }; });
 
 export function buildZiboFailures() {
   const root = h('div', { class: 'stack zf' });
@@ -94,14 +95,22 @@ export function buildZiboFailures() {
     for (const g of cat.groups) {
       const box = h('div', { class: 'panel' }, h('div', { class: 'panel-b stack' }, h('h3', {}, T(g.es, g.en))));
       for (const it of g.items) {
-        const opts = [[0, T(...it.ok)], [1, T(...it.bad)], [2, T('Aleatorio', 'Random')]];
-        const btns = opts.map(([v, label]) => h('button', { type: 'button', class: `zf-b v${v}`, onClick: () => put(cat, it.i, v) }, label));
-        rows.push({ it, btns });
-        box.firstChild.append(h('div', { class: 'zf-row' }, h('span', { class: 'zf-n' }, T(it.es, it.en)), h('div', { class: 'zf-seg', role: 'group', 'aria-label': T(it.es, it.en) }, ...btns)));
+        let ctl, upd;
+        if (it.sel) {
+          ctl = h('select', { class: 'input zf-sel', 'aria-label': T(it.es, it.en), onChange: (e) => put(cat, it.i, Number(e.target.value)) }, ...it.sel.map((o, k) => h('option', { value: String(k) }, T(...o))));
+          upd = (cur) => { ctl.value = String(cur); };
+        } else {
+          const opts = [[0, T(...it.ok)], [1, T(...it.bad)], [2, T('Aleatorio', 'Random')]];
+          const btns = opts.map(([v, label]) => h('button', { type: 'button', class: `zf-b v${v}`, onClick: () => put(cat, it.i, v) }, label));
+          ctl = h('div', { class: 'zf-seg', role: 'group', 'aria-label': T(it.es, it.en) }, ...btns);
+          upd = (cur) => btns.forEach((b, k) => { b.classList.toggle('on', cur === k); b.setAttribute('aria-pressed', String(cur === k)); });
+        }
+        rows.push({ it, upd });
+        box.firstChild.append(h('div', { class: 'zf-row' }, h('span', { class: 'zf-n' }, T(it.es, it.en)), ctl));
       }
       body.append(box);
     }
-    const paint = () => { const arr = vals.get(id); rows.forEach(({ it, btns }) => { const cur = Array.isArray(arr) ? Number(arr[it.i]) || 0 : -1; btns.forEach((b, k) => { b.classList.toggle('on', cur === k); b.setAttribute('aria-pressed', String(cur === k)); }); }); };
+    const paint = () => { const arr = vals.get(id); rows.forEach(({ it, upd }) => upd(Array.isArray(arr) ? Number(arr[it.i]) || 0 : -1)); };
     paints.set(id, paint); paint();
     const allOk = h('button', { type: 'button', class: 'btn', onClick: async () => { for (const g of cat.groups) for (const it of g.items) if (Number((vals.get(id) || [])[it.i]) !== 0) await put(cat, it.i, 0); } }, T('Poner todo en OK', 'Set everything to OK'));
     root.append(...(nav ? [nav] : []), body, allOk);
