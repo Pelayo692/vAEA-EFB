@@ -24,22 +24,22 @@ const weightIn = (kg, from = 'kg', u) => { if (kg === null || kg === undefined) 
 // Todas las celdas de valor miden lo mismo: un control que ocupa toda la celda, con la unidad dentro y, debajo, la conversión.
 const inp = (value, { type = 'text', ph = '', upper = false, max = null } = {}) => h('input', { class: `opt-in${upper ? ' upper' : ''}`, type, inputmode: type === 'number' ? 'decimal' : null, step: type === 'number' ? 'any' : null, value: value ?? '', placeholder: ph, maxlength: max, autocomplete: 'off', spellcheck: 'false' });
 const sel = (opts, value) => h('select', { class: 'opt-in opt-sel' }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value) }, l)));
-const cell = (ctl, unit = '', sub = null) => h('div', { class: `opt-cell${unit ? ' has-unit' : ''}` }, h('div', { class: 'opt-box' }, ctl, unit ? (typeof unit === 'string' ? h('span', { class: 'opt-unit' }, unit) : unit) : null), sub);
+const cell = (ctl, unit = '', sub = null, sign = null) => h('div', { class: `opt-cell${unit ? ' has-unit' : ''}${sign ? ' has-sign' : ''}` }, h('div', { class: 'opt-box' }, ctl, sign ? h('span', { class: 'opt-unit-group' }, sign, unit) : (unit ? (typeof unit === 'string' ? h('span', { class: 'opt-unit' }, unit) : unit) : null)), sub);
 const row = (label, ...ctl) => h('div', { class: 'opt-row' }, h('span', { class: 'opt-l' }, label), h('div', { class: 'opt-v' }, ...ctl.map((c) => (c?.classList?.contains('opt-cell') ? c : cell(c)))));
 const rowR = (label, ...ctl) => { const r = row(label, ...ctl); r.classList.add('rev'); return r; }; // etiqueta a la derecha, como en la columna central del OPT
 const wnd = (el) => parseWind(el.value) || { dir: NaN, spd: NaN, gust: NaN };
 
-// ───── unidades: pulsando la unidad dentro de la casilla cambia viento (KT / M/S), temperatura (°C / °F) y presión (hPa / mmHg) ─────
+// ───── unidades: pulsando la unidad dentro de la casilla cambia viento (KT / M/S), temperatura (°C / °F) y presión (hPa / IN HG) ─────
 // Todo se calcula siempre en kt, °C y hPa: la casilla solo cambia lo que se escribe y lo que se lee. La elección dura mientras la EFB esté abierta.
-const UNITS = { wind: 'kt', temp: 'c', press: null }; // press null = la de ajustes (hPa o IN HG)
-const KT_MS = 0.514444, MMHG_HPA = 1.333224;
+const UNITS = { wind: 'kt', temp: 'c', press: null }; // press null = la de ajustes (hPa por defecto)
+const KT_MS = 0.514444;
 const pressUnit = () => UNITS.press || (pUnit() === 'inhg' ? 'inhg' : 'hpa');
 const windKt = (w) => (UNITS.wind === 'ms' ? { ...w, spd: w.spd / KT_MS, gust: w.gust / KT_MS } : w);
 const wndKt = (el) => windKt(wnd(el));
 const oatC = (v) => (UNITS.temp === 'f' ? C.conv.fToC(v) : v);
-const qnhHpa = (v, u = pressUnit()) => (u === 'inhg' ? C.conv.inhgToHpa(v) : u === 'mmhg' ? v * MMHG_HPA : v);
-const hpaOut = (hpa, u = pressUnit()) => (u === 'inhg' ? round(C.conv.hpaToInhg(hpa), 2) : u === 'mmhg' ? round(hpa / MMHG_HPA, 1) : round(hpa, 0));
-const UNIT_LABEL = { wind: () => (UNITS.wind === 'ms' ? 'M/S' : 'KT'), temp: () => (UNITS.temp === 'f' ? '°F' : '°C'), press: () => ({ hpa: 'hPa', inhg: 'IN HG', mmhg: 'mmHg' })[pressUnit()] };
+const qnhHpa = (v, u = pressUnit()) => (u === 'inhg' ? C.conv.inhgToHpa(v) : v);
+const hpaOut = (hpa, u = pressUnit()) => (u === 'inhg' ? round(C.conv.hpaToInhg(hpa), 2) : round(hpa, 0));
+const UNIT_LABEL = { wind: () => (UNITS.wind === 'ms' ? 'M/S' : 'KT'), temp: () => (UNITS.temp === 'f' ? '°F' : '°C'), press: () => (pressUnit() === 'inhg' ? 'IN HG' : 'hPa') };
 function switchUnit(kind, I) {
   if (kind === 'wind') {
     const w = parseWind(I.wind.value), kt = w ? windKt(w) : null; // en kt, antes de cambiar la unidad
@@ -53,12 +53,22 @@ function switchUnit(kind, I) {
     I.oat.dispatchEvent(new Event('input'));
   } else {
     const q = val(I.qnh), hpa = ok(q) ? qnhHpa(q) : NaN;
-    const cycle = [...new Set([pUnit() === 'inhg' ? 'inhg' : 'hpa', 'hpa', 'mmhg'])];
-    UNITS.press = cycle[(cycle.indexOf(pressUnit()) + 1) % cycle.length];
+    UNITS.press = pressUnit() === 'hpa' ? 'inhg' : 'hpa';
     if (ok(hpa)) I.qnh.value = hpaOut(hpa);
     I.qnh.dispatchEvent(new Event('input'));
   }
 }
+/** Botón ± de la casilla: cambia el signo del número escrito (el teclado numérico de tabletas y móviles no trae el «−»). */
+const signBtn = (el) => {
+  const b = h('button', { type: 'button', class: 'opt-sign', title: T('Cambiar signo (+/−)', 'Change sign (+/−)'), 'aria-label': T('Cambiar signo (+/−)', 'Change sign (+/−)') }, '±');
+  b.addEventListener('click', () => {
+    const v = Number(el.value);
+    if (el.value === '' || !Number.isFinite(v) || v === 0) return;
+    el.value = String(-v);
+    el.dispatchEvent(new Event('input'));
+  });
+  return b;
+};
 /** Unidad pulsable dentro de la casilla. */
 const unitBtn = (kind, I) => {
   const b = h('button', { type: 'button', class: 'opt-unit opt-unit-btn', title: T('Cambiar unidad', 'Change unit'), 'aria-label': T('Cambiar unidad', 'Change unit') }, UNIT_LABEL[kind]());
@@ -68,7 +78,7 @@ const unitBtn = (kind, I) => {
 const updSubs = (I, oatSub, qnhSub) => {
   const t = val(I.oat), q = val(I.qnh), u = pressUnit();
   oatSub.textContent = ok(t) ? (UNITS.temp === 'f' ? `(${round(C.conv.fToC(t), 1)} °C)` : `(${Math.round(C.conv.cToF(t))} °F)`) : '';
-  qnhSub.textContent = ok(q) ? (u === 'hpa' ? `(${C.conv.hpaToInhg(q).toFixed(2)} IN HG)` : `(${Math.round(qnhHpa(q, u))} hPa)`) : '';
+  qnhSub.textContent = ok(q) ? (u === 'hpa' ? `(${C.conv.hpaToInhg(q).toFixed(2)} IN HG)` : `(${Math.round(C.conv.inhgToHpa(q))} hPa)`) : '';
 };
 const out = (label, value, cls = '', subtext = '') => h('div', { class: `opt-o ${cls}` }, h('small', {}, label), h('b', {}, value, subtext ? h('i', {}, subtext) : null));
 const vsp = (label, value) => h('div', { class: 'opt-vs' }, h('small', {}, label), h('b', {}, value, h('em', {}, ' KT')));
@@ -396,7 +406,7 @@ function takeoffScreen(flight, settings) {
   const col1 = h('div', { class: 'opt-col' },
     row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('INTX', S.intx), row('COND', S.cond),
     row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)),
-    row('OAT', cell(I.oat, unitBtn('temp', I), oatSub)), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
+    row('OAT', cell(I.oat, unitBtn('temp', I), oatSub, signBtn(I.oat))), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, rowR('RTG', S.rtg), rowR('ATM', S.atm), rowR('FLAP', S.flap), rowR('A/C', S.ac), rowR('A/I', S.ai), rowR('I/C', S.ic), rowR('REV', S.rev));
   const cgCell = cell(I.cg, '%'); cgCell.classList.add('pct'); // el % va dentro de la casilla, igual que las demás unidades
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
@@ -492,7 +502,7 @@ function landingScreen(flight, settings, enroute) {
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
   const icao = () => icaoNow();
-  const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('COND', S.cond), row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)), row('OAT', cell(I.oat, unitBtn('temp', I), oatSub)), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
+  const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('COND', S.cond), row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)), row('OAT', cell(I.oat, unitBtn('temp', I), oatSub, signBtn(I.oat))), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/B', S.ab), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
   const col3 = h('div', { class: 'opt-col' }, row('LDW', cell(I.w, u.toUpperCase())), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
   applyDbL();
