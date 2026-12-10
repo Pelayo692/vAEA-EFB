@@ -136,7 +136,7 @@ export function buildZiboFailures() {
     const bar = h('header', { class: 'zf-bar', dataset: { on: '0' } }, lamp,
       h('div', { class: 'zf-ht' }, h('h2', {}, T('Situaciones anormales', 'Abnormal situations')), st),
       h('div', { class: 'zf-acts' },
-        key(T('Arreglar todo', 'Fix everything'), 'fix', 'ok', () => bulk((v) => (v !== 0 ? 0 : null))),
+        key(T('Arreglar todo', 'Fix everything'), 'fix', 'ok', () => bulk((v) => (v !== 0 && v !== 2 ? 0 : null))),
         key(T('Aleatorio en todos', 'Random on all'), 'ron', 'dice', () => bulk((v) => (v !== 2 ? 2 : null))),
         key(T('Quitar aleatorio', 'Remove random'), 'roff', 'nodice', () => bulk((v) => (v === 2 ? 0 : null)))));
 
