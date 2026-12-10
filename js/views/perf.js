@@ -97,6 +97,12 @@ const windAuto = (el) => el.addEventListener('input', (e) => {
   if (/^\d{3}$/.test(v)) v += '/';
   if (v !== el.value) el.value = v;
 });
+/** Con la presión en IN HG, pone el punto solo tras la segunda cifra (2992 → 29.92); al borrar no lo vuelve a poner. */
+const qnhAuto = (el) => el.addEventListener('input', (e) => {
+  if (pressUnit() !== 'inhg' || String(e.inputType || '').startsWith('delete')) return;
+  const v = String(el.value);
+  if (/^\d{3,}$/.test(v)) el.value = `${v.slice(0, 2)}.${v.slice(2)}`;
+});
 const windText = (w) => { // w en kt; se escribe en la unidad elegida
   const f = UNITS.wind === 'ms' ? (v) => Math.round(v * KT_MS * 10) / 10 : (v) => Math.round(v); // m/s con un decimal; kt enteros
   return `${Number.isFinite(w.dir) ? String(w.dir).padStart(3, '0') : 'VRB'}/${f(w.spd)}${w.gust ? `G${f(w.gust)}` : ''}`;
@@ -266,7 +272,7 @@ function takeoffScreen(flight, settings) {
     cg: inp('', { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
-  windAuto(I.wind);
+  windAuto(I.wind); qnhAuto(I.qnh);
   const S = {
     intx: sel([['ALL', 'FULL']], 'ALL'), // «FULL» = pista entera; el valor interno sigue siendo 'ALL'
     cond: sel(CONDS(), 'dry'),
@@ -454,7 +460,7 @@ function landingScreen(flight, settings, enroute) {
     wind: inp('', { ph: 'HHH/SS', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
     w: inp(weightIn(o?.weights?.ldw ?? null, o?.units || 'kg', u), { type: 'number' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
-  windAuto(I.wind);
+  windAuto(I.wind); qnhAuto(I.qnh);
   const S = {
     cond: sel(CONDS(), 'dry'),
     flap: sel([['OPT', 'OPTIMUM'], [15, 'FLAP 15'], [30, 'FLAP 30'], [40, 'FLAP 40']], 'OPT'),
