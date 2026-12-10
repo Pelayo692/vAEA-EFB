@@ -79,17 +79,3 @@ export function windFlags(T, { phase, cond = 'dry', rwy = '', xw = 0, tail = 0, 
   }
   return out;
 }
-
-/** Notas del OM-B para la ficha de límites. */
-export function limitNotes(T) {
-  const A = AUTOLAND, S = SIDESLIP;
-  return [
-    T('Las tablas ya incluyen las rachas. El cruzado demostrado en el AFM es 33 kt y no limita en pista seca con todos los motores.', 'The table values include gusts. The crosswind demonstrated in the AFM is 33 kt and is not limiting on a dry runway with all engines operating.'),
-    T(`Cola máxima: ${TAIL_MAX} kt, para despegar y para aterrizar. Con más de ${XW_ROLLING} kt de cruzado o ${TAIL_ROLLING} kt de cola, despegue en carrera muy recomendado.`, `Maximum tailwind: ${TAIL_MAX} kt, for takeoff and landing. With more than ${XW_ROLLING} kt of crosswind or ${TAIL_ROLLING} kt of tailwind, a rolling takeoff is strongly advised.`),
-    T(`Pistas de menos de ${NARROW_M} m (hasta 30 m): resta 1 kt por cada metro menos de ${NARROW_M}. El límite de 33 kt exige ${NARROW_M} m o más.`, `Runways narrower than ${NARROW_M} m (down to 30 m): subtract 1 kt for every metre below ${NARROW_M}. The 33 kt limit needs ${NARROW_M} m or more.`),
-    T('Aterrizaje con reversa asimétrica: resta 5 kt, salvo en pista seca.', 'Landing with asymmetric reverse thrust: subtract 5 kt, except on a dry runway.'),
-    T(`Aterrizar solo con sideslip (sin cangrejo) no se recomienda con más de ${S[15]} kt con flap 15, ${S[30]} kt con flap 30 o ${S[40]} kt con flap 40.`, `Sideslip-only landings (no crab) are not recommended with more than ${S[15]} kt at flap 15, ${S[30]} kt at flap 30 or ${S[40]} kt at flap 40.`),
-    T('Con nieve o hielo sin tratar solo se debe operar si no se está fundiendo.', 'On untreated snow or ice only operate when it is not melting.'),
-    T(`Autoland (ILS CAT II/III): cara ${A.head} kt, cruzado ${A.cross} kt, cola ${A.tail[40]} kt con flap 40 o ${A.tail[30]} kt con flap 30. Si el viento que da la torre pasa esos valores, solo CAT I sin autoland. No se permite en pistas de menos de ${A.minWidthM} m.`, `Autoland (ILS CAT II/III): head ${A.head} kt, cross ${A.cross} kt, tail ${A.tail[40]} kt with flap 40 or ${A.tail[30]} kt with flap 30. If the tower wind is above these values, CAT I without autoland only. Not allowed on runways narrower than ${A.minWidthM} m.`),
-  ];
-}

@@ -18,7 +18,7 @@ import { lang } from '../i18n.js';
 import { skyScene, fmtFt } from './wx-sky.js';
 import { windScope, runwayPairs } from './wx-wind.js';
 import { routeWindGrid } from './wx-route.js';
-import { xwLimit, xwState, tailState, phaseOf, condFromWx, windFlags, limitNotes, STATES, TAIL_MAX } from '../windlimits.js';
+import { xwLimit, xwState, tailState, phaseOf, condFromWx, windFlags, STATES, TAIL_MAX } from '../windlimits.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const EN = () => lang === 'en';
@@ -283,8 +283,7 @@ export function mount(root, ctx) {
         list.length ? h('div', { class: 'wk-pairs' }, ...pairs) : typed,
         ui.ins,
         h('div', { class: 'fields' }, field(T('Estado de pista (límites de viento)', 'Runway state (wind limits)'), condIn)),
-        ui.lims,
-        h('details', { class: 'wx-det wk-lim-notes' }, h('summary', {}, T('Límites de viento del OM-B', 'OM-B wind limits')), h('ul', {}, ...limitNotes(T).map((x) => h('li', {}, x)))))));
+        ui.lims)));
     queueMicrotask(() => { paintLims(); paintScopeIns(); });
     return card;
   }
