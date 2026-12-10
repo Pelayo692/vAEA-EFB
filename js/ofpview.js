@@ -138,5 +138,7 @@ function viewer(doc, openLink) {
   });
   ro.observe(pagesEl);
 
-  return h('div', { class: 'ofp-box' }, bar, pagesEl);
+  const missing = SECTIONS.filter((s) => !sections.some((x) => x.key === s.key));
+  const miss = sections.length && missing.length ? h('small', { class: 'muted ofp-miss' }, `${T('Sin localizar: ', 'Not found: ')}${missing.map((s) => label(s.key)).join(', ')}`) : null;
+  return h('div', { class: 'ofp-box' }, bar, miss, pagesEl);
 }

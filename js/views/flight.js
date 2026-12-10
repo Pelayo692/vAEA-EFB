@@ -949,7 +949,10 @@ export function mount(root, ctx) {
   function tabOfp(flight) {
     const o = flight.ofp;
     if (!o) return h('div', { class: 'stack' }, sbStatus() || panel('', empty(lang === 'en' ? 'No OFP yet' : 'Sin OFP todavía', lang === 'en' ? 'It will appear when the SimBrief plan arrives.' : 'Aparecerá cuando llegue el plan de SimBrief.')));
-    return ofpTab({ url: o.pdfUrl, name: `OFP ${flight.callsign || ''}`, hints: { idents: (o.navlog || []).map((f) => f.ident), notamIds: (o.notams || []).map((n) => n.id) } });
+    return ofpTab({ url: o.pdfUrl, name: `OFP ${flight.callsign || ''}`, hints: {
+      idents: (o.navlog || []).map((f) => f.ident), notamIds: (o.notams || []).map((n) => n.id), route: o.route || '',
+      wx: [o.origin, o.destination, o.alternate].flatMap((a) => [a?.metar, a?.taf]).filter(Boolean),
+    } });
   }
 
   function tabBriefing(flight) {
