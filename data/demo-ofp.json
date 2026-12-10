@@ -2,7 +2,7 @@
  "OFP": {
   "params": {
    "units": "KGS",
-   "time_generated": "1796773431"
+   "time_generated": "1796907872"
   },
   "general": {
    "icao_airline": "MAV",
@@ -28,16 +28,16 @@
      "location_icao": "LEMD",
      "notam_id": "A1234/26",
      "notam_text": "Q) LECM/QMRLC/IV/NBO/A/000/999 A) LEMD E) RWY 14L/32R CLSD DUE WIP F) SFC G) UNL",
-     "date_effective": "1796769831",
-     "date_expire": "1796859831",
+     "date_effective": "1796904272",
+     "date_expire": "1796994272",
      "notam_is_obstacle": "0"
     },
     {
      "location_icao": "LEMD",
      "notam_id": "A1300/26",
      "notam_text": "E) CRANE ERECTED 300FT AGL 2NM W OF THR 32L",
-     "date_effective": "1796766231",
-     "date_expire": "1796946231",
+     "date_effective": "1796900672",
+     "date_expire": "1797080672",
      "notam_is_obstacle": "1"
     }
    ],
@@ -57,16 +57,16 @@
      "location_icao": "LEBL",
      "notam_id": "A0456/26",
      "notam_text": "E) ILS RWY 25R U/S",
-     "date_effective": "1796766231",
-     "date_expire": "1796946231",
+     "date_effective": "1796900672",
+     "date_expire": "1797080672",
      "notam_is_obstacle": "0"
     },
     {
      "location_icao": "LEBL",
      "notam_id": "A0460/26",
      "notam_text": "E) TWY K CLSD BTN TWY K1 AND TWY K2",
-     "date_effective": "1796766231",
-     "date_expire": "1796946231",
+     "date_effective": "1796900672",
+     "date_expire": "1797080672",
      "notam_is_obstacle": "0"
     }
    ],
@@ -92,8 +92,8 @@
    "callsign": "MAV1234"
   },
   "times": {
-   "sched_out": "1796775231",
-   "sched_in": "1796779431",
+   "sched_out": "1796909672",
+   "sched_in": "1796913872",
    "est_time_enroute": "3300",
    "taxi_out": "600",
    "taxi_in": "300"
@@ -188,7 +188,8 @@
       ]
      },
      "true_airspeed": "250",
-     "fuel_plan_onboard": "3950"
+     "fuel_plan_onboard": "4300",
+     "fuel_min_onboard": "4095"
     },
     {
      "ident": "DM001",
@@ -251,7 +252,8 @@
       ]
      },
      "true_airspeed": "360",
-     "fuel_plan_onboard": "3834"
+     "fuel_plan_onboard": "4071",
+     "fuel_min_onboard": "3866"
     },
     {
      "ident": "DM002",
@@ -314,7 +316,8 @@
       ]
      },
      "true_airspeed": "360",
-     "fuel_plan_onboard": "3702"
+     "fuel_plan_onboard": "3811",
+     "fuel_min_onboard": "3606"
     },
     {
      "ident": "DM003",
@@ -377,7 +380,8 @@
       ]
      },
      "true_airspeed": "440",
-     "fuel_plan_onboard": "3555"
+     "fuel_plan_onboard": "3573",
+     "fuel_min_onboard": "3368"
     },
     {
      "ident": "TOC",
@@ -440,7 +444,8 @@
       ]
      },
      "true_airspeed": "440",
-     "fuel_plan_onboard": "3456"
+     "fuel_plan_onboard": "3414",
+     "fuel_min_onboard": "3209"
     },
     {
      "ident": "DM004",
@@ -503,7 +508,8 @@
       ]
      },
      "true_airspeed": "440",
-     "fuel_plan_onboard": "3261"
+     "fuel_plan_onboard": "3248",
+     "fuel_min_onboard": "3043"
     },
     {
      "ident": "DM005",
@@ -566,7 +572,8 @@
       ]
      },
      "true_airspeed": "440",
-     "fuel_plan_onboard": "3051"
+     "fuel_plan_onboard": "3070",
+     "fuel_min_onboard": "2865"
     },
     {
      "ident": "DM006",
@@ -629,7 +636,8 @@
       ]
      },
      "true_airspeed": "440",
-     "fuel_plan_onboard": "2842"
+     "fuel_plan_onboard": "2893",
+     "fuel_min_onboard": "2688"
     },
     {
      "ident": "TOD",
@@ -692,7 +700,8 @@
       ]
      },
      "true_airspeed": "440",
-     "fuel_plan_onboard": "2714"
+     "fuel_plan_onboard": "2855",
+     "fuel_min_onboard": "2650"
     },
     {
      "ident": "DM007",
@@ -755,7 +764,8 @@
       ]
      },
      "true_airspeed": "360",
-     "fuel_plan_onboard": "2554"
+     "fuel_plan_onboard": "2797",
+     "fuel_min_onboard": "2592"
     },
     {
      "ident": "DM008",
@@ -818,7 +828,8 @@
       ]
      },
      "true_airspeed": "250",
-     "fuel_plan_onboard": "2426"
+     "fuel_plan_onboard": "2730",
+     "fuel_min_onboard": "2525"
     },
     {
      "ident": "LEBL",
@@ -881,7 +892,8 @@
       ]
      },
      "true_airspeed": "250",
-     "fuel_plan_onboard": "2330"
+     "fuel_plan_onboard": "2680",
+     "fuel_min_onboard": "2475"
     }
    ]
   },

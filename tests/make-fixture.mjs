@@ -28,9 +28,12 @@ const fix = names.map((id, i) => {
     wind_dir: String(250 + i * 3), wind_spd: String(alts[i] > 25000 ? 38 + i : 12 + i), oat: String(Math.round(15 - alts[i] * 0.002)),
     track_true: String(i ? Math.round(bearingDeg(prev0[0], prev0[1], lat, lon)) : 0), track_mag: String(i ? Math.round(bearingDeg(prev0[0], prev0[1], lat, lon)) + 1 : 0), mora: String(i % 3 === 0 ? 62 : i % 3 === 1 ? 48 : 71), fir: i < 6 ? 'LECM' : 'LECB',
     wind_data: { level: [18000, 24000, 30000, 34000, 38000, 41000].map((ft, k) => ({ altitude: String(ft), wind_dir: String(250 + i * 3 + k * 4), wind_spd: String(15 + k * 9 + i), oat: String(Math.round(15 - ft * 0.0021)) })) },
-    true_airspeed: String(tas), fuel_plan_onboard: String(Math.round(3950 - cum * 6.2)),
+    true_airspeed: String(tas),
   };
 });
+// Combustible por punto: el consumo pesa más en el ascenso y menos en el descenso; acaba en el aterrizaje previsto (4300 − 1620 = 2680).
+// fuel_min_onboard es lo que quedaría saliendo con el combustible mínimo (sin extra): 205 menos.
+{ const flow = { CLB: 1.9, CRZ: 1, DSC: 0.35 }; let acc = 0; const cumw = fix.map((f, i) => (acc += i ? Number(f.time_leg) * (flow[f.stage] || 1) : 0)); fix.forEach((f, i) => { const rem = Math.round(4300 - 1620 * (cumw[i] / acc)); f.fuel_plan_onboard = String(rem); f.fuel_min_onboard = String(rem - 205); }); }
 
 const ofp = {
   OFP: {
