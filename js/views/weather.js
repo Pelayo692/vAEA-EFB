@@ -3,7 +3,7 @@
 // baldosas con viento, visibilidad, techo, temperatura, QNH y luz. Debajo, las pistas con su viento, los avisos, la altitud
 // densidad, el viento por niveles de la ruta y, al final, el METAR y el TAF en texto.
 import { h, icon, clear, svg, toast, icaoOk } from '../util.js';
-import { panel, field, numInput, textInput, empty, note, loading } from '../ui.js';
+import { panel, field, numInput, textInput, selectInput, empty, note, loading } from '../ui.js';
 import { fetchAirportPos, fetchAirportElevFt } from '../wx.js';
 import { parseMetar, decodeMetarRows, metarMs, flightCategory } from '../metar.js';
 import { wxText, CAT_COLOR, zTime } from '../wxwords.js';
@@ -18,6 +18,7 @@ import { lang } from '../i18n.js';
 import { skyScene, fmtFt } from './wx-sky.js';
 import { windScope, runwayPairs } from './wx-wind.js';
 import { routeWindGrid } from './wx-route.js';
+import { xwLimit, xwState, tailState, phaseOf, condFromWx, windFlags, limitNotes, STATES, TAIL_MAX } from '../windlimits.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 const EN = () => lang === 'en';
@@ -36,10 +37,10 @@ function compsFor(wind, ident) {
   const st = windComponents(wind.dir, wind.spd, hdg), g = wind.gust ? windComponents(wind.dir, wind.gust, hdg) : null;
   return { head: st.head, cross: Math.abs(st.cross), side: st.side, gustCross: Math.abs(g ? g.cross : st.cross), gustHead: g ? g.head : st.head };
 }
-const compChips = (c, small = false) => {
+const compChips = (c, small = false, L = null) => {
   if (!c) return [h('span', { class: 'muted' }, '–')];
   const hd = Math.round(Math.abs(c.head)), tail = c.head < -0.5, xw = Math.round(c.cross), side = c.side === 'R' ? T('D', 'R') : T('I', 'L');
-  const hc = tail ? (hd >= 10 ? 'bad' : hd > 2 ? 'warn' : '') : 'ok', xc = c.gustCross > 25 ? 'bad' : c.gustCross > 15 ? 'warn' : '';
+  const ts = tail ? tailState(hd) : 'ok', hc = tail ? (ts === 'ok' ? '' : ts) : 'ok', xs = L ? xwState(Math.round(c.gustCross), L) : 'ok', xc = xs === 'ok' ? '' : xs;
   return [h('span', { class: `rw-c ${hc}${small ? ' sm' : ''}` }, h('b', {}, tail ? 'T' : 'H'), String(hd)), h('span', { class: `rw-c ${xc}${small ? ' sm' : ''}` }, h('b', {}, side), String(xw))];
 };
 
@@ -50,7 +51,7 @@ export function mount(root, ctx) {
   view.append(bg, scroll);
   root.append(view);
 
-  const st = { stations: [], sel: null, live: null, loading: true, busy: false, error: '', rwy: {}, xwLimit: 25, elev: {}, pos: {}, extra: [], rdb: null, updated: 0, addText: '' };
+  const st = { stations: [], sel: null, live: null, loading: true, busy: false, error: '', rwy: {}, cond: {}, elev: {}, pos: {}, extra: [], rdb: null, updated: 0, addText: '' };
   let alive = true, timer = null, raf = 0, sceneKey = '';
   const memo = new Map();
   const mParse = (raw) => { if (!raw) return null; if (!memo.has(raw)) memo.set(raw, parseMetar(raw)); return memo.get(raw); };
@@ -72,6 +73,9 @@ export function mount(root, ctx) {
     return list;
   };
   const cur = () => st.stations.find((s) => s.icao === st.sel) || null;
+  /** Estado de pista para los límites de viento: el que elijas o, por defecto, mojada si el METAR trae precipitación. */
+  const condOf = (s, c) => st.cond[s.icao] ?? condFromWx(c?.wx);
+  const limOf = (s, c) => xwLimit(phaseOf(s.role), condOf(s, c));
   const posOf = (s) => (Number.isFinite(s.lat) && Number.isFinite(s.lon) ? { lat: s.lat, lon: s.lon } : st.pos[s.icao] || null);
   const elevOf = (s) => st.elev[s.icao] ?? s.elevFt ?? null;
   const rawMetar = (s) => st.live?.metars?.[s.icao] || s.planMetar || '';
@@ -224,13 +228,7 @@ export function mount(root, ctx) {
     if (w && w.spd >= 25) add('warn', T(`Viento fuerte: ${w.spd} kt`, `Strong wind: ${w.spd} kt`), T('Más carga de trabajo en el control del avión.', 'More workload to control the aircraft.'));
     if (w?.gust && w.gust - w.spd >= 10) add('warn', T(`Rachas hasta ${w.gust} kt`, `Gusts up to ${w.gust} kt`), T('La velocidad del viento cambia de golpe: vigila la velocidad de aproximación.', 'The wind speed changes suddenly: watch your approach speed.'));
     const k = rwy ? compsFor(w, rwy) : null;
-    if (k) {
-      const lim = st.xwLimit || 0, xw = Math.round(k.gustCross);
-      if (lim && xw > lim) add('bad', T(`Viento cruzado de ${xw} kt en la ${rwy}: pasa tu límite (${lim} kt)`, `${xw} kt crosswind on ${rwy}: above your limit (${lim} kt)`), T('Prueba otra pista o espera a que baje.', 'Try another runway or wait for it to ease.'));
-      else if (lim && xw > lim * 0.8) add('warn', T(`Viento cruzado ${xw} kt en pista ${rwy}: cerca del límite (${lim} kt)`, `${xw} kt crosswind on ${rwy}: close to your limit (${lim} kt)`), T('Queda poco margen si las rachas suben.', 'Little margin left if the gusts rise.'));
-      const tl = Math.round(-k.head);
-      if (tl >= 10) add('bad', T(`Viento de cola de ${tl} kt en la ${rwy}`, `${tl} kt tailwind on ${rwy}`), T('Necesitas bastante más pista para frenar.', 'You need much more runway to stop.')); else if (tl >= 5) add('warn', T(`Viento de cola de ${tl} kt en la ${rwy}`, `${tl} kt tailwind on ${rwy}`), T('Necesitas más pista para frenar.', 'You need more runway to stop.'));
-    }
+    if (k) out.push(...windFlags(T, { phase: phaseOf(s.role), cond: condOf(s, c), rwy, xw: Math.round(k.gustCross), tail: Math.round(-k.head), vis }));
     if (c.temp !== null && c.temp !== undefined && c.dew !== null && c.dew !== undefined) {
       const sp = c.temp - c.dew;
       if (sp <= 2 && c.temp <= 15 && !wx.some((x) => /FG|BR/.test(x))) add('warn', T(`Temperatura y rocío casi iguales (${sp}°): riesgo de niebla o nubes bajas`, `Temperature and dew point almost equal (${sp}°): fog or low cloud risk`), T('Con esa diferencia la niebla se forma rápido.', 'With that spread, fog forms quickly.'));
@@ -265,13 +263,14 @@ export function mount(root, ctx) {
     const end = (r) => {
       const on = sameRwy(r, sel);
       return h('button', { type: 'button', class: `wk-end${on ? ' on' : ''}`, 'aria-pressed': String(on), onClick: () => { st.rwy[s.icao] = r; paintRunway(); } },
-        h('b', {}, r), ...compChips(compsFor(c.wind, r), true),
+        h('b', {}, r), ...compChips(compsFor(c.wind, r), true, limOf(s, c)),
         h('span', { class: 'wk-rwy-t' }, ...[atis.some((a) => sameRwy(a, r)) ? 'ATIS' : null, s.planRwy && sameRwy(s.planRwy, r) ? 'PLAN' : null, pick && sameRwy(pick, r) ? T('ELEGIDA', 'MY PICK') : null, best && best.r === r ? T('MEJOR VIENTO', 'BEST WIND') : null].filter(Boolean).map((x) => h('i', {}, x))));
     };
     const pairs = runwayPairs(list).map((p) => h('div', { class: `wk-pair${p.length === 1 ? ' one' : ''}` }, end(p[0]), p[1] ? end(p[1]) : null));
     ui.scopeBox = h('div', { class: 'wk-scopebox' });
     ui.ins = h('div', { class: 'wk-ins' });
-    const limIn = numInput(st.xwLimit, { min: 0, onInput: (e) => { st.xwLimit = Number(e.target.value) || 0; paintLimit(); } });
+    const condIn = selectInput(STATES, condOf(s, c), (e) => { st.cond[s.icao] = e.target.value; paintLimit(); });
+    ui.lims = h('div', { class: 'wk-lims' });
     const typed = h('div', { class: 'muted' }, T('No hay pistas de este aeropuerto en la base de datos: escribe una.', 'No runways for this airport in the database: type one.'), ' ',
       textInput(st.rwy[s.icao] || '', { upper: true, maxlength: 3, placeholder: '32L', onInput: (e) => { st.rwy[s.icao] = e.target.value.toUpperCase(); paintScopeIns(); paintFlags(); } }));
     const card = panel(T('Pista y viento', 'Runway and wind'), h('div', { class: 'wk-rwgrid' },
@@ -279,36 +278,50 @@ export function mount(root, ctx) {
       h('div', { class: 'stack' },
         list.length ? h('div', { class: 'wk-pairs' }, ...pairs) : typed,
         ui.ins,
-        h('div', { class: 'fields' }, field(T('Tu límite de viento cruzado', 'Your crosswind limit'), limIn, { unit: 'kt' })))));
-    queueMicrotask(paintScopeIns);
+        h('div', { class: 'fields' }, field(T('Estado de pista (límites de viento)', 'Runway state (wind limits)'), condIn)),
+        ui.lims,
+        h('details', { class: 'wx-det wk-lim-notes' }, h('summary', {}, T('Límites de viento del OM-B', 'OM-B wind limits')), h('ul', {}, ...limitNotes(T).map((x) => h('li', {}, x)))))));
+    queueMicrotask(() => { paintLims(); paintScopeIns(); });
     return card;
   }
   function paintScopeIns() {
     const s = cur(), c = ui.c; if (!s || !c || !ui.scopeBox) return;
     const { list } = runwaysOf(s), sel = defaultRwy(s, c);
     ui.sel = sel;
-    clear(ui.scopeBox); ui.scopeBox.append(windScope({ wind: c.wind, runways: list.length ? list : sel ? [sel] : [], sel, xwLimit: st.xwLimit, T }));
+    clear(ui.scopeBox); ui.scopeBox.append(windScope({ wind: c.wind, runways: list.length ? list : sel ? [sel] : [], sel, lim: limOf(s, c), T }));
     paintIns();
   }
   function paintIns() {
-    const c = ui.c, sel = ui.sel; if (!c || !ui.ins) return;
+    const s = cur(), c = ui.c, sel = ui.sel; if (!s || !c || !ui.ins) return;
     clear(ui.ins);
-    const k = sel ? compsFor(c.wind, sel) : null, lim = st.xwLimit || 0;
+    const k = sel ? compsFor(c.wind, sel) : null, L = limOf(s, c);
     if (!k) {
       ui.ins.append(h('div', { class: 'muted' }, c.wind?.vrb ? T('Viento variable: no se calculan componentes.', 'Variable wind: no components calculated.') : sel ? T('Sin viento.', 'No wind.') : T('Elige una pista para ver los componentes.', 'Pick a runway to see the components.')));
       return;
     }
-    const tail = k.head < -0.5, xw = Math.round(k.gustCross), state = lim && xw > lim ? 'bad' : lim && xw > lim * 0.8 ? 'warn' : 'ok';
-    const max = Math.max(lim ? lim * 1.5 : 0, k.gustCross * 1.15, 20), pc = (v) => `${Math.min(100, (v / max) * 100).toFixed(1)}%`;
+    const tail = k.head < -0.5, xw = Math.round(k.gustCross), state = xwState(xw, L), tl = Math.round(-k.head);
+    const max = Math.max(L.top * 1.25, k.gustCross * 1.15, 20), pc = (v) => `${Math.min(100, (v / max) * 100).toFixed(1)}%`;
+    const tick = (v, cls, txt) => h('i', { class: `wk-g-lim ${cls}`, style: `left:${pc(v)}` }, txt ? h('em', {}, txt) : null);
     ui.ins.append(
-      h('div', { class: `wk-in-card ${tail ? (k.head <= -10 ? 'bad' : 'warn') : 'ok'}` }, h('small', {}, tail ? T('Viento de cola', 'Tailwind') : T('Viento de cara', 'Headwind')),
-        h('b', {}, h('span', { class: 'wk-arr', 'aria-hidden': 'true' }, tail ? '↑' : '↓'), fmtNum(Math.abs(Math.round(k.head))), h('em', {}, 'kt'))),
+      h('div', { class: `wk-in-card ${tail ? (tailState(tl) === 'bad' ? 'bad' : 'warn') : 'ok'}` }, h('small', {}, tail ? T('Viento de cola', 'Tailwind') : T('Viento de cara', 'Headwind')),
+        h('b', {}, h('span', { class: 'wk-arr', 'aria-hidden': 'true' }, tail ? '↑' : '↓'), fmtNum(Math.abs(Math.round(k.head))), h('em', {}, 'kt')),
+        tail ? h('small', {}, T(`Máximo ${TAIL_MAX} kt`, `Maximum ${TAIL_MAX} kt`)) : null),
       h('div', { class: `wk-in-card ${state}` }, h('small', {}, `${T('Cruzado', 'Crosswind')} ${k.side === 'R' ? T('derecha', 'right') : T('izquierda', 'left')}${c.wind?.gust ? T(' (racha)', ' (gust)') : ''}`),
         h('b', {}, fmtNum(xw), h('em', {}, 'kt')),
         h('div', { class: 'wk-gauge' }, h('i', { class: `wk-g-fill ${state}`, style: `width:${pc(k.cross)}` }), k.gustCross > k.cross + 0.5 ? h('i', { class: 'wk-g-gust', style: `left:${pc(k.cross)};width:${(Math.min(100, (k.gustCross / max) * 100) - Math.min(100, (k.cross / max) * 100)).toFixed(1)}%` }) : null,
-          lim ? h('i', { class: 'wk-g-lim', style: `left:${pc(lim)}` }, h('em', {}, T(`límite ${lim}`, `limit ${lim}`))) : null)));
+          L.nil ? null : tick(L.lim, '', T(`límite ${L.lim}`, `limit ${L.lim}`)), L.ext ? tick(L.ext, 'ext', T(`hasta ${L.ext}`, `up to ${L.ext}`)) : null),
+        L.nil ? h('small', { class: 'wk-nil' }, T('NIL: viento cruzado no permitido', 'NIL: crosswind not allowed')) : null));
   }
-  const paintLimit = () => { paintScopeIns(); paintFlags(); };
+  /** Los límites de la pista elegida, de un vistazo: despegue, aterrizaje y cola. */
+  function paintLims() {
+    const s = cur(), c = ui.c; if (!s || !c || !ui.lims) return;
+    clear(ui.lims);
+    const cond = condOf(s, c), ph = phaseOf(s.role), lv = (L) => (L.nil ? T('No permitido', 'Not allowed') : L.ext ? `${L.lim} / ${L.ext} kt` : `${L.lim} kt`);
+    const chip = (id, label, L) => h('span', { class: `wk-lim${ph === id || ph === 'min' ? ' on' : ''}` }, h('small', {}, label), h('b', {}, lv(L)));
+    ui.lims.append(chip('to', T('Cruzado en despegue', 'Takeoff crosswind'), xwLimit('to', cond)), chip('ldg', T('Cruzado en aterrizaje', 'Landing crosswind'), xwLimit('ldg', cond)),
+      h('span', { class: 'wk-lim on' }, h('small', {}, T('Cola máxima', 'Maximum tailwind')), h('b', {}, `${TAIL_MAX} kt`)));
+  }
+  const paintLimit = () => { paintLims(); paintScopeIns(); paintFlags(); };
 
   function densityCard(s, c) {
     const e = elevOf(s);

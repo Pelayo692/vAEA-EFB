@@ -15,6 +15,7 @@ import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt, moraFt } from '../levels.js';
 import { lang } from '../i18n.js';
 import { ofpTab } from '../ofpview.js';
+import { xwLimit, xwState, tailState, phaseOf, condFromWx, windFlags } from '../windlimits.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -106,18 +107,18 @@ export function mount(root, ctx) {
     return { head: s.head, cross: Math.abs(s.cross), side: s.side, gustCross: Math.abs(c.cross), gustHead: c.head };
   };
   /** Viento sobre una pista en letras y sin signos: H cara, T cola; I D (L R en inglés) para el cruzado. */
-  const wChips = (c) => {
+  const wChips = (c, ap = null, m = null) => {
     if (!c) return [];
     const en = lang === 'en', hd = Math.round(Math.abs(c.head)), xw = Math.round(c.cross), tail = c.head < -0.5;
-    const hcls = tail ? (hd >= 10 ? 'bad' : hd > 2 ? 'warn' : '') : 'ok';
-    const xcls = c.gustCross > 25 ? 'bad' : c.gustCross > 15 ? 'warn' : '';
+    const ts = tail ? tailState(hd) : 'ok', hcls = tail ? (ts === 'ok' ? '' : ts) : 'ok';
+    const xs = xwState(Math.round(c.gustCross), xwLimit(phaseOf(ap?.role), condFromWx(m?.wx))), xcls = xs === 'ok' ? '' : xs;
     const side = c.side === 'R' ? (en ? 'R' : 'D') : (en ? 'L' : 'I');
     return [
       h('span', { class: `rw-c ${hcls}`, title: tail ? (en ? 'Tailwind' : 'Viento de cola') : (en ? 'Headwind' : 'Viento de cara') }, h('b', {}, tail ? 'T' : 'H'), String(hd)),
       h('span', { class: `rw-c ${xcls}`, title: c.side === 'R' ? (en ? 'Crosswind, right' : 'Cruzado, derecha') : (en ? 'Crosswind, left' : 'Cruzado, izquierda') }, h('b', {}, side), String(xw)),
     ];
   };
-  const compsEl = (c) => (c ? h('span', { class: 'fl-comp' }, ...wChips(c)) : null);
+  const compsEl = (c, ap, m) => (c ? h('span', { class: 'fl-comp' }, ...wChips(c, ap, m)) : null);
 
   /** Pistas de un aeropuerto: las activas según el ATIS (si hay) y la planificada. */
   function rwyBlock(ap, { big = false } = {}) {
@@ -130,12 +131,12 @@ export function mount(root, ctx) {
         h('div', { class: 'fl-rwys-h' }, h('small', {}, kindTxt), h('span', { class: 'fl-atis' }, `ATIS ${info.atisKind === 'dep' ? 'salida' : info.atisKind === 'arr' ? 'llegada' : ''} ${info.code || ''}`.replace(/\s+/g, ' ').trim(), info.freq ? h('em', {}, info.freq) : null)),
         h('div', { class: 'fl-rwy-row' }, ...info.list.map((r) => chip(r, true))),
         differs ? h('small', { class: 'warn-t' }, `Tu plan usa la ${plan}: no coincide con el ATIS.`) : (plan ? h('small', { class: 'ok-t' }, `Coincide con tu plan (${plan}).`) : null),
-        big ? null : compsEl(comps(m, info.list[0])));
+        big ? null : compsEl(comps(m, info.list[0]), ap, m));
     }
     if (plan) {
       return h('div', { class: 'fl-rwys' },
         h('div', { class: 'fl-rwys-h' }, h('small', {}, 'Pista planificada'), h('span', { class: 'fl-atis off' }, live?.netOk === false ? 'VATSIM sin datos' : 'Sin ATIS conectado')),
-        h('div', { class: 'fl-rwy-row' }, chip(plan, false)), big ? null : compsEl(comps(m, plan)));
+        h('div', { class: 'fl-rwy-row' }, chip(plan, false)), big ? null : compsEl(comps(m, plan), ap, m));
     }
     return h('div', { class: 'fl-rwys' }, h('div', { class: 'fl-rwys-h' }, h('small', {}, 'Pistas'), h('span', { class: 'fl-atis off' }, live?.netOk === false ? 'VATSIM sin datos' : 'Sin ATIS conectado')), h('small', { class: 'muted' }, 'El plan no indica pista.'));
   }
@@ -890,7 +891,7 @@ export function mount(root, ctx) {
         })() : null;
         return h('div', { class: `rw-end${shut ? ' shut' : ''}` },
           h('div', { class: 'rw-eh' }, badge(r), h('b', { class: 'rw-id' }, r), tags(r)),
-          h('div', { class: 'rw-wind' }, ...(wChips(c).length ? wChips(c) : [h('span', { class: 'muted' }, T('Sin viento', 'No wind'))])),
+          h('div', { class: 'rw-wind' }, ...(wChips(c, ap, m).length ? wChips(c, ap, m) : [h('span', { class: 'muted' }, T('Sin viento', 'No wind'))])),
           h('div', { class: 'rw-facts' }, fact('TORA', tora ? fmtNum(tora) : '–', tora ? 'm' : '', dep), fact('LDA', d ? fmtNum(d.lda) : '–', d ? 'm' : '', !dep), fact(T('Pendiente', 'Slope'), slTxt)),
           dep && tr?.v1 ? h('div', { class: 'rw-v' }, h('small', {}, 'V1 / VR / V2'), h('b', {}, `${tr.v1} / ${tr.vr} / ${tr.v2}`)) : null,
           intx,
@@ -1053,8 +1054,7 @@ export function mount(root, ctx) {
       const hdg = parseInt(rwy, 10) * 10, w = m.wind; let xw = null, tw = null;
       if (w && !w.vrb && Number.isFinite(hdg) && w.dir !== null) { const a = ((w.dir - hdg) * Math.PI) / 180; xw = Math.abs(Math.round(w.spd * Math.sin(a))); tw = Math.round(-w.spd * Math.cos(a)); }
       const gx = w?.gust && Number.isFinite(hdg) && w.dir !== null ? Math.abs(Math.round(w.gust * Math.sin(((w.dir - hdg) * Math.PI) / 180))) : null, worstX = Math.max(xw || 0, gx || 0);
-      if (worstX >= 20) warns.push(T(`${ap.icao}: viento cruzado de ${worstX} kt en la pista ${rwy}.`, `${ap.icao}: ${worstX} kt crosswind on runway ${rwy}.`));
-      if (tw !== null && tw >= 5) warns.push(T(`${ap.icao}: viento de cola de ${tw} kt en la pista ${rwy}.`, `${ap.icao}: ${tw} kt tailwind on runway ${rwy}.`));
+      if (xw !== null || gx !== null) for (const f of windFlags(T, { phase: phaseOf(ap.role), cond: condFromWx(m.wx), rwy, xw: worstX, tail: tw ?? 0, vis: m.vis_m })) warns.push(`${ap.icao}: ${f.text}.`);
       if (m.category === 'IFR' || m.category === 'LIFR') warns.push(T(`${ap.icao}: condiciones ${m.category}.`, `${ap.icao}: ${m.category} conditions.`));
       const plan = ap.a?.atisLetter, cur = info?.code;
       if (plan && cur && plan !== cur) warns.push(T(`${ap.icao}: el ATIS ha pasado de ${plan} a ${cur} desde el plan.`, `${ap.icao}: ATIS changed from ${plan} to ${cur} since the plan.`));

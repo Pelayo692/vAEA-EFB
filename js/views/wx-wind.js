@@ -4,6 +4,7 @@
 import { svg } from '../util.js';
 import { runwayHeading } from '../calc.js';
 import { sameRwy } from '../atis.js';
+import { xwState, tailState } from '../windlimits.js';
 
 const RAD = Math.PI / 180;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -39,10 +40,10 @@ export function runwayPairs(list) {
 }
 
 /**
- * wind: { dir, spd, gust, vrb, variable:[a,b] } | null; runways: ['14L', …]; sel: pista elegida; xwLimit: límite en kt.
+ * wind: { dir, spd, gust, vrb, variable:[a,b] } | null; runways: ['14L', …]; sel: pista elegida; lim: límite de cruzado { lim, ext, nil, top } (windlimits.js).
  * T(es,en) traduce. Devuelve el <svg>.
  */
-export function windScope({ wind, runways = [], sel = '', xwLimit = 0, T = (es) => es }) {
+export function windScope({ wind, runways = [], sel = '', lim = null, T = (es) => es }) {
   const U = `ws${(seq += 1)}`, kids = [];
   const pt = (deg, r) => [C + r * Math.sin(deg * RAD), C - r * Math.cos(deg * RAD)];
   const steady = wind && !wind.vrb && wind.dir !== null && wind.dir !== undefined && wind.spd > 0;
@@ -125,7 +126,7 @@ export function windScope({ wind, runways = [], sel = '', xwLimit = 0, T = (es) 
     const Tx = C - wx * m, Ty = C - wy * m, Qx = Tx + ux * along, Qy = Ty + uy * along;
     const head = -(wx * ux + wy * uy) * wind.spd, tail = head < -0.5;
     const xw = Math.abs(wx * vx + wy * vy) * (wind.gust || wind.spd);
-    const xcol = xwLimit && xw > xwLimit ? BAD : xwLimit && xw > xwLimit * 0.8 ? WARN : OK, hcol = tail ? (head <= -10 ? BAD : WARN) : OK;
+    const st = lim ? xwState(xw, lim) : 'ok', xcol = st === 'bad' ? BAD : st === 'warn' ? WARN : OK, hcol = tail ? (tailState(-head) === 'bad' ? BAD : WARN) : OK;
     const out = [];
     if (wind.gust && wind.gust > wind.spd) {
       const mg = clamp(wind.gust / 30, 0.34, 1) * 126;

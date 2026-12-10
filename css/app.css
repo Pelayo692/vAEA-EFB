@@ -1682,6 +1682,14 @@ main.opening { animation: app-open .22s var(--ease); }
 .wk-g-gust { position: absolute; top: 0; bottom: 0; border-radius: 0 6px 6px 0; background: repeating-linear-gradient(45deg, var(--warn) 0 3px, transparent 3px 6px); }
 .wk-g-lim { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--text); }
 .wk-g-lim em { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; font: 700 11px var(--font); font-style: normal; color: var(--muted); white-space: nowrap; }
+.wk-g-lim.ext { opacity: .55; }
+.wk-nil { color: var(--bad); font-weight: 700; }
+.wk-lims { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.wk-lim { display: grid; gap: 2px; padding: 8px 11px; border-radius: 11px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 70%, transparent); opacity: .7; }
+.wk-lim.on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.wk-lim small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.wk-lim b { font: 800 18px/1.1 var(--font); font-variant-numeric: tabular-nums; }
+.wk-lim-notes ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--muted); font-size: 13.5px; }
 
 .wk-flags { display: grid; gap: 8px; }
 .wk-flag { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; padding: 9px 11px; border-radius: 11px; background: color-mix(in srgb, var(--fc, var(--muted)) 11%, var(--surface)); border: 1px solid color-mix(in srgb, var(--fc, var(--muted)) 35%, transparent); font-size: 14.5px; }
