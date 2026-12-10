@@ -1446,8 +1446,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .rw-sl { stroke: color-mix(in srgb, var(--muted) 70%, transparent); stroke-width: 6; stroke-linecap: round; }
 .rw-sl.use { stroke: var(--accent); }
 .rw-sl.shut { stroke: var(--bad); stroke-dasharray: 2 9; }
-.rw-wa { stroke: var(--warn); stroke-width: 4; stroke-linecap: round; }
-.rw-wh { fill: var(--warn); }
 .rw-ctr { fill: var(--surface); stroke: var(--line); }
 .rw-sp { fill: var(--text); font: 700 21px var(--font); }
 .rw-su { fill: var(--muted); font: 600 10px var(--font); }

@@ -748,12 +748,34 @@ export function mount(root, ctx) {
     return String((((parseInt(m[1], 10) + 17) % 36) + 1)).padStart(2, '0') + side;
   };
 
+  let roseSeq = 0;
+  /**
+   * Viento sobre la rosa: cinco flechas translúcidas que cruzan todo el círculo en el sentido en que sopla, y un sombreado
+   * del lado de donde viene. Va debajo de las pistas para que ellas sigan nítidas.
+   */
+  function windLayer(w, c, R) {
+    const id = `rwg${(roseSeq += 1)}`, top = c - R, rot = (...kids) => svg('g', { transform: `rotate(${w.dir} ${c} ${c})` }, ...kids);
+    const defs = svg('defs', {},
+      svg('clipPath', { id: `${id}c` }, svg('circle', { cx: c, cy: c, r: R - 1 })),
+      svg('linearGradient', { id: `${id}g`, x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: '0%', 'stop-color': 'var(--warn)', 'stop-opacity': 0.42 }), svg('stop', { offset: '55%', 'stop-color': 'var(--warn)', 'stop-opacity': 0.1 }), svg('stop', { offset: '100%', 'stop-color': 'var(--warn)', 'stop-opacity': 0 })));
+    const streams = [-46, -23, 0, 23, 46].map((x) => {
+      const half = Math.sqrt(R * R - x * x) - 2, k = x === 0 ? 1 : 0.72;
+      return svg('g', {},
+        svg('line', { x1: c + x, y1: c - half, x2: c + x, y2: c + half - 10, stroke: 'var(--warn)', 'stroke-width': x === 0 ? 4.5 : 3.5, 'stroke-opacity': 0.7 * k + 0.1, 'stroke-linecap': 'round' }),
+        svg('polygon', { points: `${c + x},${c + half} ${c + x - 8},${c + half - 15} ${c + x + 8},${c + half - 15}`, fill: 'var(--warn)', 'fill-opacity': 0.8 * k + 0.1 }));
+    });
+    return [defs, svg('g', { 'clip-path': `url(#${id}c)` }, rot(svg('rect', { x: c - R, y: top, width: R * 2, height: R * 1.3, fill: `url(#${id}g)` }), ...streams))];
+  }
+
   /** Rosa de vientos: las pistas del aeropuerto con su rumbo y la flecha del viento. */
   function windRose(m, strips, mark, numOf, endSt) {
     const S = 192, c = S / 2, R = 76, rot = (deg, r) => [c + r * Math.sin((deg * Math.PI) / 180), c - r * Math.cos((deg * Math.PI) / 180)];
     const g = [svg('circle', { cx: c, cy: c, r: R, class: 'rw-ring' })];
     for (let d = 0; d < 360; d += 10) { const k = d % 90 === 0 ? 10 : d % 30 === 0 ? 7 : 4, [x1, y1] = rot(d, R), [x2, y2] = rot(d, R - k); g.push(svg('line', { x1, y1, x2, y2, class: d % 90 === 0 ? 'rw-tk maj' : 'rw-tk' })); }
     ['N', 'E', 'S', 'W'].forEach((t, i) => { const [x, y] = rot(i * 90, R + 12); g.push(svg('text', { x, y: y + 4, 'text-anchor': 'middle', class: 'rw-cd' }, t)); });
+    // Capa del viento: va debajo de las pistas para que ellas sigan nítidas.
+    const w0 = m?.wind;
+    if (w0 && !w0.vrb && w0.dir !== null && w0.dir !== undefined) g.push(...windLayer(w0, c, R));
     // Cada cabecera lleva su propio número (el mismo de la lista y de la tarjeta), en el extremo donde está pintada en el asfalto.
     // Las paralelas (06L y 06R) se separan a un lado y otro para que no se tapen.
     const info = strips.map((ends) => ({ ends, hdg: runwayHeading(ends[0]), st: mark(ends), off: 0 }));
@@ -775,9 +797,6 @@ export function mount(root, ctx) {
       });
     });
     const w = m?.wind;
-    if (w && !w.vrb && w.dir !== null && w.dir !== undefined) {
-      g.push(svg('g', { transform: `rotate(${w.dir} ${c} ${c})` }, svg('line', { x1: c, y1: c - (R - 12), x2: c, y2: c - 40, class: 'rw-wa' }), svg('polygon', { points: `${c},${c - 27} ${c - 7},${c - 41} ${c + 7},${c - 41}`, class: 'rw-wh' })));
-    }
     g.push(svg('circle', { cx: c, cy: c, r: 25, class: 'rw-ctr' }), svg('text', { x: c, y: c + 6, 'text-anchor': 'middle', class: 'rw-sp' }, w ? (w.vrb ? 'VRB' : String(w.spd)) : '–'), svg('text', { x: c, y: c + 18, 'text-anchor': 'middle', class: 'rw-su' }, 'kt'));
     g.push(...badges); // los números van encima de la flecha del viento
     return svg('svg', { viewBox: `0 0 ${S} ${S}`, class: 'rw-rose-svg', role: 'img', 'aria-label': lang === 'en' ? 'Wind and runways' : 'Viento y pistas' }, ...g);
