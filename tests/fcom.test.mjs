@@ -45,6 +45,15 @@ test('LEMD 18L (1998 ft), 65 t, 15 °C: temperatura asumida 64 °C sin aviso de 
   assert.ok(!atm.fcomFlags.outOfTable);
 });
 
+test('24K, 65 t, LEBL 24R, 15 °C: FULL = derate fijo sin temperatura asumida (N1 93.8); ATM a 24K sigue su tabla 1', { skip }, () => {
+  const full24 = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'TO-1', noAtm: true, fcom: F });
+  assert.deepEqual([full24.derate, full24.sel, full24.n1], ['TO-1', null, 93.8]);
+  assert.ok(full24.v1 <= full24.vr && full24.vr <= full24.v2);
+  const atm24 = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'TO-1', fcom: F });
+  assert.equal(atm24.derate, 'TO-1');
+  assert.ok(atm24.sel > 15 && atm24.n1 < 93.8);
+});
+
 test('sin tablas el cálculo sigue funcionando (modelo aproximado)', () => {
   const r = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'TO' });
   assert.equal(r.fcom, false);

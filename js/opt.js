@@ -58,7 +58,7 @@ function optimumFlap(args) {
 }
 
 export function computeTakeoff(i) {
-  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, ac = 'AUTO', ai = 'OFF', slope = 0, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015, fcom = null } = i;
+  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, ac = 'AUTO', ai = 'OFF', slope = 0, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015, fcom = null, noAtm = false } = i;
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
   const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
@@ -96,7 +96,8 @@ export function computeTakeoff(i) {
       const E = fcomOf(d);
       const tMax = E && Number.isFinite(E.maxAtm(oat, dd.pa)) ? Math.floor(E.maxAtm(oat, dd.pa)) : 51; // con tablas del FCOM manda su tabla 1; sin ellas, 51 °C (125 °F) como el OPT
       let best = null;
-      for (let t = Math.ceil(oat) + (d === 'TO' ? 1 : 0); t <= Math.min(E ? tMax : oat + 60, tMax); t += 1) { // con tablas del FCOM no hay más tope que su tabla 1
+      // noAtm: solo el derate fijo a la OAT real, sin temperatura asumida (la pestaña FULL con un rating TO-1 / TO-2)
+      for (let t = Math.ceil(oat) + (d === 'TO' ? 1 : 0); !noAtm && t <= Math.min(E ? tMax : oat + 60, tMax); t += 1) { // con tablas del FCOM no hay más tope que su tabla 1
         const th = Math.min(f, thrustFactor(t, dd.pa)) * pen;
         if (!E && th < 0.75) break;
         if (fitsAt(t, th)) best = { t, th }; else break;
