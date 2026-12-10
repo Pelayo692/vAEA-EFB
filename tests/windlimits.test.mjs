@@ -1,4 +1,4 @@
-// Límites de viento del OM-B (737-800 NG): tablas de cruzado por estado de pista, cola máxima y avisos.
+// Límites de viento (737-800 NG): tablas de cruzado por estado de pista, cola máxima y avisos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { xwLimit, xwState, tailState, phaseOf, condFromWx, windFlags, AUTOLAND, TAIL_MAX } from '../js/windlimits.js';

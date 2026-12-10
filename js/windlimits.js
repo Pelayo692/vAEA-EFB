@@ -1,4 +1,4 @@
-// Límites de viento del 737-800 NG (winglets) de Virtual Air Europa: OM-B 1.10 y tablas de viento cruzado del FCTM
+// Límites de viento del 737-800 NG (winglets) de Virtual Air Europa y tablas de viento cruzado del FCTM
 // (cap. 3 despegue, cap. 6 aterrizaje). El viento cruzado de las tablas ya incluye las rachas.
 // phase: 'to' = despegue, 'ldg' = aterrizaje, 'min' = el más estricto de los dos (para un aeropuerto sin papel claro).
 
@@ -54,7 +54,7 @@ export function tailState(tail) { return tail > TAIL_MAX ? 'bad' : tail > 2 ? 'w
 const phaseWord = (T, phase) => (phase === 'to' ? T('despegue', 'takeoff') : phase === 'ldg' ? T('aterrizaje', 'landing') : T('despegue y aterrizaje', 'takeoff and landing'));
 
 /**
- * Avisos de viento con los límites del OM-B. xw = cruzado con rachas (kt), tail = cola (kt, + cola, − cara), vis = visibilidad en m.
+ * Avisos de viento con los límites de arriba. xw = cruzado con rachas (kt), tail = cola (kt, + cola, − cara), vis = visibilidad en m.
  * Devuelve [{ sev: 'bad'|'warn', text, why }]; vacío si no hay nada que avisar.
  */
 export function windFlags(T, { phase, cond = 'dry', rwy = '', xw = 0, tail = 0, vis = null }) {
