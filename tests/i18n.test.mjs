@@ -7,7 +7,7 @@ globalThis.localStorage = { getItem: () => JSON.stringify({ settings: { lang: 'e
 globalThis.document = { documentElement: {}, addEventListener() {} };
 const { tr } = await import('../js/i18n.js');
 
-const files = [...fs.readdirSync('js/views').map((f) => `js/views/${f}`), 'js/ui.js', 'js/flightlive.js', 'js/session.js', 'js/metar.js', 'js/telemetry.js', 'js/nav.js', 'js/windlimits.js'];
+const files = [...fs.readdirSync('js/views').map((f) => `js/views/${f}`), 'js/ui.js', 'js/flightlive.js', 'js/session.js', 'js/metar.js', 'js/telemetry.js', 'js/nav.js', 'js/windlimits.js', 'js/xpapi.js'];
 // Una palabra inglesa traducida pegada a un artículo/preposición española = frase a medias.
 const HALF = /(?<![\p{L}])(?:of|in|with|for|and|to|at|via|from|since|Before|Scheduled) (?:la|el|los|las|del|de|un|una|tu|tus|con|sin|que|se|es|hay|para|solo)(?![\p{L}])/u;
 

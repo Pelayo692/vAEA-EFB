@@ -1741,3 +1741,19 @@ main.opening { animation: app-open .22s var(--ease); }
 }
 .wk-da { margin: 0; font-size: 13.5px; color: var(--muted); }
 .wk-da.ok { color: var(--ok); } .wk-da.warn { color: var(--warn); }
+
+/* Explorador de X-Plane */
+.xp-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.xp-status i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.xp-status.ok i { background: var(--ok); } .xp-status.bad i { background: var(--bad); }
+.xp-status span { color: var(--muted); font-size: 13.5px; }
+.xp-list { display: grid; gap: 6px; }
+.xp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 280px); gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.xp-n { min-width: 0; display: grid; gap: 2px; }
+.xp-n code { font: 600 13px var(--mono); overflow-wrap: anywhere; }
+.xp-n small { color: var(--muted); font-size: 12px; }
+.xp-val { font: 600 13px var(--mono); width: 100%; }
+.xp-val.sent { outline: 2px solid var(--ok); }
+.xp-ch { display: flex; gap: 8px; align-items: center; font: 600 13px var(--mono); flex-wrap: wrap; }
+.xp-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+@media (max-width: 640px) { .xp-row { grid-template-columns: 1fr; } }
