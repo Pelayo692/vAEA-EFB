@@ -2,7 +2,7 @@
 // Las nubes están a su altura real sobre el aeropuerto (escala que ensancha lo bajo, que es lo que importa al aterrizar),
 // la visibilidad borra las lomas del horizonte, el viento mueve la manga y las nubes, y el sol y las estrellas salen de la hora y el lugar.
 import { svg } from '../util.js';
-import { COVER_FRAC } from '../taf.js';
+import { COVER_FRAC } from '../wxwords.js';
 
 // ── utilidades ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -38,17 +38,18 @@ const PHASE_CLOUD = (alt) => {
 export const fmtFt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
 /**
- * Dibuja la escena. opts: { cond, sun:{alt,az}|null, W, H, seed, T(es,en), lang }
+ * Dibuja la escena a pantalla completa. opts: { cond, sun:{alt,az}|null, W, H, seed, T(es,en), top, ground }
  * cond: { wind, vis_m, clouds[], wx[], ceiling_ft, cavok }
+ * top = altura reservada arriba para la información; ground = alto de la franja de suelo (donde se apoyan las baldosas).
  */
 let seq = 0;
-export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => es, narrow = false }) {
+export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => es, narrow = false, top = 22, ground = narrow ? 70 : 76 }) {
   const U = `wk${(seq += 1)}`, r = rng(seed);
   const alt = sun ? sun.alt : 30;                       // sin posición se dibuja de día, sin sol
   const clouds = (cond.clouds || []).filter((c) => c.base_ft !== null).sort((a, b) => b.base_ft - a.base_ft);
   const wx = cond.wx || [];
   const vis = cond.vis_m ?? 9999;
-  const groundY = H - (narrow ? 70 : 76), top = 22, MAXFT = 12000;
+  const groundY = H - ground, MAXFT = 12000, k = clamp(Math.min(W / 900, H / 560), 0.85, 1.5);
   const yOf = (ft) => groundY - Math.sqrt(clamp(ft, 0, MAXFT) / MAXFT) * (groundY - top);
   const cover = 1 - clouds.reduce((p, c) => p * (1 - (COVER_FRAC[c.cover] ?? 0.5) * 0.9), 1);       // 0 = despejado, ~1 = cubierto
   const wet = wx.some((w) => /RA|DZ|SN|GR|GS|PL|SG|UP/.test(w)), stormy = wx.some((w) => /TS/.test(w)) || clouds.some((c) => c.type === 'CB');
@@ -74,7 +75,7 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
 
   // Sol: de este (izquierda) a oeste (derecha), mirando al sur
   if (sun && alt > -4) {
-    const az = sun.az, sx = W * (0.08 + 0.84 * clamp((az - 90) / 180, -0.12, 1.12)), sy = groundY - 8 - (clamp(alt, -4, 70) / 70) * (groundY - 8 - 52);
+    const az = sun.az, sx = W * (0.08 + 0.84 * clamp((az - 90) / 180, -0.12, 1.12)), sy = groundY - 8 - (clamp(alt, -4, 70) / 70) * (groundY - 8 - (top + 30));
     const veil = 1 - cover * 0.85, low = alt < 8;
     kids.push(svg('circle', { cx: sx, cy: sy, r: 90, fill: `url(#${U}Sun)`, 'fill-opacity': clamp(veil + 0.1, 0, 1) }),
       svg('circle', { cx: sx, cy: sy, r: 17, fill: low ? '#ffb15c' : '#fff3c4', 'fill-opacity': clamp(0.25 + veil, 0, 1) }));
@@ -95,7 +96,7 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
     return svg('path', { d, fill: mix(horizon, mix(color, '#000000', 1 - dark), a), 'fill-opacity': 1 });
   };
   const aFar = clamp((vis - 4500) / 5500), aMid = clamp((vis - 1500) / 3500), aNear = clamp((vis - 250) / 1200);
-  kids.push(hill(groundY - 6, 38, 1, '#7b8fa6', aFar), hill(groundY - 4, 26, 2, '#5d7487', aMid), hill(groundY - 2, 14, 3, '#3e5750', aNear));
+  kids.push(hill(groundY - 6, 38 * k, 1, '#7b8fa6', aFar), hill(groundY - 4, 26 * k, 2, '#5d7487', aMid), hill(groundY - 2, 14 * k, 3, '#3e5750', aNear));
 
   // Nubes
   const layers = [];
@@ -108,10 +109,10 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
     const lowDark = c.cover === 'OVC' && c.base_ft < 3500;
     const fill = tower ? `url(#${U}Cb)` : `url(#${U}Cl)`;
     const op = c.cover === 'FEW' ? 0.92 : 1;
-    const R = tower ? 30 : c.base_ft < 2000 ? 26 : 22;
+    const R = (tower ? 30 : c.base_ft < 2000 ? 26 : 22) * k;
     if (c.cover === 'OVC' || c.cover === 'VV') {
       // capa continua con la parte superior ondulada
-      const thick = c.cover === 'VV' ? 26 : 54 + rr() * 8;
+      const thick = (c.cover === 'VV' ? 26 : 54 + rr() * 8) * k;
       let d = `M-20 ${yb}`;
       for (let x = -20; x <= W + 20; x += 18) d += ` L${x} ${(yb - thick + (rr() - 0.5) * 18).toFixed(1)}`;
       d += ` L${W + 20} ${yb} Z`;
@@ -177,7 +178,9 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
   // Suelo: franja, pista y torre
   const dark = alt > 0 ? 1 : clamp(0.3 + (alt + 12) / 12 * 0.7, 0.3, 1);
   const gnd = mix('#3b5a3a', '#000000', 1 - dark), gnd2 = mix('#27402a', '#000000', 1 - dark);
-  kids.push(svg('rect', { x: 0, y: groundY, width: W, height: H - groundY, fill: gnd2 }), svg('rect', { x: 0, y: groundY, width: W, height: 16, fill: gnd }));
+  kids.push(svg('rect', { x: 0, y: groundY, width: W, height: H - groundY + 2, fill: gnd2 }), svg('rect', { x: 0, y: groundY, width: W, height: 16, fill: gnd }));
+  // franjas de hierba que se ensanchan hacia abajo: da profundidad al suelo
+  for (let y = groundY + 30, step = 9, i = 0; y < H; y += step, step *= 1.32, i++) if (i % 2 === 0) kids.push(svg('rect', { x: 0, y, width: W, height: step * 0.9, fill: gnd, 'fill-opacity': 0.45 }));
   const rwY = groundY + 8;
   kids.push(svg('rect', { x: W * 0.12, y: rwY, width: W * 0.76, height: 11, rx: 2, fill: mix('#4a4f57', '#000000', 1 - dark) }),
     svg('line', { x1: W * 0.14, x2: W * 0.86, y1: rwY + 5.5, y2: rwY + 5.5, stroke: '#fff', 'stroke-opacity': 0.75 * dark, 'stroke-width': 1.6, 'stroke-dasharray': '10 8' }));
@@ -215,19 +218,10 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
   tags.sort((a, b) => b.y - a.y);
   let free = 1e9;
   for (const tg of tags) {
-    const txt = tg.ceil ? `${T('Techo', 'Ceiling')} ${tg.txt}` : tg.txt, ty = Math.min(tg.y - 24, free - 23), w = txt.length * 7 + 20;
+    const txt = tg.ceil ? `${T('Techo', 'Ceiling')} ${tg.txt}` : tg.txt, ty = Math.max(top - 6, Math.min(tg.y - 24, free - 23)), w = txt.length * 7 + 20;
     free = ty;
     kids.push(svg('rect', { x: 10, y: ty, width: w, height: 20, rx: 10, fill: '#0b1424', 'fill-opacity': 0.78 }), svg('text', { x: 20, y: ty + 14, class: 'wk-chip', fill: tg.ceil ? '#ffd166' : '#e3ebf6' }, txt));
   }
-
-  // Escala de visibilidad (raíz para dar espacio a lo bajo)
-  const gx0 = 20, gx1 = W - 20, gy = H - 26, pos = (m) => gx0 + Math.sqrt(clamp(m, 0, 10000) / 10000) * (gx1 - gx0);
-  kids.push(svg('line', { x1: gx0, x2: gx1, y1: gy, y2: gy, stroke: '#fff', 'stroke-opacity': 0.25, 'stroke-width': 3, 'stroke-linecap': 'round' }),
-    svg('line', { x1: gx0, x2: pos(vis), y1: gy, y2: gy, stroke: vis < 1500 ? '#ff7a59' : vis < 5000 ? '#ffd166' : '#7ee0a6', 'stroke-width': 4, 'stroke-linecap': 'round' }));
-  for (const [m, lab] of [[0, '0'], [200, '200 m'], [800, '800 m'], [2000, '2 km'], [5000, '5 km'], [10000, '10 km']]) {
-    kids.push(svg('line', { x1: pos(m), x2: pos(m), y1: gy - 5, y2: gy + 5, stroke: '#fff', 'stroke-opacity': 0.5 }), svg('text', { x: pos(m), y: gy + 17, 'text-anchor': m === 0 ? 'start' : m === 10000 ? 'end' : 'middle', class: 'wk-rl', fill: '#fff', 'fill-opacity': 0.7 }, lab));
-  }
-  kids.push(svg('text', { x: gx0, y: gy - 10, class: 'wk-rl', fill: '#fff', 'fill-opacity': 0.8 }, T('Visibilidad', 'Visibility')));
 
   return svg('svg', { class: 'wk-sky', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': T('Dibujo del cielo: nubes y visibilidad reales', 'Drawing of the sky: real clouds and visibility'), preserveAspectRatio: 'xMidYMid slice' }, ...kids);
 }
