@@ -13,6 +13,7 @@ import { getSign, setSign, signKey } from '../signature.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt, moraFt } from '../levels.js';
 import { lang } from '../i18n.js';
+import { ofpTab } from '../ofpview.js';
 
 const PLANE = 'M12 2c.8 0 1.5.7 1.5 1.5V9l8 4.5v2l-8-2V18l2 1.5V21l-3.5-1L8.5 21v-1.5l2-1.5v-4.5l-8 2v-2l8-4.5V3.5C10.5 2.7 11.2 2 12 2z';
 
@@ -873,6 +874,12 @@ export function mount(root, ctx) {
   }
 
   /** Briefing en papel: solo números y datos, como el OFP, con la firma del comandante al final. */
+  function tabOfp(flight) {
+    const o = flight.ofp;
+    if (!o) return h('div', { class: 'stack' }, sbStatus() || panel('', empty(lang === 'en' ? 'No OFP yet' : 'Sin OFP todavía', lang === 'en' ? 'It will appear when the SimBrief plan arrives.' : 'Aparecerá cuando llegue el plan de SimBrief.')));
+    return ofpTab({ url: o.pdfUrl, name: `OFP ${flight.callsign || ''}`, hints: { idents: (o.navlog || []).map((f) => f.ident), notamIds: (o.notams || []).map((n) => n.id) } });
+  }
+
   function tabBriefing(flight) {
     const o = flight.ofp;
     if (!o) return h('div', { class: 'stack' }, sbStatus() || panel('', empty('Sin briefing todavía', 'Aparecerá cuando llegue el plan de SimBrief.')));
@@ -1092,7 +1099,7 @@ export function mount(root, ctx) {
     }
   }
 
-  const TABS = [['resumen', 'Resumen'], ['horarios', 'Horarios'], ['plan', 'Plan'], ['enruta', 'En ruta'], ['pistas', 'Pistas'], ['tiempo', 'Meteorología'], ['briefing', 'Briefing']];
+  const TABS = [['resumen', 'Resumen'], ['horarios', 'Horarios'], ['plan', 'Plan'], ['enruta', 'En ruta'], ['pistas', 'Pistas'], ['tiempo', 'Meteorología'], ['ofp', 'OFP'], ['briefing', 'Briefing']];
 
   function paintTab() {
     const flight = store.get().flight;
@@ -1100,7 +1107,7 @@ export function mount(root, ctx) {
     clear(refs.body);
     refs.stats = refs.statsPlannedFn = refs.ontime = refs.nowPill = refs.next = refs.profPlane = refs.profX = refs.rows = null;
     lastNext = -1;
-    const builders = { resumen: tabResumen, horarios: tabHorarios, plan: tabPlan, enruta: tabEnRuta, pistas: tabPistas, tiempo: tabTiempo, briefing: tabBriefing };
+    const builders = { resumen: tabResumen, horarios: tabHorarios, plan: tabPlan, enruta: tabEnRuta, pistas: tabPistas, tiempo: tabTiempo, ofp: tabOfp, briefing: tabBriefing };
     refs.body.append((builders[tabSel] || tabResumen)(flight));
     updateLive();
   }

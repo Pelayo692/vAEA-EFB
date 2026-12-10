@@ -2,19 +2,9 @@ import { CONFIG } from '../config.js';
 import { h, icon, clear, toast } from '../util.js';
 import { empty } from '../ui.js';
 import { icaoOk } from '../util.js';
+import { loadPdfjs } from '../pdfjs.js';
 
 const NAVIGRAPH_URL = 'https://charts.navigraph.com/';
-let pdfjsP = null;
-function loadPdfjs() {
-  if (!pdfjsP) {
-    pdfjsP = import('../../vendor/pdfjs/pdf.min.mjs').then((m) => {
-      m.GlobalWorkerOptions.workerSrc = new URL('../../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
-      return m;
-    });
-  }
-  return pdfjsP;
-}
-
 export function mount(root, ctx) {
   const { store } = ctx;
   const { flight } = store.get();

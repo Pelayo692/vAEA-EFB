@@ -1397,3 +1397,24 @@ main.opening { animation: app-open .22s var(--ease); }
 .rw-tag.w { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 60%, transparent); }
 .rw-tag.b { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
 .fl-rwytbl td.l, .fl-rwytbl th.l { text-align: left; }
+
+/* OFP: el PDF de SimBrief con índice */
+.ofp-box { display: grid; gap: 10px; }
+.ofp-idx { position: sticky; top: 64px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 24px -18px #000; }
+.ofp-goto { font-weight: 700; margin-right: 2px; }
+.ofp-sp { flex: 1 1 8px; }
+.ofp-jump { min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.ofp-jump:hover { border-color: var(--accent); }
+.ofp-jump em { font-style: normal; font-weight: 600; font-size: 12px; color: var(--muted); }
+.ofp-pages { display: grid; justify-items: start; overflow-x: auto; align-content: start; gap: 14px; padding: 14px 12px; border-radius: 16px; background: #3a4552; min-height: 240px; }
+.ofp-page { position: relative; margin-inline: auto; background: #fff; box-shadow: 0 4px 22px rgba(0,0,0,.5); max-width: none; scroll-margin-top: 140px; }
+.ofp-page canvas { display: block; }
+.ofp-anchor { position: absolute; left: 0; width: 1px; height: 1px; scroll-margin-top: 150px; pointer-events: none; }
+.ofp-load { padding: 18px 4px; }
+@media (max-width: 760px) {
+  .ofp-idx { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; top: 62px; }
+  .ofp-idx::-webkit-scrollbar { display: none; }
+  .ofp-idx > * { flex: none; }
+  .ofp-sp, .ofp-lbl { display: none; }
+  .ofp-pages { padding: 10px 6px; }
+}
