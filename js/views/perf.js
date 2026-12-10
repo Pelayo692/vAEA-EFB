@@ -209,7 +209,7 @@ function takeoffScreen(flight, settings) {
   };
   windAuto(I.wind);
   const S = {
-    intx: sel([['ALL', 'ALL']], 'ALL'),
+    intx: sel([['ALL', 'FULL']], 'ALL'), // «FULL» = pista entera; el valor interno sigue siendo 'ALL'
     cond: sel(CONDS(), 'dry'),
     rtg: sel([['OPT', 'OPTIMUM'], ['TO', 'TO (26K)'], ['TO-1', 'TO-1 (24K)'], ['TO-2', 'TO-2 (22K)']], 'OPT'),
     flap: sel([['OPT', 'OPTIMUM'], [1, 'FLAP 1'], [5, 'FLAP 5'], [10, 'FLAP 10'], [15, 'FLAP 15'], [25, 'FLAP 25']], 'OPT'),
@@ -311,11 +311,20 @@ function takeoffScreen(flight, settings) {
       if (I.rwy.value !== rwySel.value) I.rwy.value = rwySel.value;
     }
   };
+  // INTX: la lista desplegada muestra la distancia («K3 · 1800 m»), pero en la casilla, ya elegida, solo el nombre («K3»)
+  let intxLong = new Map();
+  const intxExpand = () => { for (const o of S.intx.options) if (intxLong.has(o.value)) o.textContent = intxLong.get(o.value); };
+  const intxShort = () => { const o = S.intx.selectedOptions[0]; if (o && intxLong.has(o.value)) o.textContent = o.value; };
+  ['focus', 'mousedown', 'touchstart'].forEach((ev) => S.intx.addEventListener(ev, intxExpand, { passive: true }));
+  ['change', 'blur'].forEach((ev) => S.intx.addEventListener(ev, intxShort));
   const buildIntx = () => {
     rwyRec = lookupRunway(RWY, icaoNow(), I.rwy.value);
     const keep = S.intx.value;
-    S.intx.replaceChildren(h('option', { value: 'ALL' }, 'ALL'), ...[...(rwyRec?.intx || [])].sort((p, q) => q.tora - p.tora || p.id.localeCompare(q.id, 'en', { numeric: true })).map((x) => h('option', { value: x.id }, `${x.id} · ${x.tora} m`)));
+    const list = [...(rwyRec?.intx || [])].sort((p, q) => q.tora - p.tora || p.id.localeCompare(q.id, 'en', { numeric: true }));
+    intxLong = new Map(list.map((x) => [x.id, `${x.id} · ${x.tora} m`]));
+    S.intx.replaceChildren(h('option', { value: 'ALL' }, 'FULL'), ...list.map((x) => h('option', { value: x.id }, intxLong.get(x.id))));
     S.intx.value = [...S.intx.options].some((o2) => o2.value === keep) ? keep : 'ALL';
+    intxShort();
   };
   const refreshRunway = () => { syncRwyUi(); buildIntx(); applyDb(); };
   const applyDb = () => {
