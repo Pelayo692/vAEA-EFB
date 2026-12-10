@@ -87,9 +87,27 @@ export function buildXpExplorer() {
     const old = subIds; subIds = ids;
     (old.length ? sock.unsubscribe(old) : Promise.resolve()).catch(() => {}).then(() => ids.length && sock?.subscribe(ids)).catch(() => {});
   }
-  const cells = new Map();
+  const cells = new Map(), grids = new Map();
   function onValues(d) {
-    for (const [k, v] of Object.entries(d)) { const id = Number(k); vals.set(id, v); const c = cells.get(id); if (c && document.activeElement !== c) c.value = fmtVal(v, data.byId.get(id)?.value_type); }
+    for (const [k, v] of Object.entries(d)) { const id = Number(k); vals.set(id, v); const c = cells.get(id); if (c && document.activeElement !== c) c.value = fmtVal(v, data.byId.get(id)?.value_type); const g = grids.get(id); if (g) g(v); }
+  }
+  // Cuadrícula de elementos de una lista: pulsa un número para pasarlo de 0 a 1 y al revés.
+  function elemGrid(d) {
+    const wrap = h('div', { class: 'xp-elems' });
+    const btns = [];
+    const paint = (arr) => {
+      const a = Array.isArray(arr) ? arr : [];
+      if (!btns.length) a.forEach((_, i) => { const bt = h('button', { type: 'button', class: 'xp-el', title: `${d.name}[${i}]`, onClick: () => flip(i) }, h('b', {}, String(i)), h('span', {}, '0')); btns.push(bt); wrap.append(bt); });
+      a.forEach((v, i) => { const bt = btns[i]; if (!bt) return; bt.lastChild.textContent = fmtVal(v, 'float'); bt.classList.toggle('on', Number(v) !== 0); });
+    };
+    const flip = async (i) => {
+      const cur = vals.get(d.id); if (!Array.isArray(cur)) return;
+      const nv = Number(cur[i]) === 0 ? 1 : 0;
+      try { await sock.set(d.id, nv, i); }
+      catch (e) { try { const arr = cur.slice(); arr[i] = nv; await sock.set(d.id, arr); } catch (e2) { toast(String(e2.message || e2), 'error'); } }
+    };
+    grids.set(d.id, paint); paint(vals.get(d.id));
+    return wrap;
   }
   function drRow(d) {
     const ro = d.value_type === 'data';
@@ -102,7 +120,15 @@ export function buildXpExplorer() {
       catch (e) { toast(/readonly/i.test(String(e.message)) ? T('No se puede escribir: es un dato de lectura.', 'It cannot be written: it is read-only.') : String(e.message), 'error'); }
     };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
-    return h('div', { class: 'xp-row' }, h('div', { class: 'xp-n' }, h('code', {}, d.name), h('small', {}, d.value_type)), inp);
+    const row = h('div', { class: 'xp-row' }, h('div', { class: 'xp-n' }, h('code', {}, d.name), h('small', {}, d.value_type)), inp);
+    if (!/array/.test(d.value_type)) return row;
+    const item = h('div', { class: 'xp-item' }, row);
+    row.firstChild.append(h('button', { type: 'button', class: 'btn sm', onClick: (e) => {
+      const open = item.querySelector('.xp-elems');
+      if (open) { open.remove(); grids.delete(d.id); e.currentTarget.textContent = T('Ver elementos', 'Show elements'); }
+      else { item.append(elemGrid(d)); e.currentTarget.textContent = T('Ocultar elementos', 'Hide elements'); }
+    } }, T('Ver elementos', 'Show elements')));
+    return item;
   }
   async function runCmd(c) {
     try { await sock.run(c.id); toast(T(`Ejecutado: ${c.name}`, `Done: ${c.name}`), 'ok'); } catch (e) { toast(String(e.message), 'error'); }

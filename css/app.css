@@ -1755,5 +1755,10 @@ main.opening { animation: app-open .22s var(--ease); }
 .xp-val { font: 600 13px var(--mono); width: 100%; }
 .xp-val.sent { outline: 2px solid var(--ok); }
 .xp-ch { display: flex; gap: 8px; align-items: center; font: 600 13px var(--mono); flex-wrap: wrap; }
+.xp-item { display: grid; gap: 6px; }
+.xp-elems { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.xp-el { display: grid; gap: 0; padding: 3px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; font: 600 12px var(--mono); text-align: center; }
+.xp-el b { font-size: 10px; opacity: .6; font-weight: 600; }
+.xp-el.on { background: var(--bad, #e5484d); border-color: transparent; color: #fff; }
 .xp-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 @media (max-width: 640px) { .xp-row { grid-template-columns: 1fr; } }
