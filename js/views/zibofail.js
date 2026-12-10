@@ -49,13 +49,13 @@ const RAW = [
 export const CATS = RAW.map((c) => { let n = 0; return { ...c, groups: c.groups.map((gr) => ({ ...gr, items: gr.items.map(([es, en, bad, ok, pos, sel]) => ({ i: pos ?? n++, es, en, bad: bad || FAIL, ok: ok || OK, sel })) })) }; });
 
 export function buildZiboFailures() {
-  const root = h('div', { class: 'stack zf' });
-  let sock = null, off = null, dead = false, cat = CATS[0];
+  const root = h('div', { class: 'zf' });
+  let sock = null, off = null, dead = false, cat = CATS[0], busy = false, sumPaint = null;
   const ids = new Map(), vals = new Map(), paints = new Map();
 
   async function connect() {
     clear(root);
-    root.append(h('div', { class: 'panel' }, h('div', { class: 'panel-b muted' }, T('Conectando con X-Plane…', 'Connecting to X-Plane…'))));
+    root.append(h('div', { class: 'zf-msg' }, T('Conectando con X-Plane…', 'Connecting to X-Plane…')));
     try {
       const info = await xpInfo();
       if (!info.datarefs) throw new Error('empty');
@@ -64,18 +64,18 @@ export function buildZiboFailures() {
       if (!ids.size) throw new Error(T('Este avión no tiene los datarefs de fallos del Zibo.', 'This aircraft does not have the Zibo failure datarefs.'));
       sock = xpSocket(); await sock.ready;
       sock.onclose = () => { if (!dead) { sock = null; fail(T('Se ha cortado la conexión con X-Plane.', 'The connection to X-Plane was lost.')); } };
-      off = sock.onValues((d) => { for (const [k, v] of Object.entries(d)) { vals.set(Number(k), v); paints.get(Number(k))?.(); } });
+      off = sock.onValues((d) => { for (const [k, v] of Object.entries(d)) { vals.set(Number(k), v); paints.get(Number(k))?.(); } sumPaint?.(); });
       await sock.subscribe([...ids.values()]);
       draw();
     } catch (e) { fail(String(e?.message || '')); }
   }
   function fail(why) {
-    clear(root);
-    root.append(h('div', { class: 'panel' }, h('div', { class: 'panel-b stack' },
-      h('div', { class: 'xp-status bad' }, h('i'), h('b', {}, T('Sin conexión con X-Plane', 'Not connected to X-Plane'))),
-      h('p', { class: 'muted' }, T('X-Plane tiene que estar abierto, con el Zibo cargado, en este mismo ordenador.', 'X-Plane must be running with the Zibo loaded, on this same computer.')),
-      why ? h('small', { class: 'muted' }, why) : null,
-      h('button', { type: 'button', class: 'btn primary', onClick: connect }, T('Reintentar', 'Retry')))));
+    clear(root); sumPaint = null;
+    root.append(h('div', { class: 'zf-msg bad' },
+      h('b', {}, T('Sin conexión con X-Plane', 'Not connected to X-Plane')),
+      h('span', {}, T('Abre X-Plane en este mismo ordenador y carga el Zibo.', 'Open X-Plane on this same computer and load the Zibo.')),
+      why ? h('small', {}, why) : null,
+      h('button', { type: 'button', class: 'zf-key', onClick: connect }, T('Reintentar', 'Retry'))));
   }
 
   async function put(c, i, v) {
@@ -83,37 +83,76 @@ export function buildZiboFailures() {
     try { await sock.set(id, v, i); }
     catch (e) { try { const arr = Array.isArray(cur) ? cur.slice() : []; arr[i] = v; await sock.set(id, arr); } catch (e2) { toast(String(e2.message || e2), 'error'); } }
   }
+  const val = (c, it) => { const a = vals.get(ids.get(c.id)); return Array.isArray(a) ? Number(a[it.i]) || 0 : 0; };
+  const every = (fn) => { for (const c of CATS) if (ids.has(c.id)) for (const gr of c.groups) for (const it of gr.items) fn(c, it); };
+  // Acciones sobre todos los fallos a la vez.
+  async function bulk(pick) {
+    if (busy) return; busy = true; root.classList.add('busy');
+    const todo = []; every((c, it) => { const to = pick(val(c, it)); if (to !== null) todo.push([c, it.i, to]); });
+    for (const [c, i, to] of todo) await put(c, i, to);
+    busy = false; root.classList.remove('busy');
+  }
+
+  function tile(c, it) {
+    const warn = /Fuego/.test(it.es);
+    const led = h('i', { class: 'zf-led' }), cap = h('small', { class: 'zf-cap' });
+    const lamp = h('button', { type: 'button', class: 'zf-lamp', onClick: () => put(c, it.i, val(c, it) === 0 ? 1 : 0) }, led, h('span', { class: 'zf-tn' }, T(it.es, it.en)), cap);
+    const el = h('div', { class: 'zf-t' }, lamp);
+    let extra = null, rk = null, sel = null;
+    if (it.sel) {
+      sel = h('select', { class: 'zf-sel', 'aria-label': T(it.es, it.en), onChange: (e) => put(c, it.i, Number(e.target.value)) }, ...it.sel.map((o, k) => h('option', { value: String(k) }, T(o[0], o[1]))));
+      el.append(sel);
+    } else {
+      rk = h('button', { type: 'button', class: 'zf-r', title: T('Aleatorio', 'Random'), 'aria-label': `${T(it.es, it.en)}: ${T('Aleatorio', 'Random')}`, onClick: () => put(c, it.i, val(c, it) === 2 ? 0 : 2) }, 'R');
+      el.append(rk);
+    }
+    const upd = (v) => {
+      const st = v === 0 ? 'off' : v === 1 ? (warn ? 'warn' : 'fail') : v === 2 ? 'rand' : 'when';
+      el.dataset.s = st;
+      cap.textContent = v === 0 ? T(...it.ok) : v === 1 ? T(...it.bad) : v === 2 ? T('Aleatorio', 'Random') : T(...(it.sel?.[v] || ['Programado', 'Scheduled']));
+      lamp.setAttribute('aria-pressed', String(v !== 0));
+      if (rk) rk.setAttribute('aria-pressed', String(v === 2));
+      if (sel && document.activeElement !== sel) sel.value = String(v);
+    };
+    return { el, upd };
+  }
 
   function draw() {
     clear(root); paints.clear();
     const avail = CATS.filter((c) => ids.has(c.id));
     if (!avail.includes(cat)) cat = avail[0];
     const id = ids.get(cat.id);
-    const nav = avail.length > 1 ? h('nav', { class: 'fl-tabs', role: 'tablist' }, ...avail.map((c) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(c === cat), onClick: () => { cat = c; draw(); } }, T(c.es, c.en)))) : null;
-    const rows = [];
-    const body = h('div', { class: 'stack' });
-    for (const g of cat.groups) {
-      const box = h('div', { class: 'panel' }, h('div', { class: 'panel-b stack' }, h('h3', {}, T(g.es, g.en))));
-      for (const it of g.items) {
-        let ctl, upd;
-        if (it.sel) {
-          ctl = h('select', { class: 'input zf-sel', 'aria-label': T(it.es, it.en), onChange: (e) => put(cat, it.i, Number(e.target.value)) }, ...it.sel.map((o, k) => h('option', { value: String(k) }, T(...o))));
-          upd = (cur) => { ctl.value = String(cur); };
-        } else {
-          const opts = [[0, T(...it.ok)], [1, T(...it.bad)], [2, T('Aleatorio', 'Random')]];
-          const btns = opts.map(([v, label]) => h('button', { type: 'button', class: `zf-b v${v}`, onClick: () => put(cat, it.i, v) }, label));
-          ctl = h('div', { class: 'zf-seg', role: 'group', 'aria-label': T(it.es, it.en) }, ...btns);
-          upd = (cur) => btns.forEach((b, k) => { b.classList.toggle('on', cur === k); b.setAttribute('aria-pressed', String(cur === k)); });
-        }
-        rows.push({ it, upd });
-        box.firstChild.append(h('div', { class: 'zf-row' }, h('span', { class: 'zf-n' }, T(it.es, it.en)), ctl));
-      }
-      body.append(box);
+
+    // Resumen y botones generales
+    const nFail = h('b', { class: 'zf-big' }, '0'), nRand = h('b', {}, '0');
+    const sum = h('div', { class: 'zf-sum' }, nFail, h('div', { class: 'zf-sum-t' }, h('span', {}, T('fallos activos', 'active failures')), h('span', { class: 'zf-sum-r' }, nRand, ` ${T('en aleatorio', 'on random')}`)));
+    const key = (label, cls, fn) => h('button', { type: 'button', class: `zf-key ${cls}`, onClick: fn }, label);
+    const acts = h('div', { class: 'zf-acts' },
+      key(T('Arreglar todo', 'Fix everything'), 'fix', () => bulk((v) => (v !== 0 ? 0 : null))),
+      key(T('Aleatorio en todos', 'Random on all'), 'ron', () => bulk((v) => (v !== 2 ? 2 : null))),
+      key(T('Quitar aleatorio', 'Remove random'), 'roff', () => bulk((v) => (v === 2 ? 0 : null))));
+    // Pestañas con el número de fallos de cada apartado
+    const tabs = avail.map((c) => {
+      const n = h('i', { class: 'zf-n0' }, '0');
+      const b = h('button', { type: 'button', role: 'tab', class: 'zf-tab', 'aria-selected': String(c === cat), onClick: () => { cat = c; draw(); } }, T(c.es, c.en), n);
+      return { c, b, n };
+    });
+    const nav = h('nav', { class: 'zf-tabs', role: 'tablist' }, ...tabs.map((t) => t.b));
+
+    const rows = [], body = h('div', { class: 'zf-groups' });
+    for (const gr of cat.groups) {
+      const grid = h('div', { class: 'zf-grid' });
+      for (const it of gr.items) { const t = tile(cat, it); rows.push({ it, upd: t.upd }); grid.append(t.el); }
+      body.append(h('section', { class: 'zf-g' }, h('h3', {}, T(gr.es, gr.en)), grid));
     }
-    const paint = () => { const arr = vals.get(id); rows.forEach(({ it, upd }) => upd(Array.isArray(arr) ? Number(arr[it.i]) || 0 : -1)); };
-    paints.set(id, paint); paint();
-    const allOk = h('button', { type: 'button', class: 'btn', onClick: async () => { for (const g of cat.groups) for (const it of g.items) if (Number((vals.get(id) || [])[it.i]) !== 0) await put(cat, it.i, 0); } }, T('Poner todo en OK', 'Set everything to OK'));
-    root.append(...(nav ? [nav] : []), body, allOk);
+    const paint = () => { const arr = vals.get(id); rows.forEach(({ it, upd }) => upd(Array.isArray(arr) ? Number(arr[it.i]) || 0 : 0)); };
+    sumPaint = () => {
+      let f = 0, r = 0;
+      tabs.forEach(({ c, n }) => { let k = 0; for (const gr of c.groups) for (const it of gr.items) { const v = val(c, it); if (v !== 0) { k++; f++; if (v === 2) r++; } } n.textContent = String(k); n.classList.toggle('on', k > 0); });
+      nFail.textContent = String(f); nRand.textContent = String(r); sum.classList.toggle('on', f > 0);
+    };
+    paints.set(id, paint); paint(); sumPaint();
+    root.append(h('div', { class: 'zf-top' }, sum, acts), nav, body);
   }
 
   connect();

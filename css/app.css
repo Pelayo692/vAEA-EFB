@@ -1755,15 +1755,6 @@ main.opening { animation: app-open .22s var(--ease); }
 .xp-val { font: 600 13px var(--mono); width: 100%; }
 .xp-val.sent { outline: 2px solid var(--ok); }
 .xp-ch { display: flex; gap: 8px; align-items: center; font: 600 13px var(--mono); flex-wrap: wrap; }
-.zf-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 6px 0; }
-.zf-sel { width: auto; min-width: 210px; font-weight: 600; }
-.zf-n { font-weight: 600; }
-.zf-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface-2); }
-.zf-b { padding: 8px 16px; border: 0; background: transparent; color: var(--text); font: 600 14px var(--font, inherit); cursor: pointer; min-width: 78px; }
-.zf-b + .zf-b { border-left: 1px solid var(--line); }
-.zf-b.on.v0 { background: var(--ok, #1f9d62); color: #fff; }
-.zf-b.on.v1 { background: var(--bad, #e5484d); color: #fff; }
-.zf-b.on.v2 { background: var(--warn, #d98a00); color: #fff; }
 .xp-item { display: grid; gap: 6px; }
 .xp-elems { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .xp-el { display: grid; gap: 0; padding: 3px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; font: 600 12px var(--mono); text-align: center; }
@@ -1771,3 +1762,55 @@ main.opening { animation: app-open .22s var(--ease); }
 .xp-el.on { background: var(--bad, #e5484d); border-color: transparent; color: #fff; }
 .xp-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 @media (max-width: 640px) { .xp-row { grid-template-columns: 1fr; } }
+
+/* Fallos del Zibo: panel de avisos, como el del techo de la cabina */
+.zf { --amber: #ffb224; --red: #ff4f4f; --blue: #45c4ff; --ok: #3ddc97; display: grid; gap: 14px; padding: 16px; border-radius: 22px; background: radial-gradient(120% 90% at 50% 0%, #1b2330 0%, #10151d 60%); border: 1px solid #2b3647; color: #e8edf5; box-shadow: inset 0 1px 0 #ffffff14, 0 18px 40px -22px #000a; }
+.zf.busy { opacity: .75; pointer-events: none; }
+.zf-msg { display: grid; gap: 10px; justify-items: start; padding: 8px; }
+.zf-msg.bad b { color: var(--amber); font-size: 18px; }
+.zf-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.zf-sum { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-radius: 16px; background: #0b0f15; border: 1px solid #2b3647; box-shadow: inset 0 2px 8px #000c; }
+.zf-big { font: 800 54px/1 var(--mono, ui-monospace, monospace); color: #47566c; min-width: 1.3ch; text-align: center; }
+.zf-sum.on { border-color: #ffb22466; box-shadow: inset 0 2px 8px #000c, 0 0 28px -6px #ffb224aa; }
+.zf-sum.on .zf-big { color: var(--amber); text-shadow: 0 0 18px #ffb224cc; animation: zf-glow 2.4s ease-in-out infinite; }
+.zf-sum-t { display: grid; gap: 2px; font-weight: 700; font-size: 16px; }
+.zf-sum-r { font-weight: 500; font-size: 13px; color: #9fb0c6; }
+.zf-sum-r b { color: var(--blue); }
+.zf-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.zf-key { padding: 12px 18px; border-radius: 12px; border: 1px solid #3a475b; background: linear-gradient(#27313f, #1b232e); color: #e8edf5; font: 700 14px var(--font, inherit); cursor: pointer; box-shadow: 0 3px 0 #0a0e14, inset 0 1px 0 #ffffff1c; transition: transform .08s, box-shadow .08s; }
+.zf-key:active { transform: translateY(2px); box-shadow: 0 1px 0 #0a0e14, inset 0 1px 0 #ffffff1c; }
+.zf-key.fix { background: linear-gradient(#2a9d6c, #1c7a53); border-color: #3ddc9788; }
+.zf-key.ron { background: linear-gradient(#2a7fa8, #1b5c7d); border-color: #45c4ff88; }
+.zf-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.zf-tab { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid #2b3647; background: #131a24; color: #a9b8cc; font: 700 14px var(--font, inherit); cursor: pointer; }
+.zf-tab[aria-selected="true"] { background: #e8edf5; color: #10151d; border-color: transparent; }
+.zf-n0 { font-style: normal; min-width: 22px; padding: 1px 6px; border-radius: 999px; text-align: center; font: 700 12px var(--mono, monospace); background: #0b0f15; color: #5f6f86; }
+.zf-n0.on { background: var(--amber); color: #2a1a00; box-shadow: 0 0 12px #ffb224aa; }
+.zf-groups { display: grid; gap: 18px; }
+.zf-g h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #8497b0; font-weight: 700; }
+.zf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
+.zf-t { position: relative; display: grid; gap: 6px; }
+.zf-lamp { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; width: 100%; padding: 12px 44px 12px 12px; border-radius: 12px; text-align: left; cursor: pointer; border: 1px solid #263140; background: linear-gradient(#10151d, #0b0f15); color: #8497b0; box-shadow: inset 0 2px 6px #000b; font-family: var(--font, inherit); transition: background .15s, box-shadow .15s, color .15s; }
+.zf-led { grid-row: 1 / 3; width: 14px; height: 14px; border-radius: 50%; background: #232d3b; box-shadow: inset 0 1px 2px #000; }
+.zf-tn { font-weight: 700; font-size: 14px; line-height: 1.2; color: #c6d2e3; }
+.zf-cap { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; font-weight: 700; color: #5f6f86; }
+.zf-t[data-s="off"] .zf-lamp:hover { border-color: #3a475b; }
+.zf-t[data-s="off"] .zf-led { background: #1f6e4d; box-shadow: inset 0 1px 2px #000, 0 0 6px #3ddc9755; }
+.zf-t[data-s="fail"] .zf-lamp { background: linear-gradient(#ffc24d, #f0a010); border-color: #ffd98a; color: #2a1a00; box-shadow: 0 0 24px -2px #ffb224bb, inset 0 1px 0 #fff6; }
+.zf-t[data-s="warn"] .zf-lamp { background: linear-gradient(#ff6b6b, #e53838); border-color: #ffb0b0; color: #fff; box-shadow: 0 0 26px -2px #ff4f4fcc, inset 0 1px 0 #fff5; }
+.zf-t[data-s="rand"] .zf-lamp, .zf-t[data-s="when"] .zf-lamp { background: linear-gradient(#1b4b66, #123348); border-color: #45c4ff; color: #d6f3ff; box-shadow: 0 0 22px -4px #45c4ffaa, inset 0 1px 0 #ffffff26; }
+.zf-t[data-s="fail"] .zf-tn, .zf-t[data-s="fail"] .zf-cap { color: #2a1a00; }
+.zf-t[data-s="warn"] .zf-tn, .zf-t[data-s="warn"] .zf-cap, .zf-t[data-s="rand"] .zf-tn, .zf-t[data-s="rand"] .zf-cap, .zf-t[data-s="when"] .zf-tn, .zf-t[data-s="when"] .zf-cap { color: #fff; }
+.zf-t[data-s="fail"] .zf-led { background: #2a1a00; box-shadow: none; }
+.zf-t[data-s="warn"] .zf-led { background: #fff; box-shadow: 0 0 10px #fff; }
+.zf-t[data-s="rand"] .zf-led, .zf-t[data-s="when"] .zf-led { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+.zf-t[data-s="rand"] .zf-led { animation: zf-blink 1.2s ease-in-out infinite; }
+.zf-r { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #3a475b; background: #1b232e; color: #9fb0c6; font: 800 13px var(--font, inherit); cursor: pointer; }
+.zf-r[aria-pressed="true"] { background: var(--blue); color: #06202e; border-color: transparent; box-shadow: 0 0 12px #45c4ffaa; }
+.zf-sel { width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid #3a475b; background: #1b232e; color: #e8edf5; font: 600 13px var(--font, inherit); }
+.zf-lamp:focus-visible, .zf-r:focus-visible, .zf-key:focus-visible, .zf-tab:focus-visible, .zf-sel:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+@keyframes zf-glow { 50% { text-shadow: 0 0 8px #ffb22488; } }
+@keyframes zf-blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .zf-sum.on .zf-big, .zf-t[data-s="rand"] .zf-led { animation: none; } .zf-key { transition: none; } }
+@media (max-width: 640px) { .zf { padding: 10px; border-radius: 16px; } .zf-top { grid-template-columns: 1fr; } .zf-acts { justify-content: stretch; } .zf-acts .zf-key { flex: 1 1 140px; } .zf-big { font-size: 42px; } .zf-grid { grid-template-columns: 1fr 1fr; } .zf-lamp { padding-right: 38px; } }
+@media (max-width: 420px) { .zf-grid { grid-template-columns: 1fr; } }
