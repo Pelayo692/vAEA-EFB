@@ -7,15 +7,45 @@ import { xpInfo, xpList, xpSocket } from '../xpapi.js';
 const T = (es, en) => (lang === 'en' ? en : es);
 const FAIL = ['Fallo', 'Fail'], LEAK = ['Fuga', 'Leak'];
 
-// Cada categoría es una lista del Zibo; «i» es la posición de la lista. Solo están las que ya se han comprobado en el simulador.
-export const CATS = [
+// Cada categoría es una lista del Zibo. Los fallos van numerados en el mismo orden que en el iPad del Zibo: el primero es la posición 0, y así seguido.
+// Cada grupo trae [español, inglés] y sus fallos [español, inglés, etiqueta del 1 (por defecto Fallo)].
+const g = (es, en, ...items) => ({ es, en, items });
+const RAW = [
+  { id: 'elec', es: 'Eléctrico', en: 'Electrical', ref: 'laminar/B738/failure/electric', groups: [
+    g('Barras AC', 'AC buses', ['Barra de transferencia AC 1', 'AC transfer bus 1'], ['Barra de transferencia AC 2', 'AC transfer bus 2'], ['Barra principal AC 1', 'AC main bus 1'], ['Barra principal AC 2', 'AC main bus 2'],
+      ['Barra AC standby', 'AC standby bus'], ['Barra de servicio en tierra AC 1', 'AC ground service bus 1'], ['Barra de servicio en tierra AC 2', 'AC ground service bus 2']),
+    g('Barras DC', 'DC buses', ['Barra DC hot battery', 'DC hot battery bus'], ['Barra DC switched hot battery', 'DC switched hot battery bus'], ['Barra DC de batería', 'DC battery bus'], ['Barra DC 1', 'DC bus 1'], ['Barra DC 2', 'DC bus 2'],
+      ['Barra DC de servicio en tierra', 'DC ground service bus'], ['Barra DC standby', 'DC standby bus']),
+    g('Unidades', 'Units', ['Unidad TR1', 'TR1 unit'], ['Unidad TR2', 'TR2 unit'], ['Unidad TR3', 'TR3 unit']),
+    g('IDG y generadores', 'IDGs and generators', ['IDG1 / generador del motor 1', 'IDG1 / engine generator 1'], ['IDG2 / generador del motor 2', 'IDG2 / engine generator 2'], ['Generador del APU', 'APU generator']),
+    g('Otros', 'Others', ['BPCU', 'BPCU'], ['Relé BTB1', 'Relay BTB1'], ['Relé BTB2', 'Relay BTB2'], ['Relé TRU3', 'Relay TRU3']),
+  ] },
   { id: 'hyd', es: 'Hidráulico', en: 'Hydraulic', ref: 'laminar/B738/failure/hydraulic', groups: [
-    { es: 'Sistemas averiados', en: 'Malfunction systems', items: [
-      { i: 0, es: 'Sistema A', en: 'System A', bad: FAIL }, { i: 1, es: 'Sistema B', en: 'System B', bad: FAIL }, { i: 2, es: 'Sistema Standby', en: 'System Standby', bad: FAIL }] },
-    { es: 'Fuga de fluido', en: 'Leak fluid', items: [
-      { i: 3, es: 'Sistema A', en: 'System A', bad: LEAK }, { i: 4, es: 'Sistema B', en: 'System B', bad: LEAK }] },
+    g('Sistemas averiados', 'Malfunction systems', ['Sistema A', 'System A'], ['Sistema B', 'System B'], ['Sistema Standby', 'System Standby']),
+    g('Fuga de fluido', 'Leak fluid', ['Sistema A', 'System A', LEAK], ['Sistema B', 'System B', LEAK]),
+  ] },
+  { id: 'sys', es: 'Sistemas', en: 'Systems', ref: 'laminar/B738/failure/system', groups: [
+    g('Autoland', 'Autoland', ['LAND2', 'LAND2'], ['LAND3', 'LAND3']),
+    g('Sistemas GPS', 'GPS systems', ['Señal GPS (interferencia)', 'GPS signal (jamming)'], ['GPS izquierdo', 'GPS L'], ['GPS derecho', 'GPS R']),
+  ] },
+  { id: 'pres', es: 'Presurización', en: 'Pressurisation', ref: 'laminar/B738/failure/pressurisation', groups: [
+    g('Sistema de presurización', 'Pressurization system', ['Despresurización rápida', 'Rapid depressurization'], ['Despresurización lenta', 'Slow depressurization'], ['Válvula de salida (outflow)', 'Outflow valve'],
+      ['Válvula del pack izquierdo', 'L pack valve'], ['Válvula del pack derecho', 'R pack valve'], ['Válvula de aislamiento', 'Isolation valve'], ['Unidad de presurización principal', 'PRI pressurization unit'], ['Unidad de presurización alterna', 'ALT pressurization unit']),
+    g('Sistema de sangrado (bleed)', 'Bleed system', ['Válvula de sangrado del motor 1', 'Engine 1 bleed valve'], ['Válvula de sangrado del motor 2', 'Engine 2 bleed valve'], ['Válvula de sangrado del APU', 'APU bleed valve'],
+      ['Válvula de alta etapa del motor 1', 'Engine 1 high stage valve'], ['Válvula de alta etapa del motor 2', 'Engine 2 high stage valve'], ['Válvula precooler del motor 1', 'Engine 1 precooler valve'], ['Válvula precooler del motor 2', 'Engine 2 precooler valve'], ['Presurización del APU', 'APU pressurization']),
+  ] },
+  { id: 'eng', es: 'Motores', en: 'Engines', ref: 'laminar/B738/failure/engine', groups: [
+    g('Fallos principales', 'Main failures', ['Fuego motor izquierdo', 'Left engine fire'], ['Fuego motor derecho', 'Right engine fire'], ['Flameout motor izquierdo', 'Left engine flameout'], ['Flameout motor derecho', 'Right engine flameout'],
+      ['Daño motor izquierdo', 'Left engine damage'], ['Daño motor derecho', 'Right engine damage'], ['Motor izquierdo se desprende', 'Left engine separates'], ['Motor derecho se desprende', 'Right engine separates']),
+    g('Otros fallos', 'Other failures', ['Generador motor izquierdo', 'Left engine generator'], ['Generador motor derecho', 'Right engine generator'], ['Bomba de aceite motor izquierdo', 'Left engine oil pump'], ['Bomba de aceite motor derecho', 'Right engine oil pump'],
+      ['Cantidad de aceite motor izquierdo', 'Left engine oil quantity'], ['Cantidad de aceite motor derecho', 'Right engine oil quantity'], ['EEC1 datos de vuelo', 'EEC1 flight data'], ['EEC2 datos de vuelo', 'EEC2 flight data']),
+    g('Unidades y arranques', 'Units and starts', ['EEC1 unidad principal', 'EEC1 main unit'], ['EEC2 unidad principal', 'EEC2 main unit'], ['Arranque colgado motor izquierdo', 'Left engine hung start'], ['Arranque colgado motor derecho', 'Right engine hung start'],
+      ['Arranque caliente motor izquierdo', 'Left engine hot start'], ['Arranque caliente motor derecho', 'Right engine hot start'], ['Impacto de ave motor izquierdo', 'Left engine birdstrike'], ['Impacto de ave motor derecho', 'Right engine birdstrike']),
+    g('APU', 'APU', ['Fuego', 'Fire'], ['Arranque o funcionamiento', 'Starting or running'], ['Sobrevelocidad', 'Overspeed'], ['Poca cantidad de aceite', 'Low oil quantity'], ['Baja presión de aceite', 'Low oil pressure']),
   ] },
 ];
+// Numera cada fallo según su lugar en la lista.
+export const CATS = RAW.map((c) => { let n = 0; return { ...c, groups: c.groups.map((gr) => ({ ...gr, items: gr.items.map(([es, en, bad]) => ({ i: n++, es, en, bad: bad || FAIL })) })) }; });
 
 export function buildZiboFailures() {
   const root = h('div', { class: 'stack zf' });
@@ -55,8 +85,10 @@ export function buildZiboFailures() {
 
   function draw() {
     clear(root); paints.clear();
+    const avail = CATS.filter((c) => ids.has(c.id));
+    if (!avail.includes(cat)) cat = avail[0];
     const id = ids.get(cat.id);
-    const nav = CATS.length > 1 ? h('nav', { class: 'fl-tabs', role: 'tablist' }, ...CATS.map((c) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(c === cat), onClick: () => { cat = c; draw(); } }, T(c.es, c.en)))) : null;
+    const nav = avail.length > 1 ? h('nav', { class: 'fl-tabs', role: 'tablist' }, ...avail.map((c) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(c === cat), onClick: () => { cat = c; draw(); } }, T(c.es, c.en)))) : null;
     const rows = [];
     const body = h('div', { class: 'stack' });
     for (const g of cat.groups) {
