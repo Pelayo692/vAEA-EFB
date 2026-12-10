@@ -1,0 +1,38 @@
+// Motor del FCOM. Las tablas no están en el repositorio: se ejecuta solo si PERF_FCOM apunta a perf-fcom.json
+//   PERF_FCOM=/ruta/perf-fcom.json node --test tests/fcom.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { makeFcom } from '../js/fcom.js';
+import { computeTakeoff } from '../js/opt.js';
+
+const file = process.env.PERF_FCOM;
+const skip = !file || !fs.existsSync(file);
+const F = skip ? null : makeFcom(JSON.parse(fs.readFileSync(file, 'utf8')));
+const LEBL = { elevFt: 14, qnh: 1013.25, runwayM: 3346, cond: 'dry', cg: 20, ac: 'ON', ai: 'OFF', slope: 0, rwy: '24R', wd: 0, ws: 0 };
+
+test('límites de peso: valores de la tabla del FCOM (flap 5, nivel del mar)', { skip }, () => {
+  const a = F.limits.weight({ fieldM: 3400, paFt: 0, oat: 46 });
+  assert.equal(Math.round(a.field), 83400); assert.equal(Math.round(a.climb), 76600);
+  const b = F.limits.weight({ fieldM: 3400, paFt: 0, oat: 50 });
+  assert.equal(Math.round(b.field), 81100); assert.equal(Math.round(b.climb), 73900);
+});
+
+test('26K, 65 t, LEBL 24R, 15 °C: empuje pleno y temperatura asumida', { skip }, () => {
+  const full = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'FULL', fcom: F });
+  assert.deepEqual([full.v1, full.vr, full.v2, full.n1, full.trim], [134, 136, 145, 98.0, 5.5]);
+  const atm = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'TO', fcom: F });
+  assert.deepEqual([atm.sel, atm.n1, atm.v1, atm.vr, atm.v2], [66, 88.0, 139, 140, 142]);
+});
+
+test('75 t: la temperatura asumida la limita el peso de ascenso (no la tabla 1)', { skip }, () => {
+  const atm = computeTakeoff({ ...LEBL, wKg: 75000, flap: 5, oat: 15, thrust: 'TO', fcom: F });
+  assert.equal(atm.sel, 48);
+  assert.ok(atm.vr <= atm.v2 && atm.v1 <= atm.vr);
+});
+
+test('sin tablas el cálculo sigue funcionando (modelo aproximado)', () => {
+  const r = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'TO' });
+  assert.equal(r.fcom, false);
+  assert.ok(Number.isFinite(r.v1) && Number.isFinite(r.n1));
+});

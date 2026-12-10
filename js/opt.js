@@ -58,7 +58,7 @@ function optimumFlap(args) {
 }
 
 export function computeTakeoff(i) {
-  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, ac = 'AUTO', ai = 'OFF', slope = 0, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015 } = i;
+  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, ac = 'AUTO', ai = 'OFF', slope = 0, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015, fcom = null } = i;
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
   const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
@@ -66,43 +66,66 @@ export function computeTakeoff(i) {
   const cc = rwycc(cond);
   const pen = 1 - (ac === 'ON' ? 0.006 : 0) - (ai === 'ENG' ? 0.01 : ai === 'ENGWING' ? 0.02 : 0); // aire acondicionado y antihielo restan empuje
   const thrFull = thrustFactor(oat, dd.pa) * pen;
-  const flap = flapIn === 'OPT' || !flapIn ? optimumFlap({ wKg, paFt: dd.pa, oat, head: headEff, cf: cc.tk, thr: thrFull, runwayM, slope }) : flapIn;
+  const packsOff = ac === 'OFF';
+  // Pesos límite del FCOM (campo y ascenso), solo con flap 5 y pista seca o mojada; con otros flaps o pista contaminada, el modelo aproximado
+  const lim = fcom?.limits && fcom.limits.has(cond) ? fcom.limits : null;
+  const hLim = (t) => lim.weight({ cond, fieldM: runwayM, slope, headKt: wind.head, paFt: dd.pa, oat: t, packsOff, ai });
+  const flap = flapIn === 'OPT' || !flapIn ? (lim && wKg <= hLim(oat).min ? 5 : optimumFlap({ wKg, paFt: dd.pa, oat, head: headEff, cf: cc.tk, thr: thrFull, runwayM, slope })) : flapIn;
+  const useLim = !!lim && flap === 5;
   const base = { flap, paFt: dd.pa, oat, head: headEff, cf: cc.tk, slope };
   const full = takeoffDistance({ ...base, wKg, thr: thrFull });
-  const limFull = limitWeight({ ...base, thr: thrFull, runwayM });
+  const limFull = useLim ? hLim(oat).min : limitWeight({ ...base, thr: thrFull, runwayM });
   const overweight = wKg > Math.min(limFull, mtow);
 
+  // Con las tablas del FCOM cargadas: 26K = TO, 24K = TO-1. TO-2 (22K) no tiene tabla en el FCOM y sigue con el modelo aproximado.
+  const fcomOf = (d) => (fcom ? fcom.rating({ TO: '26k', 'TO-1': '24k' }[d]) : null);
   // Empuje reducido: derate fijo (TO-1/TO-2) y/o temperatura asumida (flex): el menor empuje con el que sigue cabiendo
   let derate = 'TO', sel = null, thr = thrFull, nominal = 1;
   const fullForced = ['1', '2', '3'].includes(String(cond)); // pista mala: sin empuje reducido
+  // ¿Cabe el peso con la temperatura t (la asumida)? Flap 5: límites de campo y ascenso del FCOM. Otros flaps: modelo de distancia aproximado
+  // y, como referencia, el límite de ascenso de flap 5 (el FCOM no trae otros flaps) para que la temperatura asumida no se dispare.
+  const fitsAt = (t, th) => {
+    if (useLim) return wKg <= hLim(t).min;
+    const dist = takeoffDistance({ ...base, wKg, thr: th }) <= runwayM * 0.98;
+    return lim ? dist && wKg <= hLim(t).climb : dist;
+  };
   if (!overweight && thrust !== 'FULL' && !fullForced) {
     const options = thrust === 'OPT' ? ['TO-2', 'TO-1', 'TO'] : [thrust];
     for (const d of options) {
       const f = THRUST[d].f;
+      const E = fcomOf(d);
+      const tMax = E && Number.isFinite(E.maxAtm(oat, dd.pa)) ? Math.floor(E.maxAtm(oat, dd.pa)) : 51; // con tablas del FCOM manda su tabla 1; sin ellas, 51 °C (125 °F) como el OPT
       let best = null;
-      for (let t = Math.ceil(oat) + (d === 'TO' ? 1 : 0); t <= Math.min(oat + 60, 51); t += 1) { // el OPT limita la temperatura asumida a 51 °C (125 °F)
+      for (let t = Math.ceil(oat) + (d === 'TO' ? 1 : 0); t <= Math.min(oat + 60, tMax); t += 1) {
         const th = Math.min(f, thrustFactor(t, dd.pa)) * pen;
-        if (th < 0.75) break;
-        if (takeoffDistance({ ...base, wKg, thr: th }) <= runwayM * 0.98) best = { t, th }; else break;
+        if (!E && th < 0.75) break;
+        if (fitsAt(t, th)) best = { t, th }; else break;
       }
-      if (d !== 'TO' && !best && takeoffDistance({ ...base, wKg, thr: Math.min(f, thrFull) }) <= runwayM * 0.98) best = { t: null, th: Math.min(f, thrFull) };
+      if (d !== 'TO' && !best && fitsAt(oat, Math.min(f, thrFull))) best = { t: null, th: Math.min(f, thrFull) };
       if (best) { derate = d; sel = best.t && best.t > oat ? best.t : null; thr = best.th; nominal = f; break; }
     }
   }
   const mode = derate === 'TO' ? (sel ? 'TO' : 'TO') : `R-${derate}`;
   const effThr = thr;
-  const n1 = derate === 'TO' && !sel ? n1Full(oat) : n1Full(oat) * Math.pow(Math.min(1, thr / thrFull), 0.5); // N1 reducido: el empuje relativo al pleno de hoy (calibrado con el OPT real)
+  let n1 = derate === 'TO' && !sel ? n1Full(oat) : n1Full(oat) * Math.pow(Math.min(1, thr / thrFull), 0.5); // N1 reducido: el empuje relativo al pleno de hoy (calibrado con el OPT real)
+  const E = fcomOf(derate);
+  const fc = E ? E.speeds({ wKg, flap, tempC: sel ?? oat, paFt: dd.pa, slope, headKt: wind.head }) : null; // velocidades del FCOM a la temperatura asumida (si la hay)
+  if (E) n1 = sel ? E.n1Atm(sel, oat, dd.pa, packsOff) : E.n1Max(oat, dd.pa, packsOff);
 
   // Velocidades: calibradas con el OPT real del 737-800 (66 400 kg, flap 5 → 145/146/149; 77 500 kg → 151/153/157)
   const k = (wKg - 66400) / 11100;
-  const v2 = Math.round(clamp(149 + 8 * k + ({ 1: 4, 5: 0, 10: -4, 15: -7, 25: -11 }[flap] ?? 0), 118, 175));
-  const vr = v2 - Math.round(clamp(3 + k, 3, 5)) - (flap >= 15 ? 1 : 0);
+  let v2 = Math.round(clamp(149 + 8 * k + ({ 1: 4, 5: 0, 10: -4, 15: -7, 25: -11 }[flap] ?? 0), 118, 175));
+  let vr = v2 - Math.round(clamp(3 + k, 3, 5)) - (flap >= 15 ? 1 : 0);
   let v1 = vr - Math.round(clamp(1 + k, 1, 3));
   v1 -= cc.v1;
   v1 = Math.round(clamp(v1, 105, vr));
-  const trim = Math.round(clamp(6.9 - (cg - 14) * 0.1167 - ({ 10: 0.15, 15: 0.3, 25: 0.5 }[flap] ?? 0), 2.5, 8.5) * 2) / 2;
+  let trim = Math.round(clamp(6.9 - (cg - 14) * 0.1167 - ({ 10: 0.15, 15: 0.3, 25: 0.5 }[flap] ?? 0), 2.5, 8.5) * 2) / 2;
+  if (fc) { // FCOM: V1/VR/V2 y trim de las tablas; en pista no seca, V1 baja lo que dice el estado de pista sin bajar de V1(MCG)
+    vr = fc.vr; v2 = Math.max(fc.v2, fc.vr); v1 = Math.min(fc.vr, Math.max(fc.mcg, fc.v1 - cc.v1));
+    trim = Math.round(E.trim(wKg, flap, cg) * 10) / 10;
+  }
   return {
-    v1, vr, v2, fullForced, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
+    v1, vr, v2, fcom: !!fc, fcomLimits: useLim, fcomFlags: fc ? { ...fc.flags, ...(useLim ? hLim(sel ?? oat).flags : {}) } : null, fullForced, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
     reqM: Math.round(full), margin: Math.round(runwayM - full), limitKg: Math.round(limFull), overweight,
     head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa), isaDev: Math.round(dd.dev),
     accelFt: Math.round((elevFt + 800) / 10) * 10, toraM: Math.round(runwayM), headEff: Math.round(headEff),

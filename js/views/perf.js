@@ -9,6 +9,7 @@ import { lang } from '../i18n.js';
 import { loadRunwayDb, importRunwayFile, clearRunwayDb, onRunwayDb, runwayMeta, lookupRunway, matchRunway } from '../rwydb.js';
 import { checkTakeoff } from '../limits.js';
 import { lookupProcedures, onProcedureDb } from '../procdb.js';
+import { loadPerfDb, importPerfFile, onPerfDb, perfMeta, getFcom } from '../perfdb.js';
 import { computeTakeoff, computeLanding, vref40, rwycc } from '../opt.js';
 
 let procOff = null; // suscripción a la base de procedimientos de la pantalla de despegue visible
@@ -66,6 +67,7 @@ export function mount(root, ctx) {
     const settings = store.get().settings;
     if (!ready) { body.append(h('div', { class: 'opt-empty' }, '…')); return; }
     if (!runwayMeta()) body.append(dbStrip());
+    if (active === 'takeoff' && !perfMeta()) body.append(perfStrip());
     const screen = active === 'takeoff' ? takeoffScreen(flight, settings) : landingScreen(flight, settings, active === 'enroute');
     body.append(screen);
   };
@@ -75,9 +77,11 @@ export function mount(root, ctx) {
   }, label)));
   view.append(h('div', { class: 'opt' }, body, bar));
   loadRunwayDb().then((d) => { RWY = d; ready = true; if (alive) draw(); });
+  loadPerfDb().then(() => { if (alive && ready) draw(); });
+  const offPerf = onPerfDb(() => { if (alive) draw(); });
   const offDb = onRunwayDb(async () => { RWY = await loadRunwayDb(); ready = true; if (alive) draw(); });
   const off = store.subscribe((_s, k) => { if (k.includes('flight')) draw(); });
-  return () => { alive = false; off(); offDb(); procOff?.(); procOff = null; };
+  return () => { alive = false; off(); offDb(); offPerf(); procOff?.(); procOff = null; };
 }
 
 // ───── base de pistas ─────
@@ -89,6 +93,19 @@ function dbStrip() {
   } });
   return h('div', { class: 'opt-db' },
     h('span', {}, T('No se ha podido cargar la base de pistas. Carga tu runway_index.dat para elegir pistas e intersecciones.', 'The runway database could not be loaded. Load your runway_index.dat to choose runways and intersections.')),
+    h('button', { type: 'button', class: 'opt-btn', onClick: () => file.click() }, T('CARGAR', 'LOAD')), file);
+}
+
+// ───── tablas del FCOM (despegue) ─────
+function perfStrip() {
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onChange: async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    try { await importPerfFile(f); toast(T('Tablas del FCOM cargadas', 'FCOM tables loaded'), 'ok'); } catch { toast(T('Ese archivo no son las tablas del FCOM (perf-fcom.json)', 'That file is not the FCOM tables (perf-fcom.json)'), 'error'); }
+    file.value = '';
+  } });
+  return h('div', { class: 'opt-db' },
+    h('span', {}, T('Faltan las tablas del FCOM: el despegue usa un modelo aproximado. Carga perf-fcom.json una sola vez en este navegador.', 'The FCOM tables are missing: takeoff uses an approximate model. Load perf-fcom.json once in this browser.')),
     h('button', { type: 'button', class: 'opt-btn', onClick: () => file.click() }, T('CARGAR', 'LOAD')), file);
 }
 
@@ -237,7 +254,7 @@ function takeoffScreen(flight, settings) {
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
     const hpa = pUnit() === 'inhg' ? C.conv.inhgToHpa(qv) : qv;
-    const inp0 = { wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd };
+    const inp0 = { wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: hpa, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, rwy: I.rwy.value, wd: wnd(I.wind).dir, ws: wnd(I.wind).spd, fcom: getFcom() };
     const ic = { OFF: 0, BAL: 3, MAX: 6 }[S.ic.value]; // improved climb: V2 mayor (aprox.)
     // Se calculan las dos opciones a la vez (FULL y ATM); el botón FULL/ATM solo cambia cuál se ve
     const both = (thrust) => {
@@ -271,6 +288,10 @@ function takeoffScreen(flight, settings) {
     if (r.fullForced) notes.append(h('div', { class: 'opt-info' }, T('Con esta pista (código 3 o menor) no se usa empuje reducido: se calcula con empuje pleno.', 'On this runway (code 3 or lower) reduced thrust is not used: the calculation uses full thrust.')));
     if (r.overweight) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));
     if (usePr() && pr.v1 && pr.vr && pr.v2) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
+    if (r.fcom) notes.append(h('div', { class: 'opt-info' }, r.fcomLimits
+      ? T('V1, VR, V2, trim, N1, temperatura asumida y pesos límite (campo y ascenso) salen del FCOM, que solo trae flap 5 y motor 27K. Distancias del diagrama y otros flaps: aproximados.', 'V1, VR, V2, trim, N1, assumed temperature and weight limits (field and climb) come from the FCOM tables, which only cover flap 5 and the 27K engine. The diagram distances and the other flaps are approximate.')
+      : T('V1, VR, V2, trim, N1 y temperatura asumida salen del FCOM. Distancias y pesos límite son aproximados (el FCOM solo trae límites con flap 5, pista seca o mojada).', 'V1, VR, V2, trim, N1 and assumed temperature come from the FCOM tables. Distances and weight limits are approximate (the FCOM only has limits for flap 5 on dry or wet runways).')));
+    if (r.fcomFlags?.outOfTable || r.fcomFlags?.weightOutOfTable) notes.append(h('div', { class: 'opt-warn' }, T('Algún dato queda fuera de las tablas del FCOM (peso, temperatura o altitud): se ha usado el valor del borde de la tabla.', 'Some input is outside the FCOM tables (weight, temperature or altitude): the table edge value was used.')));
     notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 (CFM56-7B26) calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   };
   let rwyRec = null;
