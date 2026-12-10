@@ -321,8 +321,8 @@ export function mount(root, ctx) {
     clear(ui.lims);
     const cond = condOf(s, c), ph = phaseOf(s.role), lv = (L) => (L.nil ? T('No permitido', 'Not allowed') : L.ext ? `${L.lim} / ${L.ext} kt` : `${L.lim} kt`);
     const chip = (id, label, L) => h('span', { class: `wk-lim${ph === id || ph === 'min' ? ' on' : ''}` }, h('small', {}, label), h('b', {}, lv(L)));
-    ui.lims.append(chip('to', T('Cruzado en despegue', 'Takeoff crosswind'), xwLimit('to', cond)), chip('ldg', T('Cruzado en aterrizaje', 'Landing crosswind'), xwLimit('ldg', cond)),
-      h('span', { class: 'wk-lim on' }, h('small', {}, T('Cola máxima', 'Maximum tailwind')), h('b', {}, `${TAIL_MAX} kt`)));
+    ui.lims.append(chip('to', T('Límite de viento cruzado en despegue', 'Takeoff crosswind limit'), xwLimit('to', cond)), chip('ldg', T('Límite de viento cruzado en aterrizaje', 'Landing crosswind limit'), xwLimit('ldg', cond)),
+      h('span', { class: 'wk-lim on' }, h('small', {}, T('Límite de viento de cola', 'Tailwind limit')), h('b', {}, `${TAIL_MAX} kt`)));
   }
   const paintLimit = () => { paintLims(); paintScopeIns(); paintFlags(); };
 

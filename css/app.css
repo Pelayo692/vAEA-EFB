@@ -1685,7 +1685,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .wk-g-lim.ext { opacity: .55; }
 .wk-nil { color: var(--bad); font-weight: 700; }
 .wk-lims { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.wk-lim { display: grid; gap: 2px; padding: 8px 11px; border-radius: 11px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 70%, transparent); opacity: .7; }
+.wk-lim { display: grid; gap: 2px; padding: 8px 11px; border-radius: 11px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 70%, transparent); opacity: .7; align-content: space-between; }
 .wk-lim.on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .wk-lim small { color: var(--muted); font-size: 12px; font-weight: 600; }
 .wk-lim b { font: 800 18px/1.1 var(--font); font-variant-numeric: tabular-nums; }
