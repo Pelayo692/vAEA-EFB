@@ -77,7 +77,11 @@ export function mount(root, ctx) {
   const condOf = (s, c) => st.cond[s.icao] ?? condFromWx(c?.wx);
   const limOf = (s, c) => xwLimit(phaseOf(s.role), condOf(s, c));
   const posOf = (s) => (Number.isFinite(s.lat) && Number.isFinite(s.lon) ? { lat: s.lat, lon: s.lon } : st.pos[s.icao] || null);
-  const elevOf = (s) => st.elev[s.icao] ?? s.elevFt ?? null;
+  /** Elevación del aeropuerto (ft): de la base de datos de pistas; si no está, la del plan o la de la red. */
+  const elevOf = (s) => {
+    const ap = st.rdb?.[s.icao], sel = st.rwy[s.icao], r = ap && ((sel && Object.entries(ap).find(([id]) => sameRwy(id, sel))?.[1]) || Object.values(ap).find((x) => Number.isFinite(x.elev)));
+    return Number.isFinite(r?.elev) ? Math.round(r.elev) : st.elev[s.icao] ?? s.elevFt ?? null;
+  };
   const rawMetar = (s) => st.live?.metars?.[s.icao] || s.planMetar || '';
   const rawTaf = (s) => st.live?.tafs?.[s.icao] || s.planTaf || '';
 
@@ -109,7 +113,7 @@ export function mount(root, ctx) {
       if (!posOf(s)) fetchAirportPos(s.icao).then((p) => { if (p && alive) { st.pos[s.icao] = p; if (st.sel === s.icao) paintDyn(); } });
       if (elevOf(s) === null) fetchAirportElevFt(s.icao).then((e) => { if (e !== null && alive) { st.elev[s.icao] = e; if (st.sel === s.icao) paintDyn(); } });
     }
-    if (!st.rdb) loadRunwayDb().then((d) => { if (d && alive) { st.rdb = d; paintRunway(); } }).catch(() => {});
+    if (!st.rdb) loadRunwayDb().then((d) => { if (d && alive) { st.rdb = d; paintRunway(); paintCards(); } }).catch(() => {});
   }
 
   // ── pistas del aeropuerto ────────────────────────────────────────────────────────────────────────────────────────
@@ -324,19 +328,17 @@ export function mount(root, ctx) {
   const paintLimit = () => { paintLims(); paintScopeIns(); paintFlags(); };
 
   function densityCard(s, c) {
-    const e = elevOf(s);
-    const out = h('div', { class: 'wk-bigs' });
-    const elevIn = numInput(e, { onInput: (ev) => { st.elev[s.icao] = ev.target.value === '' ? null : Number(ev.target.value); paintDA(); } });
-    const paintDA = () => {
-      clear(out);
-      const el = elevOf(s), temp = c.temp, qnh = c.qnh;
-      if (el !== null && el !== undefined && qnh !== null && qnh !== undefined && temp !== null && temp !== undefined) {
-        const d = densityAlt(el, qnh, temp);
-        out.append(bigNum(T('Altitud de presión', 'Pressure altitude'), fmtNum(d.pa), 'ft'), bigNum(T('Altitud densidad', 'Density altitude'), fmtNum(d.da), 'ft', d.da - el > 2000 ? 'warn' : ''), bigNum(T('Desviación ISA', 'ISA deviation'), `${d.dev >= 0 ? '+' : ''}${fmtNum(d.dev, 0)}`, '°C'));
-      } else out.append(h('div', { class: 'muted' }, el === null || el === undefined ? T('Indica la elevación del aeropuerto.', 'Enter the airport elevation.') : T('Falta temperatura o QNH.', 'Temperature or QNH missing.')));
-    };
-    paintDA();
-    return panel(T('Altitud densidad', 'Density altitude'), h('div', { class: 'stack' }, h('div', { class: 'fields' }, field(T('Elevación', 'Elevation'), elevIn, { unit: 'ft' })), out));
+    const out = h('div', { class: 'stack' });
+    const el = elevOf(s), temp = c.temp, qnh = c.qnh;
+    if (el !== null && el !== undefined && qnh !== null && qnh !== undefined && temp !== null && temp !== undefined) {
+      const d = densityAlt(el, qnh, temp), diff = d.da - el, good = diff < -300, bad = diff > 300;
+      out.append(h('div', { class: 'wk-bigs' }, bigNum(T('Elevación', 'Elevation'), fmtNum(el), 'ft'), bigNum(T('Altitud de presión', 'Pressure altitude'), fmtNum(d.pa), 'ft'), bigNum(T('Altitud densidad', 'Density altitude'), fmtNum(d.da), 'ft', bad && diff > 2000 ? 'bad' : bad ? 'warn' : good ? 'ok' : ''), bigNum(T('Desviación ISA', 'ISA deviation'), `${d.dev >= 0 ? '+' : ''}${fmtNum(d.dev, 0)}`, '°C')),
+        h('p', { class: `wk-da ${good ? 'ok' : bad ? 'warn' : ''}` }, good
+          ? T(`La altitud densidad (${fmtNum(d.da)} ft) es menor que la elevación (${fmtNum(el)} ft): el aire es más denso que el estándar y la performance será mejor, con menos pista y más ascenso.`, `Density altitude (${fmtNum(d.da)} ft) is lower than the elevation (${fmtNum(el)} ft): the air is denser than standard and performance will be better, with a shorter run and a better climb.`)
+          : bad ? T(`La altitud densidad (${fmtNum(d.da)} ft) es mayor que la elevación (${fmtNum(el)} ft): el aire es menos denso y la performance será peor, con más pista y menos ascenso.`, `Density altitude (${fmtNum(d.da)} ft) is higher than the elevation (${fmtNum(el)} ft): the air is thinner and performance will be worse, with a longer run and a poorer climb.`)
+            : T('La altitud densidad es casi igual a la elevación: performance como la estándar.', 'Density altitude is close to the elevation: standard performance.')));
+    } else out.append(h('div', { class: 'muted' }, el === null || el === undefined ? T('No hay elevación de este aeropuerto en la base de datos.', 'No elevation for this airport in the database.') : T('Falta temperatura o QNH.', 'Temperature or QNH missing.')));
+    return panel(T('Altitud densidad', 'Density altitude'), out);
   }
   const bigNum = (label, value, unit, cls = '') => h('div', { class: `wk-in-card ${cls}` }, h('small', {}, label), h('b', {}, value, unit ? h('em', {}, unit) : null));
 

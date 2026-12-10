@@ -1739,3 +1739,5 @@ main.opening { animation: app-open .22s var(--ease); }
   .wk-two, .wk-rwgrid { grid-template-columns: 1fr; }
   .wk-pairs { grid-template-columns: 1fr; }
 }
+.wk-da { margin: 0; font-size: 13.5px; color: var(--muted); }
+.wk-da.ok { color: var(--ok); } .wk-da.warn { color: var(--warn); }

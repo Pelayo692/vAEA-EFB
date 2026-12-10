@@ -59,7 +59,7 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
   const vis = cond.vis_m ?? 9999;
   const groundY = H - ground, k = clamp(Math.min(W / 900, H / 560), 0.85, 1.5), span = groundY - top;
   const yOf = (ft) => groundY - Math.sqrt(clamp(ft, 0, MAXFT) / MAXFT) * span;
-  const x0 = narrow ? W * 0.3 : Math.max(150, W * 0.16), x1 = W - (narrow ? 76 : 96);
+  const x0 = narrow ? W * 0.3 : Math.max(150, W * 0.16), x1 = W - (narrow ? 100 : 120);
   const xOf = (m) => x0 + Math.sqrt(clamp(m, 0, MAXM) / MAXM) * (x1 - x0);
   const cover = deck ? 0.98 : 1 - clouds.reduce((p, c) => p * (1 - (COVER_FRAC[c.cover] ?? 0.5) * 0.9), 1);       // 0 = despejado, ~1 = cubierto
   const wet = wx.some((w) => /RA|DZ|SN|GR|GS|PL|SG|UP/.test(w)), stormy = wx.some((w) => /TS/.test(w)) || clouds.some((c) => c.type === 'CB');
@@ -191,10 +191,12 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
   const gnd = mix('#3b5a3a', '#000000', 1 - dark), gnd2 = mix('#27402a', '#000000', 1 - dark);
   kids.push(svg('rect', { x: 0, y: groundY, width: W, height: H - groundY + 2, fill: gnd2 }), svg('rect', { x: 0, y: groundY, width: W, height: 16, fill: gnd }));
   for (let y = groundY + 30, step = 9, i = 0; y < H; y += step, step *= 1.32, i++) if (i % 2 === 0) kids.push(svg('rect', { x: 0, y, width: W, height: step * 0.9, fill: gnd, 'fill-opacity': 0.45 }));
-  const rwY = groundY + 8, rx0 = Math.max(10, x0 - W * 0.1);
-  kids.push(svg('rect', { x: rx0, y: rwY, width: x1 - rx0, height: 11, rx: 2, fill: mix('#4a4f57', '#000000', 1 - dark) }),
-    svg('line', { x1: rx0 + 12, x2: x1 - 12, y1: rwY + 5.5, y2: rwY + 5.5, stroke: '#fff', 'stroke-opacity': 0.75 * dark, 'stroke-width': 1.6, 'stroke-dasharray': '10 8' }));
-  if (alt < -2 || gloom > 0.3) for (let x = rx0 + 6; x <= x1 - 6; x += 36) kids.push(svg('circle', { cx: x, cy: rwY + 12, r: 1.8, fill: '#ffe9a8' }));
+  // La pista está donde toca el avión (el punto 0 de la regla de distancias) y sigue hacia atrás: no mide 10 km
+  const rwY = groundY + 8, rx0 = Math.max(10, x0 - W * 0.12), rx1 = x0 + 18;
+  kids.push(svg('rect', { x: rx0, y: rwY, width: rx1 - rx0, height: 11, rx: 2, fill: mix('#4a4f57', '#000000', 1 - dark) }),
+    svg('line', { x1: rx0 + 12, x2: x0 - 6, y1: rwY + 5.5, y2: rwY + 5.5, stroke: '#fff', 'stroke-opacity': 0.75 * dark, 'stroke-width': 1.6, 'stroke-dasharray': '10 8' }),
+    svg('line', { x1: x0 + 2, x2: x0 + 2, y1: rwY + 1, y2: rwY + 10, stroke: '#fff', 'stroke-opacity': 0.9 * dark, 'stroke-width': 3, 'stroke-dasharray': '1.6 1.6' }));
+  if (alt < -2 || gloom > 0.3) for (let x = rx0 + 6; x <= rx1 - 4; x += 36) kids.push(svg('circle', { cx: x, cy: rwY + 12, r: 1.8, fill: '#ffe9a8' }));
 
   // ── Pared de visibilidad: más allá de esa distancia no se ve nada ─────────────────────────────────────────────────
   const xv = xOf(vis), visCol = vis < 1500 ? '#ff7a59' : vis < 5000 ? '#ffd166' : '#7ee0a6';
@@ -237,12 +239,14 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
   // ── Senda de 3°: a qué distancia empezarías a ver la pista (solo si algo limita) ──────────────────────────────────
   const ceilFt = cond.ceiling_ft ?? lowest?.base_ft ?? null;
   const seeM = Math.min(vis, ceilFt !== null && ceilFt !== undefined ? ceilFt / GLIDE : Infinity, MAXM);
-  if (seeM < 8000) {
+  {
+    const clear = seeM >= MAXM - 5;
     const slope = (Math.sqrt((GLIDE * MAXM) / MAXFT) * span) / (x1 - x0), yAt = (x) => groundY - (x - x0) * slope, xs = xOf(seeM), ys = yAt(xs), seeFt = seeM * GLIDE;
-    kids.push(svg('line', { x1: xs, y1: ys, x2: x1, y2: yAt(x1), class: 'wk-gp blind' }), svg('line', { x1: x0, y1: groundY, x2: xs, y2: ys, class: 'wk-gp see' }));
+    if (!clear) kids.push(svg('line', { x1: xs, y1: ys, x2: x1, y2: yAt(x1), class: 'wk-gp blind' }));
+    kids.push(svg('line', { x1: x0, y1: groundY, x2: xs, y2: ys, class: 'wk-gp see' }));
     const ang2 = (Math.atan2(groundY - ys, x0 - xs) * 180) / Math.PI - 180;
     kids.push(svg('g', { transform: `translate(${xs} ${ys}) rotate(${ang2.toFixed(1)}) scale(1.15)` }, svg('path', { d: 'M-15 0 Q-15 -4.5 -8 -4.5 L9 -4.5 L13 -10 L16 -10 L15.5 -3.5 L15.5 3 L-8 4.5 Q-15 4.5 -15 0 Z M-3 1 L6 1 L1 9 L-3 9 Z', fill: '#fff', stroke: '#0b1424', 'stroke-width': 1, 'stroke-linejoin': 'round' })));
-    const nm = seeM / 1852, dist = `${nm < 10 ? nm.toFixed(1) : Math.round(nm)} NM`.replace('.', lang === 'en' ? '.' : ',');
+    const nm = seeM / 1852, dist = `${clear ? '≥ ' : ''}${nm < 10 ? nm.toFixed(1) : Math.round(nm)} NM`.replace('.', lang === 'en' ? '.' : ',');
     const l1 = `${T('Ves la pista a', 'You see the runway at')} ${dist}`, l2 = `${fmtFt(seeFt)} ft · ${T('senda de 3° (aprox.)', '3° path (approx.)')}`;
     const w = Math.max(l1.length * 7.2, l2.length * 6.2) + 20;
     const px = narrow ? clamp(xs - w / 2, 8, W - 36 - w) : xs + 22 + w > W - 40 ? xs - 22 - w : xs + 22, py = clamp(ys - (narrow ? 100 : 46), top + 6, groundY - 70);
@@ -252,7 +256,7 @@ export function skyScene({ cond, sun, W = 960, H = 380, seed = 'x', T = (es) => 
   }
 
   // ── Regla de alturas con las categorías de vuelo y el techo ───────────────────────────────────────────────────────
-  const sx = W - 24, sw = 16, rulerCol = '#f1f5fb';
+  const sx = W - 46, sw = 16, rulerCol = '#f1f5fb';
   for (const ft of [500, 1000, 2000, 5000, 10000]) kids.push(svg('line', { x1: 0, x2: sx, y1: yOf(ft), y2: yOf(ft), stroke: '#fff', 'stroke-opacity': 0.14, 'stroke-dasharray': '2 6' }), svg('text', { x: sx - 6, y: yOf(ft) - 4, 'text-anchor': 'end', class: 'wk-rl wk-halo', fill: rulerCol }, `${fmtFt(ft)} ft`));
   const SEG = [[0, 500, 'LIFR'], [500, 1000, 'IFR'], [1000, 3000, 'MVFR'], [3000, MAXFT, 'VFR']];
   for (const [lo, hi, nameC] of SEG) {
