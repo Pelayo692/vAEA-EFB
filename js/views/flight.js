@@ -984,10 +984,13 @@ export function mount(root, ctx) {
     // 1. Avión
     const s1 = sec('1', T('AVIÓN', 'AIRCRAFT'), table(null, [row(T('Tipo', 'Type'), ac.type || '–'), row(T('Matrícula', 'Registration'), ac.reg || '–'), row(T('Modelo', 'Model'), ac.name || '–')]));
 
-    // 2. Meteorología
-    const wxRows = [], rawLines = [], tafLines = [];
+    // 2. Meteorología: METAR y TAF salen del plan (como estaban al generarlo) y no cambian cuando se actualizan los reales.
+    // Solo si el plan no trae el de un aeródromo se usa el actual.
+    const wxRows = [], rawLines = [], tafLines = [], noPlanWx = [];
     for (const ap of airportsOf(flight)) {
-      const m = wxCard(ap), info = rwyInfo(ap), rwy = info?.list?.[0] || ap.a?.rwy || '', raw = live?.metars?.[ap.icao] || ap.a?.metar;
+      const info = rwyInfo(ap), rwy = info?.list?.[0] || ap.a?.rwy || '', planRaw = ap.a?.metar || '', raw = planRaw || live?.metars?.[ap.icao] || '';
+      if (!planRaw && raw) noPlanWx.push(ap.icao);
+      const m = raw ? parseMetar(raw) : null;
       if (!m) { wxRows.push(row(h('b', {}, ap.icao), '–', '–', '–', '–', '–', '–', '–', '–')); continue; }
       const hdg = parseInt(rwy, 10) * 10, w = m.wind; let xw = null, tw = null;
       if (w && !w.vrb && Number.isFinite(hdg) && w.dir !== null) { const a = ((w.dir - hdg) * Math.PI) / 180; xw = Math.abs(Math.round(w.spd * Math.sin(a))); tw = Math.round(-w.spd * Math.cos(a)); }
@@ -998,12 +1001,15 @@ export function mount(root, ctx) {
       const plan = ap.a?.atisLetter, cur = info?.code;
       if (plan && cur && plan !== cur) warns.push(T(`${ap.icao}: el ATIS ha pasado de ${plan} a ${cur} desde el plan.`, `${ap.icao}: ATIS changed from ${plan} to ${cur} since the plan.`));
       wxRows.push(row(h('b', {}, ap.icao), rwy || '–', windTxt(m), visTxt(m), m.ceiling_ft === null || m.ceiling_ft === undefined ? '–' : fmtNum(m.ceiling_ft), m.temp === null ? '–' : `${m.temp}/${m.dew ?? '–'}`, m.qnh_hpa ? String(m.qnh_hpa) : '–', xw === null ? '–' : String(xw), tw === null ? '–' : tw >= 0 ? T(`cola ${tw}`, `tail ${tw}`) : T(`cara ${-tw}`, `head ${-tw}`)));
-      if (raw) rawLines.push(h('div', {}, raw));
+      rawLines.push(h('div', {}, raw));
     }
-    for (const ap of airportsOf(flight)) { const taf = live?.tafs?.[ap.icao] || ap.a?.taf; if (taf) tafLines.push(h('div', { class: 'pp-taf' }, ...splitTaf(taf).map((l) => h('div', {}, l)))); }
+    for (const ap of airportsOf(flight)) { const taf = ap.a?.taf || live?.tafs?.[ap.icao]; if (taf) tafLines.push(h('div', { class: 'pp-taf' }, ...splitTaf(taf).map((l) => h('div', {}, l)))); }
+    const gen = o.times?.generatedMs;
     const s2 = sec('2', T('METEOROLOGÍA', 'WEATHER'), table([T('Aeródromo', 'Airport'), T('Pista', 'Rwy'), T('Viento', 'Wind'), T('Visib.', 'Vis'), T('Techo ft', 'Ceiling ft'), T('T/Td °C', 'T/Td °C'), 'QNH', T('Cruzado kt', 'Crosswind kt'), T('Cara/cola kt', 'Head/tail kt')], wxRows),
       rawLines.length ? h('div', { class: 'pp-raw' }, h('b', {}, 'METAR'), ...rawLines) : null,
-      tafLines.length ? h('div', { class: 'pp-raw' }, h('b', {}, 'TAF'), ...tafLines) : null);
+      tafLines.length ? h('div', { class: 'pp-raw' }, h('b', {}, 'TAF'), ...tafLines) : null,
+      h('div', { class: 'pp-raw' }, T(`METAR y TAF tomados del plan de SimBrief${gen ? ` (${dm(gen)})` : ''}. No cambian al actualizarse.`, `METAR and TAF taken from the SimBrief plan${gen ? ` (${dm(gen)})` : ''}. They do not change when updated.`),
+        noPlanWx.length ? T(` El plan no trae METAR de ${noPlanWx.join(', ')}: se muestra el actual.`, ` The plan has no METAR for ${noPlanWx.join(', ')}: the current one is shown.`) : null));
 
     // 3. NOTAMs
     const t = o.times || {}, all = o.notams || [], icaos = new Set(airportsOf(flight).map((x) => x.icao)), planned = new Set(airportsOf(flight).map((x) => (x.a?.rwy || '').toUpperCase()).filter(Boolean));
