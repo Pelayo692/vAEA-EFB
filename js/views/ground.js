@@ -112,9 +112,9 @@ export function buildGround(flight) {
   // Ruedas y calzos
   const wheel = (x, y) => S('rect', { x: x - 3, y: y - 9, width: 6, height: 18, rx: 2, class: 'gd-wheel' });
   plane.append(wheel(293, 122), wheel(307, 122), wheel(252, 322), wheel(262, 322), wheel(338, 322), wheel(348, 322));
-  const chock = (x, y, s) => S('path', { d: `M${x} ${y}l${s * 9} 4v-8z`, class: 'gd-chock' });
+  const chock = (x, y, s) => S('path', { d: `M${x} ${y}l${s * 15} 7v-14z`, class: 'gd-chock' });
   refs.chocks = S('g', { class: 'gd-eq chocks' }, chock(288, 134, -1), chock(312, 134, 1), chock(246, 338, -1), chock(354, 338, 1),
-    S('text', { x: 300, y: 355, class: 'gd-eqlbl' }, ''));
+    S('text', { x: 300, y: 362, class: 'gd-eqlbl' }, T('Calzos', 'Chocks')));
   refs.eq.chocks = clickable(refs.chocks, T('Calzos y conos', 'Chocks and cones'), () => act({ a: 'chocks' }));
   plane.append(refs.eq.chocks);
 
@@ -222,7 +222,8 @@ export function buildGround(flight) {
       h('button', { class: 'btn primary', type: 'button', onClick: () => act({ a: 'pb_start' }) }, T('Iniciar', 'Start')),
       h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'pb_disconnect' }) }, T('Desconectar', 'Disconnect')),
       h('button', { class: 'btn', type: 'button', onClick: () => act({ a: 'pb_reconnect' }) }, T('Reconectar', 'Reconnect')),
-      h('button', { class: 'btn ghost', type: 'button', onClick: () => act({ a: 'pb_stop' }) }, T('Parar', 'Stop')))),
+      h('button', { class: 'btn ghost', type: 'button', onClick: () => act({ a: 'pb_stop' }) }, T('Parar', 'Stop')),
+      refs.chockBtn = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onClick: () => act({ a: 'chocks' }) }, T('Calzos y conos', 'Chocks and cones')))),
     panel(T('Estado', 'Status'), refs.list));
 
   root.append(refs.state, h('div', { class: 'gd-grid' }, h('section', { class: 'panel gd-stage' }, h('div', { class: 'panel-b' }, plane,
@@ -246,6 +247,8 @@ export function buildGround(flight) {
     }
     refs.eq.gpu.classList.toggle('on', !!s.gpu.on);
     refs.eq.chocks.classList.toggle('on', !!s.chocks);
+    refs.chockBtn?.setAttribute('aria-pressed', String(!!s.chocks));
+    if (refs.chockBtn) refs.chockBtn.textContent = s.chocks ? T('Quitar calzos y conos', 'Remove chocks and cones') : T('Poner calzos y conos', 'Place chocks and cones');
     refs.eq.asu.classList.toggle('on', !!s.asu);
     refs.eq.fuel.classList.toggle('on', !!f.truck);
     refs.eq.tug.classList.toggle('on', !!s.pb?.started);
