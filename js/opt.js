@@ -58,7 +58,7 @@ function optimumFlap(args) {
 }
 
 export function computeTakeoff(i) {
-  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, ac = 'AUTO', ai = 'OFF', slope = 0, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015, fcom = null, noAtm = false } = i;
+  const { wKg, flap: flapIn, oat, qnh, elevFt, runwayM, cond = 'dry', cg = 26, ac = 'AUTO', ai = 'OFF', slope = 0, thrust = 'OPT', rwy = '', wd = NaN, ws = NaN, mtow = 79015, fcom = null, noAtm = false, cwyM = 0, swyM = 0, toraM = 0 } = i;
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
   const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
@@ -154,7 +154,7 @@ export function computeTakeoff(i) {
   const effThr = thr;
   let n1 = derate === 'TO' && !sel ? n1Full(oat) : n1Full(oat) * Math.pow(Math.min(1, thr / thrFull), 0.5); // N1 reducido: el empuje relativo al pleno de hoy (calibrado con el OPT real)
   const E = fcomOf(derate);
-  const spArgs = { wKg, flap, tempC: sel ?? oat, paFt: dd.pa, slope, headKt: wind.head };
+  const spArgs = { wKg, flap, tempC: sel ?? oat, paFt: dd.pa, slope, headKt: wind.head, ...(cond === 'dry' || cond === 'wet' ? { cwyM, swyM, toraM } : {}) };
   const wetTab = !!(E && cond === 'wet' && E.speedsWet); // pista mojada: V1 de las tablas de pista mojada del FPPM
   const fc = E ? (wetTab ? E.speedsWet(spArgs) : E.speeds(spArgs)) : null; // velocidades del FCOM a la temperatura asumida (si la hay)
   // El aviso de "fuera de tablas" mira la temperatura real: la asumida sale de la propia tabla 1 y la de velocidades tiene huecos justo ahi (70 C a 2000 ft)

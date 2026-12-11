@@ -364,7 +364,7 @@ function takeoffScreen(flight, settings) {
     }
     if (!ok(w, elev, oat, qv, tora)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
-    const inp0 = { wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: qv, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, fcom: getFcom() };
+    const inp0 = { wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: qv, elevFt: elev, runwayM: tora + (S.cond.value === 'dry' ? 0.5 * Math.max(0, val(I.cwy) || 0) : 0), cwyM: Math.max(0, val(I.cwy) || 0), swyM: Math.max(0, val(I.swy) || 0), toraM: tora, cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, fcom: getFcom() };
     const ic = { OFF: 0, BAL: 3, MAX: 6 }[S.ic.value]; // improved climb: V2 mayor (aprox.)
     // Se calculan las dos opciones a la vez (FULL y ATM); el botón FULL/ATM solo cambia cuál se ve
     const both = (thrust, noAtm = false, flap = inp0.flap) => {

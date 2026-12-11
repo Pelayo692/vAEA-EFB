@@ -120,3 +120,16 @@ test('distancia necesaria: sale de invertir el peso límite de campo del FPPM (p
   const red = computeTakeoff({ ...LEBL, wKg: 70000, flap: 5, oat: 15, thrust: 'TO-2', fcom: F });
   assert.ok(red.reqM > r.reqM);
 });
+
+test('clearway y stopway ajustan V1 con las tablas del FPPM (seca: clearway − stopway; mojada: solo stopway, sin clearway)', { skip }, () => {
+  const b = { ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'FULL', fcom: F, toraM: 3346 };
+  const base = computeTakeoff(b);
+  const cw = computeTakeoff({ ...b, cwyM: 200 });
+  const sw = computeTakeoff({ ...b, swyM: 200 });
+  assert.ok(cw.v1 < base.v1, 'con clearway V1 baja');
+  assert.ok(sw.v1 >= base.v1, 'con stopway V1 sube o igual');
+  assert.equal(cw.vr, base.vr);
+  const wet = computeTakeoff({ ...b, cond: 'wet' });
+  assert.equal(computeTakeoff({ ...b, cond: 'wet', cwyM: 200 }).v1, wet.v1); // en mojada no se usa clearway
+  assert.ok(computeTakeoff({ ...b, cond: 'wet', swyM: 200 }).v1 > wet.v1);
+});

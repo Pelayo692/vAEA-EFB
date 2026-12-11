@@ -58,7 +58,23 @@ function makeRating({ speeds: sp0, speedsWet: spW, trim: tr, n1atm: t }) {
   }
 
   /** V1/VR/V2 con las tablas sp. tempC = temperatura de las tablas (la asumida si hay ATM). headKt: + cara / − cola. */
-  function speedsOf(sp, { wKg, flap, tempC, paFt, slope = 0, headKt = 0 }) {
+  /** Tabla de ajuste de V1 (filas por V1 normal, columnas por x) con interpolación en las dos direcciones. */
+  function v1Table(tb, v, x) {
+    const vs = Object.keys(tb.rows).map(Number).sort((a, b) => a - b);
+    const cols = tb.x.map((c, i) => [c, i]).sort((a, b) => a[0] - b[0]);
+    const row = (k) => lerp1(cols.map((c) => c[0]), cols.map((c) => tb.rows[String(k)][c[1]]), x);
+    return lerp1(vs, vs.map(row), v);
+  }
+  /** Ajuste de V1 por clearway y stopway (pista seca: clearway − stopway, con el tope de clearway según la pista) o solo stopway (mojada). */
+  function v1Way(sp, v, cwyM, swyM, toraM) {
+    if (sp.cws && sp.cws.maxCwy && (cwyM > 0 || swyM > 0)) {
+      const mx = lerp1(sp.cws.maxCwy.field, sp.cws.maxCwy.cwy, toraM || 2400);
+      return v1Table(sp.cws, v, Math.min(cwyM, mx) - swyM);
+    }
+    if (sp.sws && swyM > 0) return v1Table(sp.sws, v, Math.min(swyM, 300));
+    return 0;
+  }
+  function speedsOf(sp, { wKg, flap, tempC, paFt, slope = 0, headKt = 0, cwyM = 0, swyM = 0, toraM = 0 }) {
     const flags = {};
     const [b1, br, b2] = base(sp, wKg, flap, flags);
     const adj = (k) => tempPa({ temps: sp.adj.temps, rows: sp.adj[k] }, sp.adj.pa, tempC, paFt, flags);
@@ -66,6 +82,7 @@ function makeRating({ speeds: sp0, speedsWet: spW, trim: tr, n1atm: t }) {
     const ds = v1Adj(sp, 'slope', wKg, slope), dw = v1Adj(sp, 'wind', wKg, headKt);
     const vr = Math.round(br + dr), v2 = Math.round(b2 + d2);
     let v1 = Math.round(b1 + d1 + ds + dw);
+    v1 += Math.round(v1Way(sp, v1, cwyM, swyM, toraM)); // clearway / stopway
     const mcg = Math.round(tempPa({ temps: sp0.mcg.temps, rows: sp0.mcg.rows }, sp0.mcg.pa.map((p) => p / 1000), tempC, paFt, flags));
     if (v1 < mcg) { v1 = mcg; flags.v1RaisedToMcg = true; }
     if (v1 > vr) v1 = vr; // V1 no puede pasar de VR
