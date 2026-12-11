@@ -206,7 +206,7 @@ export function computeLanding(i) {
   const pa0 = dd.pa;
   const L = fcom?.landing || null; // tablas del FPPM; sin ellas, modelo aproximado
   const gust = Number.isFinite(wg) && Number.isFinite(ws) && wg > ws ? wg - ws : 0;
-  const add = clamp(Math.max(0, wind.head) / 2 + gust, 5, 15);
+  const add = Math.round(clamp(Math.max(0, wind.head) / 2 + gust, 5, 15)); // corrección de viento: media del viento de cara + ráfaga, entera
   const k = enroute ? 1.15 : cc.k; // factor de despacho aproximado (solo sin tablas)
   const devC = (Number.isFinite(oat) ? oat : 15) - isaTempC(pa0);
   // Distancia real (tablas: viento real y velocidad de aproximación VREF + corrección) y distancia requerida
