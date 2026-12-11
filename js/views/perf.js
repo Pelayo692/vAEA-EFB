@@ -12,6 +12,8 @@ import { lookupProcedures, onProcedureDb } from '../procdb.js';
 import { loadPerfDb, importPerfFile, onPerfDb, perfMeta, getFcom } from '../perfdb.js';
 import { computeTakeoff, computeLanding, vref40, rwycc } from '../opt.js';
 import { peekPerfPrefill, forgetPerfPrefill } from '../prefill.js';
+import { watchXPlane } from '../xplane.js';
+import { xpList, xpSocket } from '../xpapi.js';
 
 let procOff = null; // suscripción a la base de procedimientos de la pantalla de despegue visible
 let RWY = null; // base de pistas cargada por el piloto (rwydb.js)
@@ -294,6 +296,35 @@ function takeoffScreen(flight, settings) {
     rev: sel([['ON', 'ALL OP'], ['OFF', 'INOP']], 'ON'),
     ai: sel([['OFF', 'OFF'], ['ENG', 'ENGINE'], ['ENGWING', 'ENGINE + WING']], 'OFF'),
   };
+  // CG de despegue del Zibo: se rellena solo cuando el embarque ha terminado (y mientras no lo hayas escrito tú)
+  {
+    const NAMES = ['laminar/B738/fms/calc_to_cg', 'laminar/B738/actual_cg_mac'];
+    let boarded = false, auto = '', busy = false;
+    const offX = watchXPlane((x) => { const b = x?.state?.board; boarded = !!b && !b.active && (Number(b.pax) > 0 || Number(b.cargo) > 0); });
+    const readCg = async () => {
+      const list = await xpList('datarefs');
+      const ids = NAMES.map((n) => list.find((d) => d.name === n)?.id);
+      const sock = xpSocket(); await sock.ready;
+      try {
+        const got = new Map(); const off = sock.onValues((d) => { for (const [k, v] of Object.entries(d)) got.set(Number(k), v); });
+        await sock.subscribe(ids.filter((v) => v != null));
+        for (let i = 0; i < 25 && !got.size; i += 1) await new Promise((r) => setTimeout(r, 100));
+        off();
+        for (const id of ids) { const v = Number(got.get(id)); if (Number.isFinite(v) && v > 0) return Math.round(v * 10) / 10; }
+      } finally { sock.close(); }
+      return null;
+    };
+    const tick = async () => {
+      if (!document.body.contains(I.cg) && tickN > 2) { clearInterval(iv); offX(); return; }
+      tickN += 1;
+      if (auto !== '' && tickN % 5) return; // ya relleno: se revisa cada ~20 s
+      if (busy || !boarded || (I.cg.value !== '' && I.cg.value !== auto)) return;
+      busy = true;
+      try { const v = await readCg(); if (v !== null && String(v) !== I.cg.value && (I.cg.value === '' || I.cg.value === auto)) { auto = String(v); I.cg.value = auto; I.cg.dispatchEvent(new Event('input', { bubbles: true })); } } catch { /* sin X-Plane: se queda como estaba */ } finally { busy = false; }
+    };
+    let tickN = 0;
+    const iv = setInterval(tick, 4000); setTimeout(tick, 800);
+  }
   const planTora = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = tlr?.planned || o?.origin?.rwy || '', planElev = round(o?.origin?.elevFt);
   let tmode = 'ATM'; // ATM = empuje reducido por temperatura asumida; FULL = empuje pleno
   const mode = () => tmode;
