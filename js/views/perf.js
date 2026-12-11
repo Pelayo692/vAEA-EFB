@@ -423,8 +423,12 @@ function takeoffScreen(flight, settings) {
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
   const slot = (title, tag) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), slotV[tag.toLowerCase()]);
   const toggle = h('div', { class: 'opt-toggle' }, ['FULL', 'ATM'].map((m) => h('button', { type: 'button', 'aria-pressed': String(m === tmode), dataset: { m }, onClick: () => { tmode = m; [...toggle.children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m))); show(); } }, m)));
+  const twEst = I.w.value;
+  const twNote = h('div', { class: 'opt-note', hidden: !twEst }, T('Calculado con el peso de despegue estimado (ETOW). Cuando tengas el real, escríbelo para resultados más precisos.', 'Calculated with the estimated takeoff weight (ETOW). Enter the actual weight when you have it for more accurate results.'));
+  I.w.addEventListener('input', () => { twNote.hidden = !twEst || I.w.value !== twEst; });
   const col3 = h('div', { class: 'opt-col opt-side' },
     h('div', { class: 'opt-tw' }, h('span', { class: 'opt-l' }, T('Peso de despegue:', 'Takeoff Weight:')), cell(I.w, u.toUpperCase()), h('span', { class: 'opt-l' }, 'CG:'), cgCell),
+    twNote,
     slot('ENGINE FAILURE PROCEDURE', 'EOSID'),
     slot('NOISE ABATEMENT', 'NADP'),
     h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26'), toggle));
