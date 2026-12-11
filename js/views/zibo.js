@@ -24,7 +24,7 @@ export function mount(root, ctx) {
     current = null;
     clear(view);
     const f = store.get().flight;
-    const locked = !f?.ofp || !getSign(f), sec = SECTIONS.find(([id]) => id === sel) || SECTIONS[0];
+    const locked = false, sec = SECTIONS.find(([id]) => id === sel) || SECTIONS[0];
     const nav = SECTIONS.length > 1 ? h('nav', { class: 'fl-tabs', role: 'tablist', 'aria-label': 'Zibo' },
       ...SECTIONS.map(([id, label]) => h('button', { type: 'button', role: 'tab', dataset: { id }, 'aria-selected': String(id === sec[0]), onClick: () => { sel = id; render(); } }, label))) : null;
     if (locked && sec[3]) {
