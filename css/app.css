@@ -1158,7 +1158,12 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-ldg tr.rec td:first-child { border-left: 3px solid #3d86ff; }
 .opt-ldg tr.fit td:last-child { color: #31d36b; font-weight: 700; }
 .opt-ldg tr.nofit td:last-child { color: #ff6b6b; font-weight: 700; }
-.opt-ldg tr.nofit td:nth-child(3) { color: #ff8a8a; }
+
+/* OPT aterrizaje: título de resultados como el OPT real y botón Rwy Graphic */
+.opt-res-title { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; font-size: 14.5px; font-weight: 700; color: #e8ecf2; }
+.opt-res-title span { white-space: nowrap; }
+.opt-rwy { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.opt-btn[aria-pressed="true"] { background: #2f6bff; color: #fff; border-color: #2f6bff; }
 @media (max-width: 760px) { .opt-dh { grid-template-columns: 1fr 1fr; } }
 
 .opt-db { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 12px; background: #101a2c; border-bottom: 1px solid #1c2330; font-size: 12.5px; color: #aeb7c6; }

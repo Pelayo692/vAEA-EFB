@@ -257,33 +257,54 @@ const AB_COLOR = { MANUAL: '#31d36b', 1: '#38c5f2', 2: '#f0b429', 3: '#f04fd2', 
 /** Gráfico de la pista de aterrizaje: barra a escala con la LDA, una marca por autofreno donde se para el avión
  *  (distancia real) y, debajo, las intersecciones de la base de pistas como referencia de salidas. La base no trae
  *  las posiciones reales de las salidas: las intersecciones son la referencia disponible. */
+/** Gráfico de la pista de aterrizaje: vista desde arriba con la pista real (umbral con piano keys, línea central,
+ *  punto de toma y números en los dos extremos), un carril de frenada por autofreno desde el umbral hasta su parada
+ *  real (el recomendado, más grueso y con el avión), y las intersecciones como salidas en forma de calles de rodaje.
+ *  La base de pistas no trae las posiciones reales de las salidas: las intersecciones son la referencia disponible. */
 function landingDiagram(r, { lda, rwy, intx }) {
-  const X0 = 46, W = 520, total = lda * 1.03;
+  const X0 = 52, W = 520, Y = 64, H = 40, total = lda * 1.03;
   const sx = (m) => X0 + (Math.min(Math.max(m, 0), total) / total) * W;
-  const marks = r.list.map((x, i) => {
-    const fits = x.req <= lda, x0 = sx(x.real), y = [12, 24, 36][i % 3], col = fits ? AB_COLOR[x.ab] : '#ff6b6b';
-    const label = x.ab === 'MANUAL' ? 'MANUAL' : x.ab === 'MAX' ? 'MAX' : `BRK ${x.ab}`;
-    return (y < 32 ? `<line x1="${x0}" y1="40" x2="${x0}" y2="${y + 4}" stroke="${col}" stroke-width="2"/>` : '')
-      + `<circle cx="${x0}" cy="40" r="3.5" fill="${col}"/>`
-      + `<text x="${x0}" y="${y}" fill="${col}" font-size="10.5" font-weight="700" text-anchor="middle">${esc(label)} ${fmtNum(x.real)} m${fits ? '' : ' ✗'}</text>`;
+  const rwyNum = String(rwy || '').toUpperCase();
+  const recip = (() => { const m = rwyNum.match(/^(\d{2})([LRC])?$/); if (!m) return ''; const n = (Number(m[1]) + 18) % 36 || 36; return String(n).padStart(2, '0') + ({ L: 'R', R: 'L', C: 'C' }[m[2]] || ''); })();
+  const endX = sx(lda);
+  // piano keys del umbral (franjas blancas en los dos extremos) y línea central
+  const keys = [0, 1, 2, 3].map((i) => `<rect x="${X0 + 4 + i * 6}" y="${Y + 4}" width="3" height="${H - 8}" fill="#fff" opacity=".9"/>`
+    + `<rect x="${endX - 7 - i * 6}" y="${Y + 4}" width="3" height="${H - 8}" fill="#fff" opacity=".9"/>`).join('');
+  const aim = `<rect x="${sx(300)}" y="${Y + 7}" width="20" height="6" fill="#fff" opacity=".85"/><rect x="${sx(300)}" y="${Y + H - 13}" width="20" height="6" fill="#fff" opacity=".85"/>`;
+  const center = `<line x1="${X0 + 24}" y1="${Y + H / 2}" x2="${endX - 24}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.5" stroke-dasharray="14 10" opacity=".55"/>`;
+  // carriles de frenada: uno por autofreno, del umbral a su parada real; el recomendado, más grueso y con el avión
+  const lanes = r.list.map((x, i) => {
+    const y = Y + 7 + i * 7, col = x.req <= lda ? AB_COLOR[x.ab] : '#ff6b6b', rec = x.ab === r.ab;
+    const stop = `<circle cx="${sx(x.real)}" cy="${y}" r="4" fill="${col}"/>`
+      + (rec ? `<g transform="translate(${sx(x.real)} ${y}) rotate(90) scale(1.15)"><path d="M0,-7 L1.5,-2 L8,0 L1.5,2 L1,6 L0,3 L-1,6 L-1.5,2 L-8,0 L-1.5,-2 Z" fill="#fff"/></g>` : '');
+    return `<line x1="${X0}" y1="${y}" x2="${sx(x.real)}" y2="${y}" stroke="${col}" stroke-width="${rec ? 4 : 2.5}" stroke-linecap="round"/>` + stop;
   }).join('');
-  const ticks = (intx || []).map((x) => {
+  // etiquetas encima de la pista, en tres alturas para que no se pisen
+  const labels = r.list.map((x, i) => {
+    const fits = x.req <= lda, x0 = sx(x.real), y = [14, 26, 38][i % 3], col = fits ? AB_COLOR[x.ab] : '#ff6b6b';
+    const label = x.ab === 'MANUAL' ? 'MANUAL' : x.ab === 'MAX' ? 'MAX' : `BRK ${x.ab}`;
+    return `<line x1="${x0}" y1="${Y}" x2="${x0}" y2="${y + 4}" stroke="${col}" stroke-width="1.5" opacity=".7"/>`
+      + `<text x="${x0}" y="${y}" fill="${col}" font-size="10.5" font-weight="${x.ab === r.ab ? 800 : 700}" text-anchor="middle">${esc(label)} ${fmtNum(x.real)} m${fits ? '' : ' ✗'}</text>`;
+  }).join('');
+  // salidas: cada intersección es una calle de rodaje que sale de la pista en ángulo, con su indicativo
+  const exits = (intx || []).map((x) => {
     const pos = lda - (x.lda ?? NaN); // la LDA de la intersección es lo que queda desde ahí: su posición desde el umbral
     if (!Number.isFinite(pos) || pos <= 0 || pos >= lda) return '';
-    return `<line x1="${sx(pos)}" y1="68" x2="${sx(pos)}" y2="78" stroke="#8b95a6" stroke-width="1.5"/>`
-      + `<text x="${sx(pos)}" y="90" fill="#8b95a6" font-size="9.5" text-anchor="middle">${esc(x.id)}</text>`;
+    return `<line x1="${sx(pos)}" y1="${Y + H}" x2="${sx(pos) + 16}" y2="${Y + H + 22}" stroke="#7a828e" stroke-width="6" stroke-linecap="round"/>`
+      + `<text x="${sx(pos) + 19}" y="${Y + H + 27}" fill="#8b95a6" font-size="10" font-weight="700">${esc(x.id)}</text>`;
   }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 96" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
-    <rect x="${X0}" y="40" width="${(lda / total) * W}" height="28" fill="#4a4d52"/>
-    <rect x="4" y="40" width="${X0 - 6}" height="28" fill="#d9dde3"/>
-    <text transform="translate(30 54) rotate(-90)" fill="#111" font-size="20" font-weight="700" text-anchor="middle">${esc(rwy) || '--'}</text>
-    ${marks}${ticks}
-    <text x="${sx(lda)}" y="90" fill="#cdd5e2" font-size="10" text-anchor="end">LDA ${fmtNum(lda)} m</text>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 140" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
+    <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="#3f444b"/>
+    <line x1="${X0}" y1="${Y}" x2="${endX}" y2="${Y}" stroke="#fff" stroke-width="2"/><line x1="${X0}" y1="${Y + H}" x2="${endX}" y2="${Y + H}" stroke="#fff" stroke-width="2"/>
+    ${keys}${aim}${center}${lanes}${labels}${exits}
+    <text transform="translate(28 ${Y + H / 2}) rotate(-90)" fill="#e8ecf2" font-size="17" font-weight="800" text-anchor="middle">${esc(rwyNum) || '--'}</text>
+    <text transform="translate(624 ${Y + H / 2}) rotate(-90)" fill="#8b95a6" font-size="17" font-weight="800" text-anchor="middle">${esc(recip)}</text>
+    <text x="${endX}" y="${Y + H + 27}" fill="#cdd5e2" font-size="10" text-anchor="end">LDA ${fmtNum(lda)} m</text>
   </svg>`;
   return h('div', { class: 'opt-diag' },
     h('div', { class: 'opt-dh' },
       h('div', { class: 'opt-dl' }, h('span', {}, `${T('Pista', 'Runway')} ${rwy || '–'} · LDA ${fmtNum(lda)} m`)),
-      h('div', { class: 'opt-dm' }, h('span', {}, T('Parada real por autofreno (desde el umbral)', 'Actual stop by autobrake (from threshold)'))),
+      h('div', { class: 'opt-dm' }, h('span', {}, T('Carril de frenada por autofreno, del umbral a la parada real', 'Braking lane per autobrake, from threshold to actual stop'))),
       h('div', { class: 'opt-dv' }, `${T('Recomendado', 'Recommended')}: ${AB_LABEL[r.ab]}`)),
     h('div', { class: 'opt-dsvg' }, document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true)));
 }
@@ -566,6 +587,7 @@ function landingScreen(flight, settings, enroute) {
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
   let last = null, rwyRecL = null; // pista de la base de datos, para el gráfico (intersecciones como referencia de salidas)
+  let showRwy = true; // el botón Rwy Graphic muestra u oculta el gráfico de la pista
   const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
   let calcEl = null; // botón CALC: resaltado mientras hay datos sin calcular
   const clearRes = () => { calcEl?.classList.add('stale'); clear(res); clear(notes); res.append(hint()); last = null; };
@@ -583,19 +605,29 @@ function landingScreen(flight, settings, enroute) {
       h('h3', {}, title),
       h('table', {}, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', {}, c)))),
         h('tbody', {}, ...rows)));
+    const diag = landingDiagram(r, { lda, rwy: I.rwy.value, intx: rwyRecL?.intx });
+    diag.style.display = showRwy ? '' : 'none';
+    const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
+    rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; });
     res.append(
       h('div', { class: 'opt-mark' }, enroute ? 'ENR' : 'DISP'),
+      h('div', { class: 'opt-res-title' },
+        h('span', {}, `${enroute ? 'Enroute' : 'Dispatch'} Landing Data for ${fmtNum(w)} ${u.toUpperCase()}`),
+        h('span', {}, `Vref${r.flap}+${r.vrefAdd}: ${fmtNum(r.vref)} KT`)),
       h('div', { class: 'opt-ol' },
         out('FLAP', String(r.flap)), out('RWY', I.rwy.value || '–'), out('LDA', `${fmtNum(lda)} m`),
         out('LDW', `${fmtNum(w)} ${u.toUpperCase()}`), out(T('CORR. VIENTO', 'WIND CORR'), `+${fmtNum(r.add)} KT`), out(T('VREF ADD', 'VREF ADD'), `${fmtNum(r.vrefAdd)} KT`)),
-      h('div', { class: 'opt-or' }, vsp('VREF', r.vref), vsp('VAPP', r.vapp), h('div', { class: 'opt-vref' }, h('small', {}, T('Autofreno recomendado', 'Recommended autobrake')), h('b', {}, AB_LABEL[r.ab]))),
-      ldgTable(T('Distancia de aterrizaje', 'Landing distance'), [T('Autofreno', 'Autobrake'), T('Real', 'Actual'), T('Requerida', 'Required'), T('Cabe', 'Fits')],
+      h('div', { class: 'opt-or' },
+        h('div', { class: 'opt-vref' }, h('small', {}, 'Vapp:'), h('b', {}, `${fmtNum(r.vapp)} KT`)),
+        h('div', { class: 'opt-vref' }, h('small', {}, T('Autofreno recomendado', 'Recommended autobrake')), h('b', {}, AB_LABEL[r.ab]))),
+      ldgTable(T('Distancia operativa de aterrizaje', 'Operational landing distance'), [T('Autofreno', 'Autobrake'), T('Distancia', 'Distance')],
         r.list.map((x) => h('tr', { class: `${x.ab === r.ab ? 'rec' : ''} ${x.req <= lda ? 'fit' : 'nofit'}` },
-          h('td', {}, AB_LABEL[x.ab]), h('td', {}, `${fmtNum(x.real)} m`), h('td', {}, `${fmtNum(x.req)} m`), h('td', {}, x.req <= lda ? '✓' : '✗')))),
+          h('td', {}, AB_LABEL[x.ab]), h('td', {}, `${fmtNum(x.req)} m`)))),
       ldgTable(T('Tiempo de enfriado de frenos (aprox.)', 'Brake cooling time (approx.)'), [T('Autofreno', 'Autobrake'), T('En tierra', 'Ground'), T('En vuelo', 'Inflight')],
         r.list.map((x) => h('tr', { class: x.ab === r.ab ? 'rec' : '' },
           h('td', {}, AB_LABEL[x.ab]), h('td', {}, `${fmtNum(x.cool.ground)} min`), h('td', {}, `${fmtNum(x.cool.inflight)} min`)))),
-      landingDiagram(r, { lda, rwy: I.rwy.value, intx: rwyRecL?.intx }));
+      h('div', { class: 'opt-rwy' }, rwyBtn),
+      diag);
     const fits = r.list.filter((x) => x.req <= lda), noFit = r.list.filter((x) => x.req > lda);
     notes.append(fits.length === r.list.length
       ? h('div', { class: 'opt-info' }, T(`Caben todos los autofrenos. Recomendado: ${AB_LABEL[r.ab]} (sobran ${fmtNum(lda - r.list.find((x) => x.ab === r.ab).req)} m).`, `All autobrakes fit. Recommended: ${AB_LABEL[r.ab]} (${fmtNum(lda - r.list.find((x) => x.ab === r.ab).req)} m to spare).`))
@@ -604,6 +636,7 @@ function landingScreen(flight, settings, enroute) {
         : h('div', { class: 'opt-warn' }, T(`No cabe ningún autofreno: faltan ${fmtNum(r.list[0].req - lda)} m hasta con MAX MANUAL. Cambia de pista, espera mejor viento o aterriza con menos peso.`, `No autobrake fits: ${fmtNum(r.list[0].req - lda)} m short even with MAX MANUAL. Change runway, wait for better wind or land at a lower weight.`)));
     if (S.brks.value !== 'ALL') notes.append(h('div', { class: 'opt-warn' }, T('BRKS distinto de ALL: las distancias son de configuración normal (todos los frenos operativos).', 'BRKS other than ALL: distances are for the normal configuration (all brakes operative).')));
     notes.append(h('div', { class: 'opt-info' }, T('El tiempo de enfriado de frenos es aproximado: las tablas del FCOM no traen esa tabla. Es el tiempo hasta poder volver a despegar.', 'Brake cooling time is approximate: the FCOM tables do not include it. It is the time until you can take off again.')));
+    notes.append(h('div', { class: 'opt-info' }, T('Enfriado en tierra y en vuelo: parado en tierra los frenos enfrían despacio porque no les llega aire; en vuelo el aire los enfría antes. Para volver a despegar desde tierra manda la columna En tierra; la de En vuelo es por si haces un go-around y vuelves a aterrizar.', 'Ground and inflight cooling: on the ground the brakes cool slowly with no airflow; in flight the air cools them faster. For the next takeoff from the ground use the Ground column; Inflight applies if you go around and land again.')));
     if (usePr() && pr.maxWeight) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${lr.planned || pr.ident}: ${T('peso máximo de aterrizaje', 'maximum landing weight')} ${fmtNum(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (${T('mojada', 'wet')} ${fmtNum(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
     if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
     notes.append(h('div', { class: 'opt-info' }, r.tables ? T('Distancias de las tablas de aterrizaje del manual de Boeing (FPPM) del 737-800. No es el OPT oficial ni sirve para vuelo real.', 'Distances from the Boeing FPPM landing tables for the 737-800. It is not the official OPT and is not for real flight.') : T('Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 calculation for realistic simming. It is not the official OPT and is not for real flight.')));
