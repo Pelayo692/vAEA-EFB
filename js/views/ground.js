@@ -270,7 +270,6 @@ export function buildGround(flight) {
       row(T('GPU', 'GPU'), s.gpu.on, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
       row(T('Calzos y conos', 'Chocks and cones'), s.chocks, T('Puestos', 'In place'), T('Quitados', 'Removed')),
       row(T('Aire de arranque (ASU)', 'Air start (ASU)'), !!s.asu, T('Conectado', 'Connected'), T('Retirado', 'Removed')),
-      s.asuRaw ? h('div', { class: 'muted gd-fsub' }, `ASU: hide_asu=${s.asuRaw.hide} · air_start=${s.asuRaw.start} · starter=${s.asuRaw.starter}`) : '',
       row(T('Camión de combustible', 'Fuel truck'), f.truck, T('En el avión', 'At the aircraft'), T('Retirado', 'Away')),
       row(T('Tractor de pushback', 'Pushback tug'), !!s.pb?.started, T('En marcha', 'Running'), T('Parado', 'Idle')));
   };
