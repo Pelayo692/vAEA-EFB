@@ -367,16 +367,18 @@ function takeoffScreen(flight, settings) {
     const inp0 = { wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), oat, qnh: qv, elevFt: elev, runwayM: tora + 0.5 * Math.max(0, val(I.cwy) || 0), cond: S.cond.value, ac: S.ac.value, ai: S.ai.value, slope: val(I.slope) || 0, cg: ok(cg) ? cg : 26, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, fcom: getFcom() };
     const ic = { OFF: 0, BAL: 3, MAX: 6 }[S.ic.value]; // improved climb: V2 mayor (aprox.)
     // Se calculan las dos opciones a la vez (FULL y ATM); el botón FULL/ATM solo cambia cuál se ve
-    const both = (thrust, noAtm = false) => {
-      const r = computeTakeoff({ ...inp0, thrust, noAtm });
+    const both = (thrust, noAtm = false, flap = inp0.flap) => {
+      const r = computeTakeoff({ ...inp0, flap, thrust, noAtm });
       r.v1 += ic; r.vr += ic; r.v2 += ic;
       if (S.rev.value === 'OFF' && S.cond.value !== 'dry') r.v1 -= 2; // sin reversa, menos margen de parada en pista no seca
       return r;
     };
+    const atm = both(S.rtg.value);
     last = {
       wKg, w, cg, tora, u, rwy: I.rwy.value, intx: S.intx.value, cwy: Math.max(0, val(I.cwy) || 0), swy: Math.max(0, val(I.swy) || 0), cond: S.cond.value,
       mfra: Math.round((elev + 1000) / 100) * 100, // altitud mínima de retracción de flaps: 1000 ft AGL
-      FULL: ['TO-1', 'TO-2'].includes(S.rtg.value) ? both(S.rtg.value, true) : both('FULL'), ATM: both(S.rtg.value), // FULL con un rating reducido = ese derate a la OAT real, sin temperatura asumida
+      ATM: atm, // FULL usa el mismo flap que ATM (el que se pone en el avión); con un rating reducido, FULL = ese derate a la OAT real, sin temperatura asumida
+      FULL: ['TO-1', 'TO-2'].includes(S.rtg.value) ? both(S.rtg.value, true, atm.flap) : both('FULL', false, atm.flap),
     };
     show();
   };
