@@ -136,3 +136,31 @@ export function installSimKeys() {
   };
   addEventListener('pagehide', () => bridge(false));
 }
+
+/** En el iPad del simulador: agarrar la pantalla con el ratón y arrastrar en cualquier dirección para moverse. */
+export function installSimDrag() {
+  if (!inSim) return;
+  const skip = 'input,textarea,select,svg,canvas,.osk,[data-nodrag],[contenteditable]';
+  const scroller = (el) => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (((/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) || (/(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1))) return n;
+    }
+    return document.scrollingElement;
+  };
+  let d = null, moved = false;
+  addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest?.(skip)) return;
+    d = { x: e.clientX, y: e.clientY, el: scroller(e.target) }; moved = false;
+  }, true);
+  addEventListener('pointermove', (e) => {
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!moved && Math.hypot(dx, dy) < 6) return;
+    moved = true; d.el.scrollLeft -= dx; d.el.scrollTop -= dy; d.x = e.clientX; d.y = e.clientY;
+    document.body.classList.add('sim-grab');
+  }, true);
+  const end = () => { d = null; document.body.classList.remove('sim-grab'); };
+  addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);
+  addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+}
