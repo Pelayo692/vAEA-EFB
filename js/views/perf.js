@@ -280,7 +280,7 @@ function takeoffScreen(flight, settings) {
     flap: sel([['OPT', 'OPTIMUM'], [1, 'FLAP 1'], [5, 'FLAP 5'], [10, 'FLAP 10'], [15, 'FLAP 15'], [25, 'FLAP 25']], 'OPT'),
     ac: sel([['AUTO', 'AUTO'], ['ON', 'BLEEDS ON'], ['OFF', 'BLEEDS OFF']], 'AUTO'),
     atm: h('div', { class: 'opt-in opt-static', 'aria-disabled': 'true', title: T('Valor por defecto, no se puede cambiar', 'Default value, cannot be changed') }, 'MAX'), // ATM máximo: fijo, en blanco
-    ic: sel([['OFF', 'NONE'], ['BAL', 'BALANCED'], ['MAX', 'MAX']], 'BAL'),
+    ic: sel([['OFF', 'OFF'], ['BAL', 'BALANCED'], ['MAX', 'MAX']], 'OFF'),
     rev: sel([['ON', 'ALL OP'], ['OFF', 'INOP']], 'ON'),
     ai: sel([['OFF', 'OFF'], ['ENG', 'ENGINE'], ['ENGWING', 'ENGINE + WING']], 'OFF'),
   };
@@ -418,7 +418,7 @@ function takeoffScreen(flight, settings) {
     row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('INTX', S.intx), row('COND', S.cond),
     row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)),
     row('OAT', cell(I.oat, unitBtn('temp', I), oatSub, signBtn(I.oat))), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
-  const col2 = h('div', { class: 'opt-col' }, rowR('RTG', S.rtg), rowR('I/C', S.ic), rowR('A/C', S.ac), rowR('A/I', S.ai));
+  const col2 = h('div', { class: 'opt-col' }, rowR('RTG', S.rtg), rowR('I/C', S.ic), rowR('FLAP', S.flap), rowR('A/C', S.ac), rowR('A/I', S.ai));
   const cgCell = cell(I.cg, '%'); cgCell.classList.add('pct'); // el % va dentro de la casilla, igual que las demás unidades
   const slotV = { eosid: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }), nadp: h('div', { class: 'opt-slot-v', role: 'textbox', 'aria-readonly': 'true' }) };
   const slot = (title, tag) => h('div', { class: 'opt-slot', 'aria-label': title }, h('div', { class: 'opt-slot-h' }, h('small', {}, title), h('em', {}, tag)), slotV[tag.toLowerCase()]);
