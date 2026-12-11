@@ -76,9 +76,8 @@ export function mount(root, ctx) {
       const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       card.style.setProperty('--rx', `${((0.5 - y) * 7).toFixed(2)}deg`);
       card.style.setProperty('--ry', `${((x - 0.5) * 9).toFixed(2)}deg`);
-      card.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
     });
-    card.addEventListener('pointerleave', () => { card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); card.style.setProperty('--gx', '30%'); });
+    card.addEventListener('pointerleave', () => { card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
   }
 
   function draw() {
@@ -119,7 +118,7 @@ export function mount(root, ctx) {
     // ── Carrera: los rangos como una escalera ──
     const curIdx = Math.max(0, ladder.findIndex((r) => r.name === (rp?.current || rankName)));
     const steps = ladder.map((r, i) => h('li', { class: `pc-step ${i < curIdx ? 'past' : i === curIdx ? 'now' : 'next'}${rp?.next === r.name ? ' target' : ''}`, 'aria-current': i === curIdx ? 'step' : null },
-      h('div', { class: 'pc-step-ep' }, epaulette(r.name, i === curIdx ? 104 : 84)),
+      h('div', { class: 'pc-step-ep' }, epaulette(r.name, 100)),
       h('b', {}, r.name),
       h('small', {}, i === curIdx ? T('Estás aquí', 'You are here') : r.hours ? `${fmtN(r.hours)} h` : T('Inicio', 'Start')),
       i < curIdx ? h('span', { class: 'pc-tick', 'aria-hidden': 'true' }, icon('check', 14)) : null));
@@ -137,8 +136,6 @@ export function mount(root, ctx) {
 
     const out = h('div', { class: 'row' }, h('button', { class: 'btn danger', type: 'button', onClick: () => { session.endSession(); location.hash = ''; location.reload(); } }, demo ? T('Salir de la demostración', 'Leave the demo') : T('Cerrar sesión', 'Sign out')));
     view.append(...[picker, card, career, next, out].filter(Boolean));
-    // la escalera se abre centrada en tu rango actual
-    requestAnimationFrame(() => { const l = view.querySelector('.pc-ladder'), n = view.querySelector('.pc-step.now'); if (l && n) l.scrollLeft = n.offsetLeft - (l.clientWidth - n.clientWidth) / 2; });
   }
   draw();
   const off = store.subscribe((_s, keys) => { if (keys.some((k) => ['pilot'].includes(k))) draw(); });
