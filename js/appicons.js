@@ -8,57 +8,51 @@ const rot = (deg, cx = 32, cy = 32) => `rotate(${deg} ${cx} ${cy})`;
 const polar = (r, deg, cx = 32, cy = 32) => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)];
 
 const ART = {
-  // Avión en vuelo ascendente con su estela
+  // Flight: horizonte artificial, círculo grande con la línea del horizonte
   vuelo: () => [
-    el('path', { d: 'M9 53 C 14 36 26 22 47 13', fill: 'none', stroke: W, 'stroke-opacity': '.55', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6.5' }),
-    el('path', { transform: `translate(4 3) ${rot(40)} scale(.9) translate(3.5 3.5)`, fill: W, d: 'M32 6 C34.4 6 35.8 7.8 35.8 10.2 L35.8 23 L55 34 L55 39.5 L35.8 34.2 L35.8 46.5 L41.8 51 L41.8 55.5 L32 52.6 L22.2 55.5 L22.2 51 L28.2 46.5 L28.2 34.2 L9 39.5 L9 34 L28.2 23 L28.2 10.2 C28.2 7.8 29.6 6 32 6 Z' }),
+    el('circle', { cx: 32, cy: 32, r: 26, fill: 'none', stroke: W, 'stroke-width': 3.5 }),
+    el('path', { d: 'M10 32 L54 32', fill: 'none', stroke: W, 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
   ],
-  // Mapa en vivo visto desde arriba: terreno, avión en el centro y norte arriba a la derecha
+  // Mapa en vivo visto desde arriba: terreno con contraste, retícula, avión grande en el centro y norte arriba a la derecha
   mapa: (t) => [
-    el('path', { d: 'M8 12 C 16 8 24 14 28 20 C 32 26 26 32 18 34 C 10 36 6 28 8 20 Z', fill: W, 'fill-opacity': '.22' }),
-    el('path', { d: 'M38 44 C 46 40 54 44 56 50 C 58 56 50 60 44 58 C 38 56 34 50 38 44 Z', fill: W, 'fill-opacity': '.18' }),
-    el('path', { d: 'M44 8 C 50 6 56 10 56 16 C 56 22 50 26 46 24 C 42 22 40 12 44 8 Z', fill: W, 'fill-opacity': '.14' }),
-    el('path', { d: 'M12 48 C 20 44 28 48 34 52 M40 16 C 44 20 48 20 52 16', fill: 'none', stroke: W, 'stroke-opacity': '.45', 'stroke-width': 2, 'stroke-linecap': 'round' }),
-    el('circle', { cx: 51, cy: 13, r: 7.5, fill: W, 'fill-opacity': '.92' }),
-    el('path', { d: 'M51 8.5 L53.5 15.5 L51 13.8 L48.5 15.5 Z', fill: t[1] }),
-    el('path', { fill: W, d: 'M32 17 L34.5 29 L43 34 L43 37.5 L34.5 35 L34.5 44 L37.5 47 L37.5 50 L32 48.5 L26.5 50 L26.5 47 L29.5 44 L29.5 35 L21 37.5 L21 34 L29.5 29 Z' }),
+    el('path', { d: 'M4 4 L32 4 C 30 12 22 18 13 17 C 6 16 3 10 4 4 Z', fill: t[1], 'fill-opacity': '.55' }),
+    el('path', { d: 'M42 18 C 52 15 60 21 60 30 C 60 39 52 44 45 41 C 38 38 36 22 42 18 Z', fill: t[1], 'fill-opacity': '.5' }),
+    el('path', { d: 'M6 44 C 14 39 26 42 31 49 C 35 55 29 61 20 60 C 11 59 4 52 6 44 Z', fill: W, 'fill-opacity': '.3' }),
+    el('path', { d: 'M46 48 C 52 46 58 49 58 54 C 58 58 54 61 50 60 C 46 59 43 52 46 48 Z', fill: W, 'fill-opacity': '.22' }),
+    el('path', { d: 'M32 4 L32 60 M4 32 L60 32', fill: 'none', stroke: W, 'stroke-opacity': '.4', 'stroke-width': 2 }),
+    el('circle', { cx: 50, cy: 12, r: 8.5, fill: t[1], stroke: W, 'stroke-width': 2 }),
+    el('path', { d: 'M50 6.5 L53.5 14.5 L50 12.5 L46.5 14.5 Z', fill: W }),
+    el('path', { fill: W, d: 'M32 15 L35.2 28 L45 34 L45 38 L35.2 35 L35.2 44 L38.8 47.5 L38.8 51 L32 49.2 L25.2 51 L25.2 47.5 L28.8 44 L28.8 35 L19 38 L19 34 L28.8 28 Z' }),
   ],
-  // Nube de tormenta con rayo y lluvia
+  // Tiempo: radar meteorológico, círculos concéntricos, barrido y nube en el centro
   tiempo: () => [
-    el('defs', {},
-      el('linearGradient', { id: 'wsun', x1: .2, y1: 0, x2: .8, y2: 1 }, el('stop', { offset: 0, 'stop-color': '#ffe066' }), el('stop', { offset: 1, 'stop-color': '#ff9412' })),
-      el('linearGradient', { id: 'wcl', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 22, x2: 0, y2: 53 }, el('stop', { offset: 0, 'stop-color': '#ffffff' }), el('stop', { offset: .55, 'stop-color': '#e6f0ff' }), el('stop', { offset: 1, 'stop-color': '#bcd3f7' })),
-      el('radialGradient', { id: 'wglow', cx: .5, cy: .5, r: .5 }, el('stop', { offset: 0, 'stop-color': '#ffd24a', 'stop-opacity': .5 }), el('stop', { offset: 1, 'stop-color': '#ffd24a', 'stop-opacity': 0 })),
-      el('filter', { id: 'wsh', x: '-20%', y: '-20%', width: '140%', height: '150%' }, el('feGaussianBlur', { stdDeviation: 2.2 }))),
-    el('circle', { cx: 41, cy: 22, r: 15, fill: 'url(#wglow)' }),
-    el('circle', { cx: 41, cy: 22, r: 11, fill: 'url(#wsun)' }),
-    el('ellipse', { cx: 38.2, cy: 18.6, rx: 4.3, ry: 2.4, fill: '#fff', 'fill-opacity': '.4', transform: 'rotate(-32 38 13.5)' }),
-    el('g', { filter: 'url(#wsh)', opacity: '.3', transform: 'translate(0 3)' },
-      el('circle', { cx: 18, cy: 42, r: 10, fill: '#1d4fa8' }), el('circle', { cx: 31, cy: 35, r: 15, fill: '#1d4fa8' }), el('circle', { cx: 46, cy: 43, r: 9.5, fill: '#1d4fa8' }), el('rect', { x: 18, y: 42, width: 28, height: 10, fill: '#1d4fa8' })),
-    el('g', { opacity: '.9' },
-      el('circle', { cx: 18, cy: 42, r: 10, fill: 'url(#wcl)' }),
-      el('circle', { cx: 31, cy: 35, r: 15, fill: 'url(#wcl)' }),
-      el('circle', { cx: 46, cy: 43, r: 9.5, fill: 'url(#wcl)' }),
-      el('rect', { x: 18, y: 42, width: 28, height: 10, fill: 'url(#wcl)' })),
-    el('ellipse', { cx: 26, cy: 26.5, rx: 8, ry: 3.6, fill: '#fff', 'fill-opacity': '.85', transform: 'rotate(-26 26 26.5)' }),
+    el('circle', { cx: 32, cy: 32, r: 26, fill: 'none', stroke: W, 'stroke-width': 2.5, 'stroke-opacity': '.95' }),
+    el('circle', { cx: 32, cy: 32, r: 19, fill: 'none', stroke: W, 'stroke-width': 2, 'stroke-opacity': '.7' }),
+    el('circle', { cx: 32, cy: 32, r: 12, fill: 'none', stroke: W, 'stroke-width': 2, 'stroke-opacity': '.7' }),
+    el('circle', { cx: 32, cy: 32, r: 5, fill: 'none', stroke: W, 'stroke-width': 1.5, 'stroke-opacity': '.5' }),
+    el('path', { d: 'M32 32 L50 13 A26 26 0 0 1 58 32 Z', fill: W, 'fill-opacity': '.28' }),
+    el('circle', { cx: 26, cy: 35, r: 5, fill: W }),
+    el('circle', { cx: 32, cy: 31, r: 6.5, fill: W }),
+    el('circle', { cx: 38, cy: 35, r: 5, fill: W }),
+    el('rect', { x: 26, y: 35, width: 12, height: 5, fill: W }),
   ],
   // Performance: curva ascendente sobre ejes, con marcador en la curva
   calculos: (t) => [
-    el('path', { d: 'M13 52 L13 12 M13 52 L54 52', fill: 'none', stroke: W, 'stroke-width': 3, 'stroke-linecap': 'round' }),
-    el('path', { d: 'M13 48 C 21 44 25 38 31 32 C 37 26 43 20 52 12', fill: 'none', stroke: W, 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
-    el('path', { d: 'M52 12 L46.5 12.5 L49.5 17.5 Z', fill: W }),
-    el('line', { x1: 36, y1: 52, x2: 36, y2: 28, stroke: W, 'stroke-opacity': '.6', 'stroke-width': 2, 'stroke-dasharray': '3 3' }),
-    el('circle', { cx: 36, cy: 28, r: 4, fill: W, stroke: t[1], 'stroke-width': 2 }),
-    el('circle', { cx: 36, cy: 28, r: 1.6, fill: R }),
+    el('path', { d: 'M10 54 L10 10 M10 54 L56 54', fill: 'none', stroke: W, 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M10 50 C 18 42 22 36 28 30 C 34 24 38 26 44 18 C 48 12 52 10 56 6', fill: 'none', stroke: W, 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M56 6 L49 7 L52.5 12.5 Z', fill: W }),
+    el('line', { x1: 28, y1: 54, x2: 28, y2: 30, stroke: W, 'stroke-opacity': '.6', 'stroke-width': 2, 'stroke-dasharray': '3 3' }),
+    el('circle', { cx: 28, cy: 30, r: 4.5, fill: W, stroke: t[1], 'stroke-width': 2 }),
+    el('circle', { cx: 28, cy: 30, r: 1.8, fill: R }),
   ],
   // Carta de navegación plegada, con la ruta y un punto de ruta
   cartas: (t) => [
-    el('path', { d: 'M7 19 L22 13.5 L22 49.5 L7 55 Z', fill: W, 'fill-opacity': '.72' }),
-    el('path', { d: 'M22 13.5 L42 20 L42 56 L22 49.5 Z', fill: W }),
-    el('path', { d: 'M42 20 L57 14.5 L57 50.5 L42 56 Z', fill: W, 'fill-opacity': '.72' }),
-    el('path', { d: 'M12 44 C 19 38 25 42 31 35 L45 26', fill: 'none', stroke: t[1], 'stroke-opacity': '.75', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-dasharray': '4 3' }),
-    el('path', { d: 'M31 29 L37 35 L31 41 L25 35 Z', fill: R, stroke: W, 'stroke-width': 2, 'stroke-linejoin': 'round' }),
-    el('circle', { cx: 31, cy: 35, r: 1.8, fill: W }),
+    el('path', { d: 'M5 18 L21 12 L21 50 L5 56 Z', fill: W, 'fill-opacity': '.72' }),
+    el('path', { d: 'M21 12 L43 19 L43 57 L21 50 Z', fill: W }),
+    el('path', { d: 'M43 19 L59 13 L59 51 L43 57 Z', fill: W, 'fill-opacity': '.72' }),
+    el('path', { d: 'M10 46 C 18 40 24 44 31 36 L47 25', fill: 'none', stroke: t[1], 'stroke-opacity': '.8', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-dasharray': '4 3' }),
+    el('path', { d: 'M31 29 L38 36 L31 43 L24 36 Z', fill: R, stroke: W, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }),
+    el('circle', { cx: 31, cy: 36, r: 2, fill: W }),
   ],
   // Portapapeles con comprobaciones
   checklists: (t) => [
@@ -76,27 +70,16 @@ const ART = {
     el('path', { d: 'M24 44 L32 50 L40 44', fill: 'none', stroke: t[1], 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
     el('path', { d: 'M24 51 L32 57 L40 51', fill: 'none', stroke: t[1], 'stroke-opacity': '.55', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
   ],
-  // Zibo: B737-800 visto desde arriba (alas en flecha, motores adelantados, winglets, estabilizadores) con sombra
-  zibo: (t) => {
-    const half = (m) => [
-      // ala con su winglet, motor y estabilizador (m = 1 derecha, -1 izquierda)
-      `M${32 + m * 3.6} 25 L${32 + m * 27} 39.6 L${32 + m * 27} 43.4 L${32 + m * 3.6} 36 Z`,
-      `M${32 + m * 27} 38.4 L${32 + m * 28.8} 34.6 L${32 + m * 28.8} 44.2 L${32 + m * 27} 43.4 Z`,
-      `M${32 + m * 3.4} 53.5 L${32 + m * 13.6} 58.2 L${32 + m * 13.6} 60.6 L${32 + m * 3.4} 59.2 Z`,
-    ];
-    const BODY = 'M32 4 C34.2 4 35.5 7 35.6 11 L35.6 47 C35.6 53 34 58 33 62.4 H31 C30 58 28.4 53 28.4 47 L28.4 11 C28.5 7 29.8 4 32 4 Z';
-    const parts = (fill, extra = {}) => [...half(1), ...half(-1)].map((d) => el('path', { d, fill, ...extra }))
-      .concat(el('path', { d: BODY, fill, ...extra }), el('ellipse', { cx: 44.4, cy: 29.6, rx: 2.9, ry: 5.2, fill, ...extra }), el('ellipse', { cx: 19.6, cy: 29.6, rx: 2.9, ry: 5.2, fill, ...extra }));
-    return [
-      el('g', { transform: 'translate(1.1 1.7)' }, ...parts('#000', { 'fill-opacity': '.26' })),
-      ...parts(W),
-      el('path', { d: 'M29.4 11.2 Q32 9 34.6 11.2 L34 13.6 Q32 12.4 30 13.6 Z', fill: t[1] }),
-      el('ellipse', { cx: 44.4, cy: 25.4, rx: 2.1, ry: 1.5, fill: t[1] }), el('ellipse', { cx: 19.6, cy: 25.4, rx: 2.1, ry: 1.5, fill: t[1] }),
-      el('path', { d: 'M32 15 V58', stroke: t[1], 'stroke-opacity': '.18', 'stroke-width': 1 }),
-      el('path', { d: `M${32 + 3.6} 25 L${32 + 27} 39.6 M${32 - 3.6} 25 L${32 - 27} 39.6`, stroke: t[1], 'stroke-opacity': '.2', 'stroke-width': 1 }),
-      el('rect', { x: 30.9, y: 3.2, width: 2.2, height: 1.6, rx: .8, fill: Y }),
-    ];
-  },
+  // Zibo: B737 visto de lado, silueta horizontal con la cola a la izquierda
+  zibo: (t) => [
+    el('path', { d: 'M12 29 L16 12 L21 12 L22 28 Z', fill: W }),
+    el('path', { d: 'M6 36 Q6 30 14 29 L50 26 Q58 26 60 30 Q61 34 56 36 L16 40 Q8 40 6 36 Z', fill: W }),
+    el('path', { d: 'M30 40 L38 50 L44 50 L38 39 Z', fill: W }),
+    el('path', { d: 'M12 38 L16 44 L20 44 L16 38 Z', fill: W }),
+    el('ellipse', { cx: 42, cy: 44, rx: 4.5, ry: 2.8, fill: W }),
+    el('path', { d: 'M52 28 L57 29 L56 31 L51 30 Z', fill: t[1], 'fill-opacity': '.7' }),
+    el('path', { d: 'M24 31 L50 29', fill: 'none', stroke: t[1], 'stroke-opacity': '.5', 'stroke-width': 1.5, 'stroke-linecap': 'round' }),
+  ],
   // Fallos: triángulo de aviso con exclamación, ondas de alarma y la luz ámbar de «master caution»
   fallos: (t) => [
     el('path', { d: 'M14 24 C9 29 9 37 14 42 M50 24 C55 29 55 37 50 42 M8.5 19 C1.5 27 1.5 39 8.5 47 M55.5 19 C62.5 27 62.5 39 55.5 47', fill: 'none', stroke: W, 'stroke-opacity': '.5', 'stroke-width': 3, 'stroke-linecap': 'round' }),
