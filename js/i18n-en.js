@@ -2,6 +2,9 @@
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
   'Mapa con las rutas que has volado': 'Map of the routes you have flown',
+  'de una vuelta a la Tierra': 'of the way around the Earth',
+  'de tus aterrizajes son suaves': 'of your landings are smooth',
+  '% de tus': '% of your',
   'de una vuelta al mundo': 'of the way around the world',
   'Vuela esta semana y tu racha llega a': 'Fly this week and your streak reaches',
   'Vuelos de las últimas 12 semanas': 'Flights in the last 12 weeks',

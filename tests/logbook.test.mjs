@@ -110,3 +110,44 @@ test('PIREP de vAMSYS → vuelo del logbook (aceptado, pendiente y sin aterrizaj
   assert.equal(normalizeFlight({ id: 1, landing_rate: '' }).landing, null);
   assert.equal(normalizeFlight({ id: 1, departure_time: 'x' }).when, 0);
 });
+
+test('rankings, países y flota del resumen', () => {
+  const flights = [
+    fl({ dep: 'LEMD', arr: 'LIRF', when: day(9), reg: 'EC-AAA', type: 'B738' }),
+    fl({ dep: 'LIRF', arr: 'LEMD', when: day(8), reg: 'EC-AAA', type: 'B738' }),
+    fl({ dep: 'LEMD', arr: 'LIRF', when: day(7), reg: 'EC-BBB', type: 'B738' }),
+    fl({ dep: 'LEMD', arr: 'LEBL', when: day(5), reg: 'EC-AAA', type: 'B738', minutes: 90 }),
+  ];
+  const s = summarize(flights, { va: VA, pos: POS, now: NOW });
+  assert.deepEqual(s.topRoutes[0], { a: 'LEMD', b: 'LIRF', count: 3 });   // los dos sentidos cuentan como la misma ruta
+  assert.equal(s.topAirports[0].icao, 'LEMD');
+  assert.equal(s.topAirports[0].touches, 4);
+  assert.deepEqual(s.topFleet.map((x) => [x.name, x.count]), [['EC-AAA', 3], ['EC-BBB', 1]]);
+  assert.deepEqual(s.countries.map((c) => c.code).sort(), ['ES', 'IT']);
+  assert.equal(s.avg.minutes, Math.round((60 + 60 + 60 + 90) / 4));
+});
+
+test('país de un aeropuerto por su ICAO', async () => {
+  const { countryOf, countryName } = await import('../js/countries.js');
+  const exp = { LEMD: 'ES', GCLP: 'ES', GEML: 'ES', LPPT: 'PT', LIRF: 'IT', EGLL: 'GB', LFPG: 'FR', EDDF: 'DE', KJFK: 'US', CYUL: 'CA', MMMX: 'MX', SBGR: 'BR', SAEZ: 'AR', MDPC: 'DO', BIKF: 'IS', FAOR: 'ZA', GMMN: 'MA', ESSA: 'SE', ENGM: 'NO' };
+  for (const [icao, c] of Object.entries(exp)) assert.equal(countryOf(icao), c, icao);
+  assert.equal(countryOf(''), ''); assert.equal(countryOf('XX'), '');
+  assert.equal(countryName('ES', 'es-ES'), 'España'); assert.equal(countryName('ES', 'en-GB'), 'Spain');
+});
+
+test('pasaporte: páginas de 1 a 3 sellos, tu país primero y el resto por orden de visita', async () => {
+  const { buildPassport } = await import('../js/logbook-core.js');
+  const va = {}, pos = {};
+  for (const i of ['LEMD', 'LEBL', 'LEVC', 'LEAL', 'LEZL', 'LIRF', 'LIMC', 'LPPT', 'EGLL']) va[i] = { iata: i.slice(1), name: i };
+  const f = (dep, arr, n) => fl({ dep, arr, when: day(n) });
+  const flights = [f('LEMD', 'EGLL', 30), f('EGLL', 'LEMD', 29), f('LEMD', 'LIRF', 20), f('LEMD', 'LEBL', 18), f('LEMD', 'LEVC', 17), f('LEMD', 'LEAL', 16), f('LEMD', 'LEZL', 15), f('LEMD', 'LPPT', 10)];
+  const s = summarize(flights, { va, pos, now: NOW });
+  const p = buildPassport(s, va);
+  assert.equal(p.home, 'ES');
+  assert.deepEqual(p.pages.map((x) => [x.country, x.stamps.length]), [['ES', 3], ['ES', 2], ['GB', 1], ['IT', 1], ['PT', 1]]);   // ES: 5 sellos = 3 + 2; GB antes que IT por fecha
+  assert.deepEqual(p.pages[0].stamps.map((x) => x.icao), ['LEMD', 'LEBL', 'LEVC']);   // LEMD ya se pisó el día 30 (EGLL→LEMD no, LEMD salida el 30)
+  assert.ok(p.pages.every((x) => x.stamps.length >= 1 && x.stamps.length <= 3));
+  assert.deepEqual(p.pages.map((x) => x.n), [1, 2, 3, 4, 5]);
+  assert.equal(p.countries.find((c) => c.code === 'IT').all.length, 2);   // LIRF y LIMC (este sin sello)
+  assert.equal(buildPassport(summarize([], { va, pos, now: NOW }), va, { home: 'ES' }).pages.length, 0);
+});

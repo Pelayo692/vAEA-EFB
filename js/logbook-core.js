@@ -1,4 +1,5 @@
 // Logbook: cálculos puros (sin DOM) sobre la lista de vuelos del piloto. La vista los dibuja; los tests los comprueban.
+import { countryOf } from './countries.js';
 
 export const BUTTER = 150;   // ft/min: aterrizaje «mantequilla» (dorado)
 export const SOFT = 200;     // suave (el mismo límite que el perfil)
@@ -89,14 +90,27 @@ export function summarize(flights, { va = {}, pos = {}, now = Date.now() } = {})
     if (Math.abs(f.landing) <= SOFT) { run++; best = Math.max(best, run); if (counting) current = run; } else { run = 0; counting = false; }
   }
 
-  // ruta más repetida y aeropuerto base (el de más salidas)
-  const routes = new Map(), deps = new Map();
+  // rutas más repetidas (en los dos sentidos) y aeropuerto base (el de más salidas)
+  const routes = new Map(), deps = new Map(), fleet = new Map();
   for (const f of acc) {
-    if (f.dep && f.arr) routes.set(`${f.dep}-${f.arr}`, (routes.get(`${f.dep}-${f.arr}`) || 0) + 1);
+    if (f.dep && f.arr && f.dep !== f.arr) { const k = [f.dep, f.arr].sort().join('-'); routes.set(k, (routes.get(k) || 0) + 1); }
     if (f.dep) deps.set(f.dep, (deps.get(f.dep) || 0) + 1);
+    const air = f.reg || f.type;
+    if (air) fleet.set(air, { name: air, type: f.type, count: (fleet.get(air)?.count || 0) + 1 });
   }
-  const topRoute = [...routes.entries()].sort((a, b) => b[1] - a[1])[0];
-  const hub = [...deps.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  const rank = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]);
+  const topRoutes = rank(routes).slice(0, 5).map(([k, count]) => ({ a: k.split('-')[0], b: k.split('-')[1], count }));
+  const topRoute = topRoutes[0] ? { dep: topRoutes[0].a, arr: topRoutes[0].b, count: topRoutes[0].count } : null;
+  const hub = rank(deps)[0]?.[0] || '';
+  const topAirports = [...stamps.values()].sort((a, b) => b.touches - a.touches || b.last - a.last).slice(0, 5);
+  const topFleet = [...fleet.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+  const countries = new Map();
+  for (const st of stamps.values()) {
+    const code = countryOf(st.icao) || 'ZZ';
+    const c = countries.get(code) || { code, airports: [], touches: 0, first: st.first };
+    c.airports.push(st.icao); c.touches += st.touches; c.first = Math.min(c.first, st.first);
+    countries.set(code, c);
+  }
 
   // constancia: 12 semanas (lunes a domingo), la última es la actual
   const w0 = weekStart(now);
@@ -131,9 +145,35 @@ export function summarize(flights, { va = {}, pos = {}, now = Date.now() } = {})
     totals: { flights: acc.length, pending: list.filter((f) => f.status !== 'accepted' && f.status !== 'rejected').length, minutes, distNm, km: Math.round(distNm * 1.852), points, airports: visited.size },
     stamps: [...stamps.values()].sort((a, b) => b.last - a.last),
     bestLanding, avgLanding, butter, landings: withLanding.length, longest, farthest, bestScore,
-    streak: { current, best }, topRoute: topRoute ? { dep: topRoute[0].split('-')[0], arr: topRoute[0].split('-')[1], count: topRoute[1] } : null, hub,
+    streak: { current, best }, topRoute, topRoutes, topAirports, topFleet, countries: [...countries.values()].sort((a, b) => a.first - b.first), hub,
+    avg: { minutes: acc.length ? Math.round(minutes / acc.length) : 0, nm: acc.length ? Math.round(distNm / acc.length) : 0 },
     weeks, weekStreak, unvisited, vaVisited, vaTotal: network.length, suggestion,
   };
+}
+
+const PAGE_MAX = 3;
+/**
+ * Pasaporte: una página por cada 1–3 sellos, agrupadas por país. Primero el país del piloto («arriba España») y luego los demás
+ * por orden de primera visita. Dentro de cada país, los sellos van por orden de fecha. También devuelve todos los países de la red
+ * con sus aeropuertos (sellados o no) para el índice.
+ */
+export function buildPassport(S, va = {}, { home = '' } = {}) {
+  const homeCode = home || countryOf(S.hub);
+  const byCode = new Map();
+  const slot = (code) => { if (!byCode.has(code)) byCode.set(code, { code, all: [], seen: [], first: Infinity }); return byCode.get(code); };
+  for (const icao of Object.keys(va)) slot(countryOf(icao) || 'ZZ').all.push(icao);
+  const stampBy = new Map(S.stamps.map((x) => [x.icao, x]));
+  for (const st of S.stamps) { const c = slot(countryOf(st.icao) || 'ZZ'); c.seen.push(st); c.first = Math.min(c.first, st.first); if (!c.all.includes(st.icao)) c.all.push(st.icao); }
+  const countries = [...byCode.values()];
+  for (const c of countries) c.seen.sort((a, b) => a.first - b.first);
+  const rank = (c) => (c.code === homeCode ? 0 : c.seen.length ? 1 : 2);
+  countries.sort((a, b) => rank(a) - rank(b) || (a.first - b.first) || a.code.localeCompare(b.code));
+  const pages = [];
+  for (const c of countries) {
+    for (let i = 0; i < c.seen.length; i += PAGE_MAX) pages.push({ country: c.code, part: Math.floor(i / PAGE_MAX) + 1, parts: Math.ceil(c.seen.length / PAGE_MAX), stamps: c.seen.slice(i, i + PAGE_MAX) });
+  }
+  pages.forEach((p, i) => { p.n = i + 1; });
+  return { home: homeCode, countries, pages, stampBy };
 }
 
 /** Vuelos de demostración (siempre los mismos para un mismo día): unas doce semanas de vuelo desde LEMD, con un parón en medio. */
