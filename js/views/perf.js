@@ -136,7 +136,7 @@ export function mount(root, ctx) {
     const settings = store.get().settings;
     if (!ready) { body.append(h('div', { class: 'opt-empty' }, '…')); return; }
     if (!runwayMeta()) body.append(dbStrip());
-    if (active === 'takeoff' && !perfMeta()) body.append(perfStrip());
+    if (active !== 'wb' && (!perfMeta() || !getFcom()?.landing)) body.append(perfStrip(!!perfMeta()));
     const screen = active === 'takeoff' ? takeoffScreen(flight, settings) : landingScreen(flight, settings, active === 'enroute');
     body.append(screen);
   };
@@ -166,15 +166,17 @@ function dbStrip() {
 }
 
 // ───── tablas del FCOM (despegue) ─────
-function perfStrip() {
+function perfStrip(old = false) {
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onChange: async () => {
     const f = file.files?.[0];
     if (!f) return;
-    try { await importPerfFile(f); toast(T('Tablas del FCOM cargadas', 'FCOM tables loaded'), 'ok'); } catch { toast(T('Ese archivo no son las tablas del FCOM (perf-fcom.json)', 'That file is not the FCOM tables (perf-fcom.json)'), 'error'); }
+    try { await importPerfFile(f); toast(T('Tablas cargadas (despegue y aterrizaje)', 'Tables loaded (takeoff and landing)'), 'ok'); } catch { toast(T('Ese archivo no son las tablas del FCOM (perf-fcom.json)', 'That file is not the FCOM tables (perf-fcom.json)'), 'error'); }
     file.value = '';
   } });
   return h('div', { class: 'opt-db' },
-    h('span', {}, T('Faltan las tablas del FCOM: el despegue usa un modelo aproximado. Carga perf-fcom.json una sola vez en este navegador.', 'The FCOM tables are missing: takeoff uses an approximate model. Load perf-fcom.json once in this browser.')),
+    h('span', {}, old
+      ? T('Las tablas cargadas son antiguas y no traen el aterrizaje. Carga el perf-fcom.json actualizado.', 'The loaded tables are old and do not include landing. Load the updated perf-fcom.json.')
+      : T('Faltan las tablas del FCOM: despegue y aterrizaje usan un modelo aproximado. Carga perf-fcom.json una sola vez en este navegador.', 'The FCOM tables are missing: takeoff and landing use an approximate model. Load perf-fcom.json once in this browser.')),
     h('button', { type: 'button', class: 'opt-btn', onClick: () => file.click() }, T('CARGAR', 'LOAD')), file);
 }
 
@@ -538,7 +540,7 @@ function landingScreen(flight, settings, enroute) {
       : h('div', { class: 'opt-warn' }, T(`No cabe ni con autofreno MAX: faltan ${fmtNum(-r.margin)} m. Cambia de pista, espera mejor viento o aterriza con menos peso.`, `It does not fit even with autobrake MAX: ${fmtNum(-r.margin)} m short. Change runway, wait for better wind or land at a lower weight.`)));
     notes.append(h('div', { class: 'opt-info' }, r.list.map((x) => `A/B ${x.ab}: ${fmtNum(x.req)} m`).join('  ·  ')));
     if (usePr() && pr.maxWeight) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${lr.planned || pr.ident}: ${T('peso máximo de aterrizaje', 'maximum landing weight')} ${fmtNum(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (${T('mojada', 'wet')} ${fmtNum(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
-    if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el archivo perf-fcom.json actualizado en la pestaña Takeoff.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json file on the Takeoff tab.')));
+    if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
     notes.append(h('div', { class: 'opt-info' }, r.tables ? T('Distancias de las tablas de aterrizaje del manual de Boeing (FPPM) del 737-800. No es el OPT oficial ni sirve para vuelo real.', 'Distances from the Boeing FPPM landing tables for the 737-800. It is not the official OPT and is not for real flight.') : T('Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   };
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
