@@ -394,7 +394,7 @@ export function mount(root, ctx) {
     refs.rows = null; refs.profPlane = refs.profX = null;
     const o = flight.ofp;
     if ((o?.navlog?.length || 0) < 3) return h('div', { class: 'stack' }, nextPanel(), panel('', empty('Sin ruta todavía', 'El perfil, el viento y los niveles aparecerán cuando llegue el plan de SimBrief.')));
-    return h('div', { class: 'stack er' }, nextPanel(), erSummary(flight), profileHero(flight), levelsBlock(flight), windBlock(flight), transBlock(flight));
+    return h('div', { class: 'stack er' }, profileHero(flight), nextPanel(), erSummary(flight), levelsBlock(flight), windBlock(flight), transBlock(flight));
   }
 
   /** Lo esencial de la ruta en cuatro cifras. */
