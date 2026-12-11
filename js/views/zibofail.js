@@ -2,6 +2,7 @@
 // (laminar/B738/failure/...): 0 = OK, 1 = fallo (o fuga), 2 = aleatorio.
 import { h, clear, toast } from '../util.js';
 import { lang } from '../i18n.js';
+import { confirmDialog } from '../ui.js';
 import { xpInfo, xpList, xpSocket } from '../xpapi.js';
 import { DIVS, HUB, HUB_ART, SHORT, ico } from './zibofail-art.js';
 
@@ -89,19 +90,21 @@ export function buildZiboFailures() {
   }
 
   // Cambia un fallo: el panel se actualiza al momento y, si X-Plane lo rechaza, vuelve a como estaba.
-  async function put(c, i, v) {
+  async function putNow(c, i, v) {
     const id = ids.get(c.id), prev = vals.get(id);
     const arr = Array.isArray(prev) ? prev.slice() : []; arr[i] = v;
     vals.set(id, arr); paintAll?.();
     try { await sock.set(id, v, i); }
     catch (e) { try { await sock.set(id, arr); } catch (e2) { vals.set(id, prev); paintAll?.(); toast(String(e2.message || e2), 'error'); } }
   }
+  const ask = () => confirmDialog({ title: T('¿Estás seguro?', 'Are you sure?'), text: T('Se cambiará la situación anormal en el avión.', 'This will change the abnormal situation on the aircraft.'), confirm: T('Sí', 'Yes'), cancel: T('No', 'No') });
+  async function put(c, i, v) { if (await ask()) await putNow(c, i, v); }
   const val = (c, it) => { const a = vals.get(ids.get(c.id)); return Array.isArray(a) ? Number(a[it.i]) || 0 : 0; };
   const every = (fn) => { for (const c of CATS) if (ids.has(c.id)) for (const gr of c.groups) for (const it of gr.items) fn(c, it); };
   async function bulk(pick) {
-    if (busy) return; busy = true; root.classList.add('busy');
+    if (busy || !(await ask())) return; busy = true; root.classList.add('busy');
     const todo = []; every((c, it) => { const to = pick(val(c, it)); if (to !== null) todo.push([c, it.i, to]); });
-    for (const [c, i, to] of todo) await put(c, i, to);
+    for (const [c, i, to] of todo) await putNow(c, i, to);
     busy = false; root.classList.remove('busy');
   }
   const mine = (d) => d.nodes.map(([k, x, y, o = {}]) => ({ k, x, y, o, m: ITEM.get(k) })).filter((n) => n.m && ids.has(n.m.c.id));
