@@ -173,6 +173,38 @@ export async function loadPilotStats(maxPages = 40) {
   return { hours: Math.round(minutes / 6) / 10, flights, points: Math.round(points), bonus: Math.round(bonus), distance: Math.round(distance), landings, recent, byMonth };
 }
 
+/** Un PIREP de vAMSYS ya normalizado para el logbook. `distance` viene en millas náuticas; `landing` en ft/min (o null). */
+export function normalizeFlight(r) {
+  const when = Date.parse(r.departure_time || r.created_at || '');
+  const lr = r.landing_rate;
+  return {
+    id: String(r.id ?? ''),
+    dep: airportById(r.departure_id ?? r.departure_airport_id)?.icao || icaoOf(r.departure) || '',
+    arr: airportById(r.arrival_id ?? r.arrival_airport_id)?.icao || icaoOf(r.arrival) || '',
+    callsign: String(r.callsign || ''), flight: String(r.flight_number || ''),
+    when: Number.isFinite(when) ? when : 0,
+    minutes: Number(r.flight_time) || 0, distance: Number(r.distance) || 0,
+    points: Number(r.points) || 0, score: Number(r.score) || 0,
+    landing: lr === null || lr === undefined || lr === '' || !Number.isFinite(Number(lr)) ? null : Number(lr),
+    status: String(r.status || ''),
+    reg: String(pick(r, ['aircraft.registration', 'aircraft.reg', 'registration'], '')).toUpperCase(),
+    type: String(pick(r, ['aircraft.type_code', 'aircraft.icao', 'fleet.type_code', 'fleet.icao', 'aircraft_type'], '')).toUpperCase(),
+  };
+}
+
+/** Todos los PIREPs del piloto (aceptados, pendientes y rechazados), para el logbook. */
+export async function loadFlights(maxPages = 60) {
+  const out = [];
+  let path = '/pireps';
+  for (let i = 0; i < maxPages && path; i++) {
+    const j = await api(path);
+    for (const r of arr(pick(j, ['data'], []))) if (r && !r.deleted_at) out.push(normalizeFlight(r));
+    const next = j?.meta?.next_cursor;
+    path = next ? `/pireps?page%5Bcursor%5D=${encodeURIComponent(next)}` : '';
+  }
+  return out;
+}
+
 /** Media de los últimos n aterrizajes con dato (n = 'all' para todos). */
 export function avgLanding(landings, n) {
   const list = (landings || []).slice(0, n === 'all' ? undefined : Number(n) || 10);

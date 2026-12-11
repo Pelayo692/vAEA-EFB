@@ -14,3 +14,10 @@ export function airportById(id) {
   const a = id === null || id === undefined ? null : map[String(id)];
   return a ? { icao: a[0], iata: a[1], name: a[2] } : null;
 }
+
+/** Toda la red de la VA como { ICAO: { iata, name } } (hay que haber esperado a loadAirports()). */
+export function networkAirports() {
+  const out = {};
+  for (const a of Object.values(map)) if (a?.[0]) out[a[0]] = { iata: a[1] || '', name: a[2] || '' };
+  return out;
+}

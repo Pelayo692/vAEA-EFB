@@ -7,7 +7,7 @@ P3D…) porque no depende de ninguno: para ver el avión en el mapa usa un peque
 **Qué incluye:** plan de vuelo con waypoints, combustible, pesos y viento en ruta · mapa con ruta, avión en vivo y
 aeropuertos coloreados por categoría de vuelo · METAR/TAF decodificados con viento cruzado y altitud densidad ·
 cálculos (pesos y centrado, pista y Vapp, descenso, combustible, conversiones, TAS/Mach) · visor de PDF e imágenes
-con modo noche · checklists interactivas · modo noche/día · instalable como app (PWA).
+con modo noche · checklists interactivas · logbook (mapa de rutas, aterrizajes, pasaporte de sellos) · modo noche/día · instalable como app (PWA).
 
 Es una web estática: sin servidor, sin base de datos, sin compilar. Solo necesitas alojar la carpeta con HTTPS.
 

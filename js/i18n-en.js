@@ -1,6 +1,11 @@
 // Diccionario español → inglés. Las claves se aplican a textos completos o como fragmentos (palabras completas),
 // la más larga primero, así que sirven también para frases con datos intercalados.
 export const EN = {
+  'Mapa con las rutas que has volado': 'Map of the routes you have flown',
+  'de una vuelta al mundo': 'of the way around the world',
+  'Vuela esta semana y tu racha llega a': 'Fly this week and your streak reaches',
+  'Vuelos de las últimas 12 semanas': 'Flights in the last 12 weeks',
+  'Cada aeropuerto nuevo de la red suma un sello.': 'Every new airport in the network adds a stamp.',
   'Nivel de combustible': 'Fuel level',
   'Intocable: alternativa + reserva final': 'Untouchable: alternate + final reserve',
   'Pasa el ratón o el dedo por el depósito para ver cuánto queda en cada punto.': 'Move the mouse or your finger over the tank to see how much is left at each point.',

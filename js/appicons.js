@@ -105,6 +105,30 @@ const ART = {
     el('circle', { cx: 32, cy: 47.2, r: 3.9, fill: t[1] }),
     el('circle', { cx: 32, cy: 47.2, r: 1.5, fill: Y }),
   ],
+  // Logbook: libro de a bordo dorado sobre noche, con la ruta grabada, el sello de estrella y el marcapáginas
+  logbook: () => {
+    const spark = (x, y, k, o) => el('path', { d: 'M0 -3 L.8 -.8 L3 0 L.8 .8 L0 3 L-.8 .8 L-3 0 L-.8 -.8Z', fill: '#fff', 'fill-opacity': o, transform: `translate(${x} ${y}) scale(${k})` });
+    const defs = el('defs', {},
+        el('linearGradient', { id: 'lbgold', x1: 0, y1: 0, x2: 1, y2: 1 }, el('stop', { offset: 0, 'stop-color': '#ffe9a0' }), el('stop', { offset: .5, 'stop-color': '#f6bf45' }), el('stop', { offset: 1, 'stop-color': '#d98a1a' })),
+        el('linearGradient', { id: 'lbpage', x1: 0, y1: 0, x2: 0, y2: 1 }, el('stop', { offset: 0, 'stop-color': '#ffffff' }), el('stop', { offset: 1, 'stop-color': '#d6defa' })));
+    const body = [
+      spark(53, 11, 1.25, '.95'), spark(8.5, 22, .8, '.7'), spark(57, 33, .6, '.6'),
+      el('rect', { x: 17.5, y: 11.5, width: 36, height: 47, rx: 4.5, fill: 'url(#lbpage)' }),
+      el('path', { d: 'M53.5 17 V54 M51.6 14.4 V56', stroke: '#9fb0e6', 'stroke-width': .9, 'stroke-linecap': 'round', fill: 'none', 'stroke-opacity': '.8' }),
+      el('path', { d: 'M38.5 56 V61.4 L42 59 L45.5 61.4 V56 Z', fill: R }),
+      el('rect', { x: 11.5, y: 7.5, width: 38, height: 49, rx: 5.5, fill: 'url(#lbgold)' }),
+      el('path', { d: 'M17.5 8 V56', stroke: '#a8641a', 'stroke-opacity': '.45', 'stroke-width': 1.4 }),
+      el('path', { d: 'M11.5 13 A5.5 5.5 0 0 1 17 7.5 H18 V56.5 H17 A5.5 5.5 0 0 1 11.5 51 Z', fill: '#a8641a', 'fill-opacity': '.28' }),
+      el('path', { d: 'M22 41 C25.5 27.5 34.5 20 44.5 17.4', fill: 'none', stroke: '#13214f', 'stroke-opacity': '.8', 'stroke-width': 2.3, 'stroke-linecap': 'round', 'stroke-dasharray': '.1 4.6' }),
+      el('circle', { cx: 22, cy: 41, r: 2.4, fill: '#13214f', 'fill-opacity': '.85' }),
+      el('path', { transform: 'translate(45.6 17.1) rotate(76) scale(.95)', fill: '#13214f', 'fill-opacity': '.9', d: 'M0 -6.2 L1.9 -1.8 L7 1.3 L7 3.1 L1.9 1.7 L1.5 4.5 L3.3 5.9 L3.3 7 L0 6.2 L-3.3 7 L-3.3 5.9 L-1.5 4.5 L-1.9 1.7 L-7 3.1 L-7 1.3 L-1.9 -1.8 Z' }),
+      el('circle', { cx: 40, cy: 44.5, r: 11.6, fill: '#000', 'fill-opacity': '.22' }),
+      el('circle', { cx: 40, cy: 43.5, r: 11.2, fill: '#fff', stroke: '#13214f', 'stroke-width': 1.8 }),
+      el('circle', { cx: 40, cy: 43.5, r: 8.2, fill: 'none', stroke: '#13214f', 'stroke-opacity': '.35', 'stroke-width': 1, 'stroke-dasharray': '1.2 1.8' }),
+      el('path', { transform: 'translate(40 43.9)', fill: 'url(#lbgold)', stroke: '#b9741a', 'stroke-width': .8, 'stroke-linejoin': 'round', d: 'M0 -6.3 L1.8 -2 L6.4 -1.9 L2.8 1 L4 5.4 L0 2.9 L-4 5.4 L-2.8 1 L-6.4 -1.9 L-1.8 -2 Z' }),
+    ];
+    return [defs, el('g', { transform: 'translate(32 33.5) scale(1.12) translate(-32 -33.5)' }, ...body)];
+  },
   // Engranaje
   ajustes: (t) => [
     ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => el('rect', { x: 27.5, y: 6, width: 9, height: 12, rx: 3, fill: W, transform: rot(a) })),
