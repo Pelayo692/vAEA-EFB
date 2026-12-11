@@ -67,11 +67,27 @@ export function computeTakeoff(i) {
   const pen = 1 - (ac === 'ON' ? 0.006 : 0) - (ai === 'ENG' ? 0.01 : ai === 'ENGWING' ? 0.02 : 0); // aire acondicionado y antihielo restan empuje
   const thrFull = thrustFactor(oat, dd.pa) * pen;
   const packsOff = ac === 'OFF';
-  // Pesos límite del FCOM (campo y ascenso), solo con flap 5 y pista seca o mojada; con otros flaps o pista contaminada, el modelo aproximado
-  const lim = fcom?.limits && fcom.limits.has(cond) ? fcom.limits : null;
-  const hLim = (t) => lim.weight({ cond, fieldM: runwayM, slope, headKt: wind.head, paFt: dd.pa, oat: t, packsOff, ai });
-  const flap = flapIn === 'OPT' || !flapIn ? (lim && wKg <= hLim(oat).min ? 5 : optimumFlap({ wKg, paFt: dd.pa, oat, head: headEff, cf: cc.tk, thr: thrFull, runwayM, slope })) : flapIn;
-  const useLim = !!lim && flap === 5;
+  // Pesos límite de campo y ascenso: FPPM 26K para todos los flaps; si el archivo es antiguo, FCOM (solo flap 5)
+  const limF = fcom?.limitsF || null;
+  const lim = limF || (fcom?.limits && fcom.limits.has(cond) ? fcom.limits : null);
+  const hLimF = (f, t) => lim.weight({ cond, flap: f, fieldM: runwayM, slope, headKt: wind.head, paFt: dd.pa, oat: t, packsOff, ai });
+  const flapOk = (f) => !!lim && (limF ? limF.has(cond, f) : f === 5);
+  let flap;
+  if (flapIn === 'OPT' || !flapIn) {
+    if (lim && limF && limF.has(cond, 5)) {
+      // flap óptimo, como el OPT: el que permite la mayor temperatura asumida (menos empuje); si no cabe con ninguno, el que más peso permite
+      const cand = [1, 5, 10, 15, 25].filter((f) => limF.has(cond, f));
+      const tOf = (f) => { let t = -Infinity; if (wKg <= hLimF(f, oat).min) { t = Math.ceil(oat); for (let x = t + 1; x <= oat + 60 && wKg <= hLimF(f, x).min; x += 1) t = x; } return t; };
+      const ts = cand.map((f) => [f, tOf(f)]);
+      const bestT = Math.max(...ts.map((x) => x[1]));
+      if (bestT > -Infinity) {
+        const top = ts.filter((x) => x[1] >= bestT - 1).map((x) => x[0]); // empate práctico (1 °C): se prefiere el flap 5 y luego el menor
+        flap = top.includes(5) ? 5 : Math.min(...top);
+      } else flap = cand.map((f) => [f, hLimF(f, oat).min]).sort((a, b) => b[1] - a[1])[0][0];
+    } else flap = lim && wKg <= hLimF(5, oat).min ? 5 : optimumFlap({ wKg, paFt: dd.pa, oat, head: headEff, cf: cc.tk, thr: thrFull, runwayM, slope });
+  } else flap = flapIn;
+  const hLim = (t) => hLimF(flap, t);
+  const useLim = flapOk(flap);
   const base = { flap, paFt: dd.pa, oat, head: headEff, cf: cc.tk, slope };
   const full = takeoffDistance({ ...base, wKg, thr: thrFull });
   const limFull = useLim ? hLim(oat).min : limitWeight({ ...base, thr: thrFull, runwayM });

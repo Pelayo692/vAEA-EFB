@@ -22,26 +22,26 @@ test('26K, 65 t, LEBL 24R, 15 °C: empuje pleno y temperatura asumida', { skip }
   const full = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'FULL', fcom: F });
   assert.deepEqual([full.v1, full.vr, full.v2, full.n1, full.trim], [134, 136, 145, 98.0, 5.5]);
   const atm = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: 15, thrust: 'TO', fcom: F });
-  assert.deepEqual([atm.sel, atm.n1, atm.v1, atm.vr, atm.v2], [66, 88.0, 139, 140, 142]);
+  assert.deepEqual([atm.sel, atm.n1, atm.v1, atm.vr, atm.v2], [56, 90.4, 138, 139, 143]);
 });
 
 test('75 t: la temperatura asumida la limita el peso de ascenso (no la tabla 1)', { skip }, () => {
   const atm = computeTakeoff({ ...LEBL, wKg: 75000, flap: 5, oat: 15, thrust: 'TO', fcom: F });
-  assert.equal(atm.sel, 48);
+  assert.equal(atm.sel, 39); // límites 26K del FPPM
   assert.ok(atm.vr <= atm.v2 && atm.v1 <= atm.vr);
 });
 
 test('frío (−10 °C): la temperatura asumida sube hasta el tope de la tabla 1, no hasta OAT + 60', { skip }, () => {
   const atm = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: -10, thrust: 'TO', fcom: F });
-  assert.deepEqual([atm.sel, atm.n1], [66, 85.3]);
+  assert.deepEqual([atm.sel, atm.n1], [56, 87]);
   const full = computeTakeoff({ ...LEBL, wKg: 65000, flap: 5, oat: -10, thrust: 'FULL', fcom: F });
   assert.equal(full.n1, 94.0);
 });
 
-test('LEMD 18L (1998 ft), 65 t, 15 °C: temperatura asumida 64 °C sin aviso de fuera de tablas', { skip }, () => {
+test('LEMD 18L (1998 ft), 65 t, 15 °C: temperatura asumida 52 °C (flap óptimo 1) sin aviso de fuera de tablas', { skip }, () => {
   const LEMD = { ...LEBL, elevFt: 1998, qnh: 1013, runwayM: 3497, rwy: '18L' };
   const atm = computeTakeoff({ ...LEMD, wKg: 65000, flap: 'OPT', oat: 15, thrust: 'TO', fcom: F });
-  assert.deepEqual([atm.flap, atm.sel, atm.n1, atm.v1, atm.vr, atm.v2, atm.trim], [5, 64, 88.5, 139, 141, 142, 5.5]);
+  assert.deepEqual([atm.flap, atm.sel, atm.n1, atm.v1, atm.vr, atm.v2, atm.trim], [1, 52, 91.7, 144, 146, 149, 5.5]);
   assert.ok(!atm.fcomFlags.outOfTable);
 });
 
@@ -72,4 +72,11 @@ test('aterrizaje: distancias de referencia del FPPM (60 000 kg, nivel del mar, I
   const { computeLanding } = await import('../js/opt.js');
   const r = computeLanding({ wKg: 60000, qnh: 1013.25, elevFt: 0, ldaM: 4000, oat: 15, rwy: '36', wd: 0, ws: 0, flap: 30, ab: '3', fcom: F });
   assert.equal(r.tables, true); assert.equal(r.real, 1693); assert.ok(Math.abs(r.req - 1692.5 * 1.67) < 1.5); // despacho seco ×1,67 con viento nulo
+});
+
+test('límites por flap del FPPM (26K): flap 5 seco, 15 °C, 2000 ft, 2500 m ≈ 75,8 t; más flap = más peso de campo', { skip }, () => {
+  const w = (flap) => F.limitsF.weight({ cond: 'dry', flap, fieldM: 2500, paFt: 2000, oat: 15 });
+  assert.ok(Math.abs(w(5).field - 75800) < 400);
+  assert.ok(w(25).field > w(15).field && w(15).field > w(5).field && w(5).field > w(1).field);
+  assert.ok(w(1).climb > w(5).climb && w(5).climb > w(25).climb); // más flap = menos peso de ascenso
 });

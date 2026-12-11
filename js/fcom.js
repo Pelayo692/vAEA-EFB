@@ -119,7 +119,7 @@ function makeLimits(L) {
   function weight({ cond = 'dry', fieldM, slope = 0, headKt = 0, paFt, oat, packsOff = false, ai = 'OFF' }) {
     const flags = {};
     const T = L[cond]; const fl = corrected(cond, fieldM, slope, headKt, flags);
-    if (oat > 50) flags.hotOutOfTable = true;
+    if (oat > Math.max(...Object.values(T.blocks).map((b) => b.oat[b.oat.length - 1]))) flags.hotOutOfTable = true;
     const at = (pa) => {
       const b = T.blocks[String(pa)]; const o = clamp(oat, b.oat[0], b.oat[b.oat.length - 1]);
       const ks = rowsAxis(b.field); const f = clamp(fl, ks[0], ks[ks.length - 1]);
@@ -171,7 +171,17 @@ export function makeFcom(bundle) {
   const cache = {};
   const limits = bundle.limits ? makeLimits(bundle.limits) : null;
   const landing = bundle.landing?.tables ? makeLanding(bundle.landing) : null;
+  // Pesos límite de despegue por flap (gráficos del FPPM, 26K): flaps 1, 5, 10, 15 y 25
+  const byFlap = {};
+  for (const [f, L] of Object.entries(bundle.limitsFlaps?.flaps || {})) byFlap[f] = makeLimits(L);
+  const limitsF = Object.keys(byFlap).length ? {
+    flaps: Object.keys(byFlap).map(Number),
+    has: (cond, flap = 5) => !!byFlap[String(flap)]?.has(cond),
+    weight: (a) => byFlap[String(a.flap ?? 5)].weight(a),
+  } : null;
   return {
+    /** Límites de despegue de todos los flaps (FPPM 26K) o null si el archivo no los trae. */
+    limitsF,
     /** Distancias de aterrizaje del FPPM o null si el archivo no las trae. */
     landing,
     ratings: Object.keys(bundle.ratings || {}),
