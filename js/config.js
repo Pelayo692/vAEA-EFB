@@ -46,7 +46,7 @@ export const CONFIG = {
   allowDemo: true,
 
   // Proxy CORS opcional (ver proxy/worker.js). Se usa solo si el navegador bloquea una petición directa.
-  proxy: { url: '' },
+  proxy: { url: 'https://vaea-efb-proxy.vaea-efb.workers.dev/' },
 
   simbrief: { client: 'va-efb' },
 

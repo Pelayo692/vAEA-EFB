@@ -8,6 +8,7 @@ const MSG = () => (lang === 'en' ? 'Links to other websites cannot be opened ins
 
 export function installSimGuard() {
   if (!inSim) return;
+  document.documentElement.classList.add('in-sim');   // el iPad del simulador pinta por software: se aligeran los efectos (ver css .in-sim)
   document.addEventListener('click', (e) => {
     const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
     if (!a || a.hasAttribute('download')) return;

@@ -2308,3 +2308,9 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .osk-k.k-space { flex-grow: 6; max-width: none; font-size: 16px; font-weight: 500; }
 .osk-k.k-done { flex-grow: 2; max-width: 160px; font-size: 17px; background: var(--accent, #2d69e1); }
 body.osk-on main { padding-bottom: 290px; }
+
+/* Dentro del iPad del simulador (se dibuja por software): sin desenfoques ni animaciones infinitas, para que el scroll vaya fluido */
+.in-sim *, .in-sim *::before, .in-sim *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+.in-sim .lb-pulse, .in-sim .lb-ghost::before, .in-sim .pc-holo::before, .in-sim .pc-step.now .pc-step-ep::before, .in-sim .lb-dot.sug { animation: none !important; }
+.in-sim .epaulette, .in-sim .pc-step-ep .epaulette, .in-sim .lb-map-svg * { filter: none !important; }
+.in-sim main { overscroll-behavior: contain; }
