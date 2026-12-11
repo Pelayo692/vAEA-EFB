@@ -137,11 +137,43 @@ function makeLimits(L) {
   return { weight, has: (cond) => !!L[cond] };
 }
 
+/** Distancias de aterrizaje de configuración normal (tablas numéricas del FPPM): referencia a 60 000 kg, nivel del mar, ISA, sin viento
+ *  ni pendiente, más ajustes lineales por peso, altitud, viento, pendiente, temperatura, velocidad y reversas. Distancia desde 50 ft. */
+function makeLanding(L) {
+  const T = L.tables, REF = L.refKg || 60000;
+  const row = (flap, blk, ab) => { const b = T[String(flap)]?.[blk]; return b ? (b[ab] || (ab === '1' ? b['2'] : null)) : null; };
+  const BLK = { dry: ['dry'], wet: ['good'], 4: ['good', 'medium'], 3: ['medium'], 2: ['medium', 'poor'], 1: ['poor'] };
+  function one(r, { wKg, paFt, headKt, slope, devC, vrefAdd, rev }) {
+    let d = r.ref;
+    const dw = (wKg - REF) / 5000; d += dw >= 0 ? dw * r.w[0] : -dw * r.w[1];
+    const std = Math.min(Math.max(paFt, 0), 8000) / 1000, high = Math.max(paFt - 8000, 0) / 1000;
+    d += std * r.alt[0] + high * r.alt[1];
+    d += headKt >= 0 ? (headKt / 10) * r.head : (-headKt / 10) * r.tail;
+    d += slope >= 0 ? slope * r.up : -slope * r.down; // pendiente positiva = cuesta arriba
+    d += devC >= 0 ? (devC / 10) * r.tA : (-devC / 10) * r.tB;
+    d += (Math.max(vrefAdd, 0) / 10) * r.vref;
+    if (rev === 1) d += r.rev1; else if (rev === 0) d += r.rev0;
+    return d;
+  }
+  /** cond: 'dry' | 'wet'(5) | 4 | 3 | 2 | 1; ab: '1' | '2' | '3' | 'MAX'; rev: undefined = ambas reversas */
+  function distance({ flap, ab, cond = 'dry', wKg, paFt = 0, headKt = 0, slope = 0, devC = 0, vrefAdd = 0, rev }) {
+    const key = ab === 'MAX' ? 'MAX' : String(ab);
+    const rows = (BLK[cond] || BLK.dry).map((b) => row(flap, b, key));
+    if (rows.some((r) => !r)) return null;
+    const v = rows.map((r) => one(r, { wKg, paFt, headKt, slope, devC, vrefAdd, rev }));
+    return v.reduce((a, b) => a + b, 0) / v.length; // 4 y 2: media de los dos estados vecinos
+  }
+  return { distance, flaps: Object.keys(T).map(Number) };
+}
+
 /** bundle = { ratings: { '26k': { speeds, trim, n1atm }, '24k': {…}, '27k': {…} } } → { rating(nombre) } */
 export function makeFcom(bundle) {
   const cache = {};
   const limits = bundle.limits ? makeLimits(bundle.limits) : null;
+  const landing = bundle.landing?.tables ? makeLanding(bundle.landing) : null;
   return {
+    /** Distancias de aterrizaje del FPPM o null si el archivo no las trae. */
+    landing,
     ratings: Object.keys(bundle.ratings || {}),
     /** Pesos límite de campo y ascenso (solo flap 5, tablas del 27K) o null si el archivo no las trae. */
     limits,

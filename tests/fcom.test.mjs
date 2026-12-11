@@ -59,3 +59,17 @@ test('sin tablas el cálculo sigue funcionando (modelo aproximado)', () => {
   assert.equal(r.fcom, false);
   assert.ok(Number.isFinite(r.v1) && Number.isFinite(r.n1));
 });
+
+test('aterrizaje: distancias de referencia del FPPM (60 000 kg, nivel del mar, ISA, sin viento, VREF)', { skip }, async () => {
+  const q = { wKg: 60000, cond: 'dry' };
+  assert.equal(Math.round(F.landing.distance({ ...q, flap: 30, ab: '3' })), 1610);
+  assert.equal(Math.round(F.landing.distance({ ...q, flap: 40, ab: 'MAX' })), 1070);
+  assert.equal(Math.round(F.landing.distance({ ...q, flap: 15, ab: '1' })), 2465);
+  // +5 t de peso en flap 30, autofreno 3: +105 m; viento de cola de 10 kt: +235 m; pista mojada (buena): mucho más larga
+  assert.equal(Math.round(F.landing.distance({ ...q, wKg: 65000, flap: 30, ab: '3' })), 1715);
+  assert.equal(Math.round(F.landing.distance({ ...q, flap: 30, ab: '3', headKt: -10 })), 1845);
+  assert.equal(Math.round(F.landing.distance({ ...q, flap: 30, ab: '3', cond: 'wet' })), 1860);
+  const { computeLanding } = await import('../js/opt.js');
+  const r = computeLanding({ wKg: 60000, qnh: 1013.25, elevFt: 0, ldaM: 4000, oat: 15, rwy: '36', wd: 0, ws: 0, flap: 30, ab: '3', fcom: F });
+  assert.equal(r.tables, true); assert.equal(r.real, 1693); assert.ok(Math.abs(r.req - 1692.5 * 1.67) < 1.5); // despacho seco ×1,67 con viento nulo
+});

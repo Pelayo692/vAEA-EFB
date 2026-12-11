@@ -516,9 +516,11 @@ function landingScreen(flight, settings, enroute) {
   const calc = () => {
     clear(res); clear(notes);
     const w = val(I.w), elev = val(I.elev), lda = val(I.lda), qv = qnhHpa(val(I.qnh)), oat = oatC(val(I.oat));
-    if (!ok(w, elev, lda, qv)) { res.append(h('div', { class: 'opt-empty' }, T('Elige aeropuerto y pista de la base de datos y rellena viento, OAT y QNH. El peso viene del plan de vuelo.', 'Choose an airport and runway from the database and fill in wind, OAT and QNH. The weight comes from the flight plan.'))); last = null; return; }
+    if (!ok(w, elev, lda, qv)) {
+      const miss = [[w, T('peso', 'weight')], [elev, T('elevación', 'elevation')], [lda, 'LDA'], [qv, 'QNH']].filter(([v]) => !ok(v)).map(([, n]) => n);
+      res.append(h('div', { class: 'opt-empty' }, `${T('Falta', 'Missing')}: ${miss.join(', ')}. ${T('Elige aeropuerto y pista de la base de datos o escribe elevación y LDA, y rellena viento, OAT y QNH.', 'Choose an airport and runway from the database or enter elevation and LDA, and fill in wind, OAT and QNH.')}`)); return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
-    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, ab: S.ab.value, enroute, slope: val(I.slope) || 0 });
+    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, ab: S.ab.value, enroute, slope: val(I.slope) || 0, fcom: getFcom() });
     last = { r };
     res.append(
       h('div', { class: 'opt-mark' }, enroute ? 'ENR' : 'DISP'),
@@ -532,7 +534,8 @@ function landingScreen(flight, settings, enroute) {
       : h('div', { class: 'opt-warn' }, T(`No cabe ni con autofreno MAX: faltan ${fmtNum(-r.margin)} m. Cambia de pista, espera mejor viento o aterriza con menos peso.`, `It does not fit even with autobrake MAX: ${fmtNum(-r.margin)} m short. Change runway, wait for better wind or land at a lower weight.`)));
     notes.append(h('div', { class: 'opt-info' }, r.list.map((x) => `A/B ${x.ab}: ${fmtNum(x.req)} m`).join('  ·  ')));
     if (usePr() && pr.maxWeight) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${lr.planned || pr.ident}: ${T('peso máximo de aterrizaje', 'maximum landing weight')} ${fmtNum(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (${T('mojada', 'wet')} ${fmtNum(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
-    notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 calculation for realistic simming. It is not the official OPT and is not for real flight.')));
+    if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el archivo perf-fcom.json actualizado en la pestaña Takeoff.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json file on the Takeoff tab.')));
+    notes.append(h('div', { class: 'opt-info' }, r.tables ? T('Distancias de las tablas de aterrizaje del manual de Boeing (FPPM) del 737-800. No es el OPT oficial ni sirve para vuelo real.', 'Distances from the Boeing FPPM landing tables for the 737-800. It is not the official OPT and is not for real flight.') : T('Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 calculation for realistic simming. It is not the official OPT and is not for real flight.')));
   };
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
   const rows = {};
@@ -561,7 +564,7 @@ function landingScreen(flight, settings, enroute) {
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
   const icao = () => icaoNow();
   const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('COND', S.cond), row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)), row('OAT', cell(I.oat, unitBtn('temp', I), oatSub, signBtn(I.oat))), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
-  const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/B', S.ab), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
+  const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/B', S.ab), (rows.elev = row('ELEV', cell(I.elev, 'ft'))), (rows.lda = row('LDA', cell(I.lda, 'm'))), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
   const col3 = h('div', { class: 'opt-col' }, row('LDW', cell(I.w, u.toUpperCase())), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
   const pf = peekPerfPrefill();
   if (pf?.kind === (enroute ? 'enroute' : 'dispatch') && pf.icao) {

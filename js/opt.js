@@ -151,21 +151,37 @@ export function landingDistance({ wKg, flap = 30, ab = '3', paFt = 0, head = 0, 
 }
 
 export function computeLanding(i) {
-  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0 } = i;
+  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null } = i;
   const cc = rwycc(cond);
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
   const wind = hdg !== null && Number.isFinite(wd) && Number.isFinite(ws) ? windComponents(wd, ws, hdg) : { head: 0, cross: 0, side: 'R' };
-  const headEff = wind.head >= 0 ? wind.head * 0.5 : wind.head * 1.5;
+  const headEff = wind.head >= 0 ? wind.head * 0.5 : wind.head * 1.5; // viento factorizado de despacho: cara al 50 %, cola al 150 %
   const pa0 = dd.pa;
-  const fitsAt = (f) => AUTOBRAKES.some((b) => landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headEff, cf: cc.ld, slope }) * (enroute ? 1.15 : cc.k) <= ldaM * 0.95);
-  const flap = flapIn === 'OPT' || !flapIn ? (fitsAt(30) ? 30 : 40) : flapIn;
-  const v40 = vref40(wKg), vref = { 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5;
+  const L = fcom?.landing || null; // tablas del FPPM; sin ellas, modelo aproximado
   const gust = Number.isFinite(wg) && Number.isFinite(ws) && wg > ws ? wg - ws : 0;
   const add = clamp(Math.max(0, wind.head) / 2 + gust, 5, 15);
-  const k = enroute ? 1.15 : cc.k; // factor de despacho: 1,67 en seco; con pista mojada o contaminada sube
-  const dist = (b) => landingDistance({ wKg, flap, ab: b, paFt: dd.pa, head: headEff, cf: cc.ld, slope });
-  const list = AUTOBRAKES.map((b) => ({ ab: b, real: Math.round(dist(b)), req: Math.round(dist(b) * k) }));
+  const k = enroute ? 1.15 : cc.k; // factor de despacho aproximado (solo sin tablas)
+  const devC = (Number.isFinite(oat) ? oat : 15) - isaTempC(pa0);
+  // Distancia real (tablas: viento real y velocidad de aproximación VREF + corrección) y distancia requerida
+  const dist = (b, f, headKt) => (L
+    ? L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt, slope, devC, vrefAdd: add })
+    : landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headKt >= 0 ? headKt * 0.5 : headKt * 1.5, cf: cc.ld, slope }));
+  const reqOf = (b, f) => {
+    if (!L) return landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headEff, cf: cc.ld, slope }) * k;
+    if (enroute) return dist(b, f, wind.head) * 1.15; // evaluación en vuelo: distancia real + 15 %
+    const fact = L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: add });
+    if (cond === 'dry') return fact * 1.67;
+    // despacho en pista no seca: lo que pide la tabla de ese estado +15 %, y como mínimo la distancia seca ×1,67×1,15
+    const dry = L.distance({ flap: f, ab: b, cond: 'dry', wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: add });
+    return Math.max(fact * 1.15, dry * 1.92);
+  };
+  const fitsAt = (f) => AUTOBRAKES.some((b) => reqOf(b, f) <= ldaM * 0.95);
+  const flap = flapIn === 'OPT' || !flapIn ? (fitsAt(30) ? 30 : 40) : flapIn;
+  const v40 = vref40(wKg), vref = { 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5;
+  const list = AUTOBRAKES.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)) }));
   const pick = ab === 'OPT' ? (list.find((r) => r.req <= ldaM * 0.95) || list[list.length - 1]) : list.find((r) => r.ab === ab);
-  return { vref, vapp: vref + add, add, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaM, margin: Math.round(ldaM - pick.req), list, head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa) };
+  return {
+    vref, vapp: vref + add, add, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaM, margin: Math.round(ldaM - pick.req), list, head: wind.head, tables: !!L,
+cross: wind.cross, side: wind.side, pa: Math.round(dd.pa) };
 }
