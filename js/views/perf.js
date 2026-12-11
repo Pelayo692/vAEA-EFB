@@ -258,10 +258,10 @@ const AB_COLOR = { MANUAL: '#31d36b', 1: '#38c5f2', 2: '#f0b429', 3: '#f04fd2', 
  *  (distancia real) y, debajo, las intersecciones de la base de pistas como referencia de salidas. La base no trae
  *  las posiciones reales de las salidas: las intersecciones son la referencia disponible. */
 /** Gráfico de la pista de aterrizaje: vista desde arriba con la pista real (umbral con piano keys, línea central,
- *  punto de toma y números en los dos extremos), un carril de frenada por autofreno desde el umbral hasta su parada
- *  real (el recomendado, más grueso y con el avión), y las intersecciones como salidas en forma de calles de rodaje.
- *  La base de pistas no trae las posiciones reales de las salidas: las intersecciones son la referencia disponible. */
-function landingDiagram(r, { lda, rwy, intx }) {
+ *  punto de toma y números en los dos extremos) y un carril de frenada por autofreno desde el umbral hasta su parada
+ *  real (el recomendado, más grueso y con el avión). No se dibujan salidas: la base de pistas solo trae las
+ *  intersecciones de despegue (puntos de entrada), que no son las salidas de aterrizaje ni están en su sitio. */
+function landingDiagram(r, { lda, rwy }) {
   const X0 = 52, W = 520, Y = 64, H = 40, total = lda * 1.03;
   const sx = (m) => X0 + (Math.min(Math.max(m, 0), total) / total) * W;
   const rwyNum = String(rwy || '').toUpperCase();
@@ -286,20 +286,13 @@ function landingDiagram(r, { lda, rwy, intx }) {
     return `<line x1="${x0}" y1="${Y}" x2="${x0}" y2="${y + 4}" stroke="${col}" stroke-width="1.5" opacity=".7"/>`
       + `<text x="${x0}" y="${y}" fill="${col}" font-size="10.5" font-weight="${x.ab === r.ab ? 800 : 700}" text-anchor="middle">${esc(label)} ${fmtNum(x.real)} m${fits ? '' : ' ✗'}</text>`;
   }).join('');
-  // salidas: cada intersección es una calle de rodaje que sale de la pista en ángulo, con su indicativo
-  const exits = (intx || []).map((x) => {
-    const pos = lda - (x.lda ?? NaN); // la LDA de la intersección es lo que queda desde ahí: su posición desde el umbral
-    if (!Number.isFinite(pos) || pos <= 0 || pos >= lda) return '';
-    return `<line x1="${sx(pos)}" y1="${Y + H}" x2="${sx(pos) + 16}" y2="${Y + H + 22}" stroke="#7a828e" stroke-width="6" stroke-linecap="round"/>`
-      + `<text x="${sx(pos) + 19}" y="${Y + H + 27}" fill="#8b95a6" font-size="10" font-weight="700">${esc(x.id)}</text>`;
-  }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 140" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 132" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
     <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="#3f444b"/>
     <line x1="${X0}" y1="${Y}" x2="${endX}" y2="${Y}" stroke="#fff" stroke-width="2"/><line x1="${X0}" y1="${Y + H}" x2="${endX}" y2="${Y + H}" stroke="#fff" stroke-width="2"/>
-    ${keys}${aim}${center}${lanes}${labels}${exits}
+    ${keys}${aim}${center}${lanes}${labels}
     <text transform="translate(28 ${Y + H / 2}) rotate(-90)" fill="#e8ecf2" font-size="17" font-weight="800" text-anchor="middle">${esc(rwyNum) || '--'}</text>
     <text transform="translate(624 ${Y + H / 2}) rotate(-90)" fill="#8b95a6" font-size="17" font-weight="800" text-anchor="middle">${esc(recip)}</text>
-    <text x="${endX}" y="${Y + H + 27}" fill="#cdd5e2" font-size="10" text-anchor="end">LDA ${fmtNum(lda)} m</text>
+    <text x="${endX}" y="${Y + H + 20}" fill="#cdd5e2" font-size="10" text-anchor="end">LDA ${fmtNum(lda)} m</text>
   </svg>`;
   return h('div', { class: 'opt-diag' },
     h('div', { class: 'opt-dh' },
@@ -586,7 +579,7 @@ function landingScreen(flight, settings, enroute) {
   const usePr = () => (icaoNow() === planIcao && sameRwy(I.rwy.value, lr?.planned || pr?.ident) ? pr : null);
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
-  let last = null, rwyRecL = null; // pista de la base de datos, para el gráfico (intersecciones como referencia de salidas)
+  let last = null;
   let showRwy = true; // el botón Rwy Graphic muestra u oculta el gráfico de la pista
   const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
   let calcEl = null; // botón CALC: resaltado mientras hay datos sin calcular
@@ -605,7 +598,7 @@ function landingScreen(flight, settings, enroute) {
       h('h3', {}, title),
       h('table', {}, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', {}, c)))),
         h('tbody', {}, ...rows)));
-    const diag = landingDiagram(r, { lda, rwy: I.rwy.value, intx: rwyRecL?.intx });
+    const diag = landingDiagram(r, { lda, rwy: I.rwy.value });
     diag.style.display = showRwy ? '' : 'none';
     const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
     rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; });
@@ -657,7 +650,6 @@ function landingScreen(flight, settings, enroute) {
       if (I.rwy.value !== rwySel.value) I.rwy.value = rwySel.value;
     }
     const rec = lookupRunway(RWY, icaoNow(), I.rwy.value);
-    rwyRecL = rec || null;
     if (rec) { I.lda.value = rec.lda; I.elev.value = rec.elev; I.slope.value = rec.slope; }
   };
   I.rwy.addEventListener('input', applyDbL);
