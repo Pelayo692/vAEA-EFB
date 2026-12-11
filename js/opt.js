@@ -71,7 +71,7 @@ export function computeTakeoff(i) {
   const limF = fcom?.limitsF || null;
   const lim = limF || (fcom?.limits && fcom.limits.has(cond) ? fcom.limits : null);
   const limOf = (d) => (limF ? fcom.limitsOf?.(d) || limF : lim);
-  const hLimF = (f, t, d = 'TO') => limOf(d).weight({ cond, flap: f, fieldM: runwayM, slope, headKt: wind.head, paFt: dd.pa, oat: t, packsOff, ai });
+  const hLimF = (f, t, d = 'TO', fm = runwayM) => limOf(d).weight({ cond, flap: f, fieldM: fm, slope, headKt: wind.head, paFt: dd.pa, oat: t, packsOff, ai });
   const flapOk = (f, d = 'TO') => !!lim && (limF ? !!limOf(d)?.has(cond, f) : f === 5);
   const limFullOf = (f, th) => (flapOk(f) ? hLimF(f, oat).min : limitWeight({ flap: f, paFt: dd.pa, oat, head: headEff, cf: cc.tk, slope, thr: th, runwayM }));
   const fcomOf = (d) => (fcom ? fcom.rating({ TO: '26k', 'TO-1': '24k', 'TO-2': '22k' }[d]) : null);
@@ -131,13 +131,24 @@ export function computeTakeoff(i) {
     } else flap = lim && wKg <= hLimF(5, oat).min ? 5 : optimumFlap({ wKg, paFt: dd.pa, oat, head: headEff, cf: cc.tk, thr: thrFull, runwayM, slope });
   } else flap = flapIn;
   const useLim = flapOk(flap);
-  const full = takeoffDistance({ ...base, flap, wKg, thr: thrFull });
+  let full = takeoffDistance({ ...base, flap, wKg, thr: thrFull });
   const limFull = limFullOf(flap, thrFull);
   const overweight = wKg > Math.min(limFull, mtow);
   let derate = 'TO', sel = null, thr = thrFull, nominal = 1;
   if (!overweight) {
     pick = pick && pick.f === flap ? pick : reduceFor(flap);
     if (pick) { derate = pick.d; sel = pick.sel; thr = pick.th; nominal = pick.nominal; }
+  }
+  // Longitud de campo necesaria = la pista a la que el peso límite de campo (FPPM) iguala al peso: es la distancia equilibrada (EO-GO = ACCEL-STOP)
+  // con el empuje elegido, la temperatura asumida, el viento y la pendiente. Se invierte la gráfica del manual por bisección.
+  let tableDist = false;
+  if (useLim && flapOk(flap, derate)) {
+    const tt = sel ?? oat; const wf = (L) => hLimF(flap, tt, derate, L).field;
+    let lo = 600, hi = 6000;
+    if (wf(hi) >= wKg) {
+      if (wf(lo) >= wKg) hi = lo; else for (let k = 0; k < 28; k += 1) { const mid = (lo + hi) / 2; if (wf(mid) >= wKg) hi = mid; else lo = mid; }
+      full = hi; tableDist = true;
+    }
   }
   const mode = derate === 'TO' ? (sel ? 'TO' : 'TO') : `R-${derate}`;
   const effThr = thr;
@@ -164,7 +175,7 @@ export function computeTakeoff(i) {
   }
   return {
     v1, vr, v2, fcom: !!fc, fcomLimits: useLim, fcomFlags: fc ? { ...fcFlags, ...(useLim ? hLimF(flap, sel ?? oat, derate).flags : {}) } : null, fullForced, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), thrustOpt: thrust === 'OPT', trim, cg, mode, derate, sel, n1: Math.round(n1 * 10) / 10, n1Full: Math.round(n1Full(oat) * 10) / 10,
-    reqM: Math.round(full), margin: Math.round(runwayM - full), limitKg: Math.round(limFull), overweight,
+    reqM: Math.round(full), tableDist, margin: Math.round(runwayM - full), limitKg: Math.round(limFull), overweight,
     head: wind.head, cross: wind.cross, side: wind.side, pa: Math.round(dd.pa), isaDev: Math.round(dd.dev),
     accelFt: Math.round((elevFt + 800) / 10) * 10, toraM: Math.round(runwayM), headEff: Math.round(headEff),
   };

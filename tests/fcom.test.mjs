@@ -108,3 +108,15 @@ test('pista mojada: V1 de las tablas de pista mojada del FPPM (VR igual que en s
   assert.equal(wet.v1, 127);
   assert.ok(wet.v1 < dry.v1);
 });
+
+test('distancia necesaria: sale de invertir el peso límite de campo del FPPM (pista más corta = más peso límite)', { skip }, () => {
+  const r = computeTakeoff({ ...LEBL, wKg: 70000, flap: 5, oat: 15, thrust: 'FULL', fcom: F });
+  assert.equal(r.tableDist, true);
+  // a esa pista exacta el peso límite de campo es el peso
+  const w = F.limitsF.weight({ cond: 'dry', flap: 5, fieldM: r.reqM, paFt: r.pa, oat: 15, packsOff: false }).field;
+  assert.ok(Math.abs(w - 70000) < 60, String(w));
+  const heavy = computeTakeoff({ ...LEBL, wKg: 76000, flap: 5, oat: 15, thrust: 'FULL', fcom: F });
+  assert.ok(heavy.reqM > r.reqM);
+  const red = computeTakeoff({ ...LEBL, wKg: 70000, flap: 5, oat: 15, thrust: 'TO-2', fcom: F });
+  assert.ok(red.reqM > r.reqM);
+});

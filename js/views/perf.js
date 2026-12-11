@@ -251,7 +251,7 @@ const windSub = (r, has) => { // componentes en kt → unidad elegida
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // ───── diagrama de pista (AE-GO / EO-GO / ACCEL-STOP) ─────
 function diagram(r, { rwy, tora, cwy, swy, cond }) {
-  const eo = r.reqM, ae = Math.round(eo * 0.952), asd = Math.round(eo * 0.656 * (1 + (rwycc(cond).tk - 1) * 0.6));
+  const eo = r.reqM, ae = Math.round(eo * 0.952), asd = r.tableDist ? eo : Math.round(eo * 0.656 * (1 + (rwycc(cond).tk - 1) * 0.6)); // con las tablas del FPPM la V1 es equilibrada: parar = seguir
   const total = Math.max(tora + Math.max(cwy, swy), eo, ae, asd) * 1.02, X0 = 46, W = 520;
   const sx = (m) => X0 + (Math.min(m, total) / total) * W;
   const bar = (y, m, col, label) => `<line x1="${X0}" y1="${y}" x2="${sx(m)}" y2="${y}" stroke="${col}" stroke-width="3"/><line x1="${sx(m)}" y1="${y - 6}" x2="${sx(m)}" y2="${y + 6}" stroke="${col}" stroke-width="2"/><text x="${sx(m) - 6}" y="${y - 5}" fill="${col}" font-size="10" text-anchor="end">${label}</text>`;
