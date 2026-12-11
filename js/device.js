@@ -7,3 +7,13 @@ export function isDesktopDevice() {
     return true;
   } catch { return true; }
 }
+
+/**
+ * ¿La EFB está dentro del iPad 3D del simulador? El plugin vaea_efb añade ?sim=1 a la dirección; además se mira
+ * el espacio `xplane` que X-Plane da a las páginas de sus pantallas, por si se abre sin ese parámetro.
+ */
+export const inSim = (() => {
+  try {
+    return new URLSearchParams(location.search).has('sim') || typeof window.xplane === 'object' || /X-Plane/i.test(navigator.userAgent || '');
+  } catch { return false; }
+})();

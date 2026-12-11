@@ -8,8 +8,11 @@ import { h, icon, clear, fmtClock, toast, reloadButton } from './util.js';
 import { note } from './ui.js';
 import { APPS, HOME, PROFILE } from './apps.js';
 import { avatarEl } from './avatar.js';
+import { installSimGuard } from './simguard.js';
+import { needsLock, showLock } from './lock.js';
 
 const root = document.getElementById('root');
+installSimGuard();
 
 const ROUTES = [[HOME.id, 'Inicio', 'home', HOME.load], ...APPS.map((a) => [a.id, a.label, a.icon, a.load]), [PROFILE.id, PROFILE.label, PROFILE.icon, PROFILE.load]];
 
@@ -129,6 +132,7 @@ function start() {
   window.addEventListener('hashchange', () => renderRoute(main));
   session.applyTelemetry();
   renderRoute(main);
+  if (needsLock()) showLock();
 }
 
 // ── Arranque ───────────────────────────────────────────────────────────────

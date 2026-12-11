@@ -14,6 +14,7 @@ import { getSign, setSign, signKey } from '../signature.js';
 import { classifyNotam, activeNotams, brief } from '../notams.js';
 import { levelChecks, levelHemisphere, nearestLevels, windByLevel, transFt, moraFt } from '../levels.js';
 import { lang } from '../i18n.js';
+import { inSim } from '../device.js';
 import { ofpTab } from '../ofpview.js';
 import { xwLimit, xwState, tailState, phaseOf, condFromWx, windFlags } from '../windlimits.js';
 
@@ -1115,7 +1116,7 @@ export function mount(root, ctx) {
     return h('div', { class: 'stack' },
       h('article', { class: 'paper' }, head, alert, s1, s2, s3, s4, s5, s6, s7, sign),
       h('div', { class: 'row pp-noprint' }, h('button', { class: 'btn', type: 'button', onClick: () => window.print() }, icon('copy', 16), T('Imprimir o guardar en PDF', 'Print or save as PDF')),
-        o.pdfUrl ? h('a', { class: 'btn', href: o.pdfUrl, target: '_blank', rel: 'noopener' }, icon('copy', 16), T('Abrir el OFP completo (PDF)', 'Open the full OFP (PDF)')) : null));
+        o.pdfUrl && !inSim ? h('a', { class: 'btn', href: o.pdfUrl, target: '_blank', rel: 'noopener' }, icon('copy', 16), T('Abrir el OFP completo (PDF)', 'Open the full OFP (PDF)')) : null));
   }
 
   /** Banner de SimBrief: hay un plan más nuevo de otro vuelo. */

@@ -4,6 +4,7 @@ import { netFetch } from './net.js';
 import { loadPdfjs } from './pdfjs.js';
 import { findSections, SECTIONS } from './ofpdoc.js';
 import { lang } from './i18n.js';
+import { inSim } from './device.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
 
@@ -44,24 +45,33 @@ function load(url, hints) {
 /** Pestaña OFP: el PDF de SimBrief con un índice que salta a combustible, puntos, NOTAMs, meteorología y mapas. */
 export function ofpTab({ url, hints = {}, name = 'OFP' }) {
   const host = h('div', { class: 'stack ofp' });
-  const openLink = (cls = 'btn small') => h('a', { class: cls, href: url, target: '_blank', rel: 'noopener', title: T('Abrir en una pestaña nueva', 'Open in a new tab') }, icon('copy', 16), h('span', { class: 'ofp-lbl' }, T('Abrir en una pestaña nueva', 'Open in a new tab')));
+  // En el iPad del simulador no hay pestañas nuevas: sin ese botón
+  const openLink = (cls = 'btn small') => (inSim ? null : h('a', { class: cls, href: url, target: '_blank', rel: 'noopener', title: T('Abrir en una pestaña nueva', 'Open in a new tab') }, icon('copy', 16), h('span', { class: 'ofp-lbl' }, T('Abrir en una pestaña nueva', 'Open in a new tab'))));
 
   if (!url) {
     host.append(empty(T('Este plan no trae el PDF del OFP', 'This plan has no OFP PDF'), T('SimBrief no ha enviado el enlace al PDF. Genera el plan otra vez.', 'SimBrief did not send the PDF link. Generate the plan again.')));
     return host;
   }
-  host.append(h('div', { class: 'muted ofp-load' }, T('Cargando el OFP…', 'Loading the OFP…')));
 
-  load(url, hints).then((doc) => {
+  function run() {
     clear(host);
-    host.append(viewer(doc, openLink));
-  }).catch((e) => {
-    clear(host);
-    host.append(empty(T('No se pudo abrir el OFP aquí', 'Could not open the OFP here'),
-      T('El servidor de SimBrief no permite abrirlo dentro de la EFB, o no hay conexión. Ábrelo en una pestaña nueva.', 'The SimBrief server does not allow opening it inside the EFB, or there is no connection. Open it in a new tab.'),
-      [openLink('btn')]));
-    host.dataset.error = e?.message || 'error';
-  });
+    host.append(h('div', { class: 'muted ofp-load' }, T('Cargando el OFP…', 'Loading the OFP…')));
+    load(url, hints).then((doc) => {
+      clear(host);
+      host.append(viewer(doc, openLink));
+    }).catch((e) => {
+      clear(host);
+      const why = String(e?.message || e || 'error');
+      host.append(empty(T('No se pudo abrir el OFP aquí', 'Could not open the OFP here'),
+        inSim
+          ? T('No se ha podido descargar el OFP: SimBrief no deja abrirlo desde la EFB, o no hay conexión.', 'The OFP could not be downloaded: SimBrief does not allow opening it from the EFB, or there is no connection.')
+          : T('El servidor de SimBrief no permite abrirlo dentro de la EFB, o no hay conexión. Ábrelo en una pestaña nueva.', 'The SimBrief server does not allow opening it inside the EFB, or there is no connection. Open it in a new tab.'),
+        [h('button', { class: 'btn', type: 'button', onClick: run }, T('Reintentar', 'Retry')), openLink('btn')]));
+      host.append(h('p', { class: 'muted ofp-why' }, `${T('Motivo', 'Reason')}: ${why}`));
+      host.dataset.error = why;
+    });
+  }
+  run();
   return host;
 }
 
