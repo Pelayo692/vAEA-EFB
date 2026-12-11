@@ -321,7 +321,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .app-icon .tile .art { position: relative; width: 88%; height: 88%; filter: drop-shadow(0 2px 3px rgba(0,0,0,.28)); }
 .app-icon .tile.logo-tile { box-shadow: 0 12px 26px rgba(0,0,0,.4); }
 .app-icon .tile.logo-tile::before { display: none; }
-.app-icon .tile .logo { display: block; width: 100%; height: 100%; }
+.app-icon .tile .logo { display: block; width: 100%; height: 100%; object-fit: cover; }
 .app-icon:hover .tile { transform: translateY(-3px); filter: brightness(1.08); }
 .app-icon:active .tile { transform: scale(.93); }
 .app-icon:focus-visible { outline: none; }
