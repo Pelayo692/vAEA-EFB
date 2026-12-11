@@ -316,7 +316,7 @@ main.opening { animation: app-open .22s var(--ease); }
 .app-grid { --tile: clamp(80px, 9vw, 108px); flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: clamp(44px, 6vw, 72px) clamp(56px, 8vw, 110px); padding: 44px clamp(0px, 5vw, 80px) 4px; }
 .app-grid .app-icon { width: var(--tile); }
 .app-icon { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #fff; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-.app-icon .tile { position: relative; overflow: hidden; width: var(--tile); height: var(--tile); border-radius: 23%; display: grid; place-items: center; color: #fff; box-shadow: 0 12px 26px rgba(0,0,0,.36), 0 2px 0 rgba(255,255,255,.18) inset, 0 0 0 1px rgba(255,255,255,.12) inset; transition: transform .15s var(--ease), filter .15s; }
+.app-icon .tile { position: relative; overflow: hidden; width: var(--tile); height: var(--tile); border-radius: 23%; display: grid; place-items: center; color: #fff; box-shadow: 0 12px 26px rgba(0,0,0,.36); transition: transform .15s var(--ease), filter .15s; }
 .app-icon .tile::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(255,255,255,.28), rgba(255,255,255,0) 55%); pointer-events: none; }
 .app-icon .tile .art { position: relative; width: 88%; height: 88%; filter: drop-shadow(0 2px 3px rgba(0,0,0,.28)); }
 .app-icon .tile.logo-tile { box-shadow: 0 12px 26px rgba(0,0,0,.4); }
