@@ -150,8 +150,9 @@ export function installSimDrag() {
   };
   let d = null, moved = false;
   addEventListener('pointerdown', (e) => {
+    moved = false;
     if (e.button !== 0 || e.target.closest?.(skip)) return;
-    d = { x: e.clientX, y: e.clientY, el: scroller(e.target) }; moved = false;
+    d = { x: e.clientX, y: e.clientY, el: scroller(e.target) };
   }, true);
   addEventListener('pointermove', (e) => {
     if (!d) return;
@@ -163,4 +164,30 @@ export function installSimDrag() {
   const end = () => { d = null; document.body.classList.remove('sim-grab'); };
   addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);
   addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+}
+
+/** En el iPad del simulador la lista nativa de un desplegable no se dibuja: se abre una propia junto a la casilla. */
+export function installSimSelect() {
+  if (!inSim) return;
+  let box = null;
+  const close = () => { box?.remove(); box = null; };
+  const open = (sl) => {
+    sl.dispatchEvent(new Event('focus')); // las listas con número y nombre se expanden
+    close();
+    const r = sl.getBoundingClientRect();
+    box = h('div', { class: 'sim-sel', translate: 'no', role: 'listbox' }, [...sl.options].map((o) => h('button', {
+      type: 'button', role: 'option', class: o.selected ? 'on' : '', 'aria-selected': String(o.selected),
+      onClick: (ev) => { ev.stopPropagation(); sl.value = o.value; sl.dispatchEvent(new Event('input', { bubbles: true })); sl.dispatchEvent(new Event('change', { bubbles: true })); close(); },
+    }, o.textContent)));
+    box.style.minWidth = `${Math.max(120, r.width)}px`;
+    document.body.append(box);
+    const hh = box.offsetHeight, below = innerHeight - r.bottom - 8;
+    box.style.left = `${Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8))}px`;
+    box.style.top = `${hh <= below || below >= r.top ? r.bottom + 4 : Math.max(8, r.top - hh - 4)}px`;
+    box.style.maxHeight = `${Math.max(160, Math.max(below, r.top - 12))}px`;
+    box.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  };
+  addEventListener('mousedown', (e) => { const sl = e.target.closest?.('select'); if (sl && !sl.disabled) { e.preventDefault(); e.stopPropagation(); open(sl); } else if (box && !e.target.closest('.sim-sel')) close(); }, true);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); }, true);
+  document.addEventListener('scroll', close, true);
 }

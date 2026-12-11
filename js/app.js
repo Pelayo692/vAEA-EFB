@@ -9,13 +9,14 @@ import { note } from './ui.js';
 import { APPS, HOME, PROFILE } from './apps.js';
 import { avatarEl } from './avatar.js';
 import { installSimGuard } from './simguard.js';
-import { installSimKeys, installSimDrag } from './simkeys.js';
+import { installSimKeys, installSimDrag, installSimSelect } from './simkeys.js';
 import { needsLock, showLock } from './lock.js';
 
 const root = document.getElementById('root');
 installSimGuard();
 installSimKeys();
 installSimDrag();
+installSimSelect();
 
 const ROUTES = [[HOME.id, 'Inicio', 'home', HOME.load], ...APPS.map((a) => [a.id, a.label, a.icon, a.load]), [PROFILE.id, PROFILE.label, PROFILE.icon, PROFILE.load]];
 
