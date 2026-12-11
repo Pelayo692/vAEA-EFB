@@ -9,7 +9,7 @@ import { buildXpExplorer } from './xpexplorer.js';
 const T = (es, en) => (lang === 'en' ? en : es);
 
 // Ground necesita un vuelo con el briefing firmado (cuarto valor); el explorador de X-Plane no.
-const DEV_TOOLS = false;   // el explorador de X-Plane es una herramienta de pruebas: oculto de momento (ponlo en true para volver a verlo)
+const DEV_TOOLS = true;   // el explorador de X-Plane es una herramienta de pruebas: oculto de momento (ponlo en true para volver a verlo)
 const SECTIONS = [['ground', 'Ground', (flight) => buildGround(flight), true], ...(DEV_TOOLS ? [['xplane', 'X-Plane', () => buildXpExplorer(), false]] : [])];
 let sel = 'ground';
 
