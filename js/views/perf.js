@@ -513,7 +513,11 @@ function landingScreen(flight, settings, enroute) {
   const res = h('div', { class: 'opt-res' });
   const notes = h('div', { class: 'opt-notes' });
   let last = null;
+  const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
+  let calcEl = null; // botón CALC: resaltado mientras hay datos sin calcular
+  const clearRes = () => { calcEl?.classList.add('stale'); clear(res); clear(notes); res.append(hint()); last = null; };
   const calc = () => {
+    calcEl?.classList.remove('stale');
     clear(res); clear(notes);
     const w = val(I.w), elev = val(I.elev), lda = val(I.lda), qv = qnhHpa(val(I.qnh)), oat = oatC(val(I.oat));
     if (!ok(w, elev, lda, qv)) {
@@ -559,13 +563,13 @@ function landingScreen(flight, settings, enroute) {
   rwySel.addEventListener('change', () => { I.rwy.value = rwySel.value; I.rwy.dispatchEvent(new Event('input')); });
   const windSubEl = subEl(), oatSub = subEl(), qnhSub = subEl();
   const updWind = () => { const hdg = C.runwayHeading(I.rwy.value); const w = wndKt(I.wind); windSubEl.textContent = hdg !== null && ok(w.dir, w.spd) ? windSub(C.windComponents(w.dir, w.spd, hdg), true) : ''; updSubs(I, oatSub, qnhSub); };
-  const onAny = () => { updWind(); calc(); };
+  const onAny = () => { updWind(); clearRes(); };
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
   const icao = () => icaoNow();
   const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('COND', S.cond), row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)), row('OAT', cell(I.oat, unitBtn('temp', I), oatSub, signBtn(I.oat))), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/B', S.ab), (rows.elev = row('ELEV', cell(I.elev, 'ft'))), (rows.lda = row('LDA', cell(I.lda, 'm'))), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
-  const col3 = h('div', { class: 'opt-col' }, row('LDW', cell(I.w, u.toUpperCase())), h('button', { type: 'button', class: 'opt-calc', onClick: calc }, 'CALC'), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
+  const col3 = h('div', { class: 'opt-col' }, row('LDW', cell(I.w, u.toUpperCase())), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
   const pf = peekPerfPrefill();
   if (pf?.kind === (enroute ? 'enroute' : 'dispatch') && pf.icao) {
     I.arpt.value = pf.icao; I.arpt.dispatchEvent(new Event('change'));
@@ -573,8 +577,11 @@ function landingScreen(flight, settings, enroute) {
     fillWx(I, pf);
   }
   applyDbL();
-  updWind(); calc();
-  return h('div', {}, shell(flight, 'landing', [col1, col2, col3], res, {
+  updWind(); clearRes();
+  const screen = shell(flight, 'landing', [col1, col2, col3], res, {
+    calc: () => calc(),
     metar: () => metarInto(icao(), I, onAny),
-  }), notes);
+  });
+  calcEl = screen.querySelector('.opt-calcbtn'); calcEl.classList.add('stale');
+  return h('div', {}, screen, notes);
 }
