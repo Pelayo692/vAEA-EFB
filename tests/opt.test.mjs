@@ -20,7 +20,8 @@ test('pista larga: se reduce empuje y la V1 baja con pista mojada', () => {
 import { computeLanding } from '../js/opt.js';
 test('aterrizaje: Vapp > Vref y más autofreno acorta la distancia', () => {
   const r = computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 3000, rwy: '36L', wd: 0, ws: 10 });
-  assert.ok(r.vapp > r.vref); assert.ok(r.list[0].real > r.list[3].real); assert.equal(r.fits, true);
+  assert.ok(r.vapp > r.vref); assert.ok(r.list[1].real > r.list[4].real); assert.ok(r.list[0].real < r.list[4].real); assert.equal(r.fits, true);
+  assert.equal(r.list[0].ab, 'MANUAL'); // la lista empieza por MAX MANUAL, la frenada más corta
 });
 test('aterrizaje: pista corta no cabe', () => {
   assert.equal(computeLanding({ wKg: 65000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 1400, cond: 'wet' }).fits, false);
@@ -54,7 +55,7 @@ test('código de pista RWYCC: 6 seca … 1 mala; mala = más distancia, V1 menor
   assert.ok(r.dry.reqM < r.wet.reqM && r.wet.reqM < r['4'].reqM && r['4'].reqM < r['1'].reqM);
   assert.ok(r.dry.v1 > r.wet.v1 && r.wet.v1 > r['1'].v1);
   assert.equal(r['2'].derate, 'TO'); assert.equal(r['2'].fullForced, true);
-  assert.ok(computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 4000, cond: '2' }).real > computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 4000, cond: 'dry' }).real);
+  assert.ok(computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 4000, cond: '2' }).list.find((x) => x.ab === 'MAX').real > computeLanding({ wKg: 60000, flap: 30, qnh: 1013.25, elevFt: 0, ldaM: 4000, cond: 'dry' }).list.find((x) => x.ab === 'MAX').real);
 });
 
 test('flaps de despegue 1, 5, 10, 15 y 25: más flap = menos distancia y velocidades menores', () => {

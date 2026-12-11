@@ -186,7 +186,7 @@ export const vref40 = (wKg) => Math.round(139 + 0.00117 * (wKg - 66400)); // cal
 
 // ───────────── Aterrizaje (aproximado, 737-800) ─────────────
 export const AUTOBRAKES = ['1', '2', '3', 'MAX'];
-const LDG_BASE = { 1: 2050, 2: 1780, 3: 1500, MAX: 1180 }; // m, MLW 65 300 kg, flap 30, nivel del mar, pista seca
+const LDG_BASE = { MANUAL: 930, 1: 2050, 2: 1780, 3: 1500, MAX: 1180 }; // m, MLW 65 300 kg, flap 30, nivel del mar, pista seca (MANUAL ≈ MAX × 900/1145, del FPPM)
 
 /** Distancia real de aterrizaje (m, de los 50 ft a parada) con el autofreno dado. */
 export function landingDistance({ wKg, flap = 30, ab = '3', paFt = 0, head = 0, cf = 1, slope = 0 }) {
@@ -196,8 +196,25 @@ export function landingDistance({ wKg, flap = 30, ab = '3', paFt = 0, head = 0, 
   return d * cf;
 }
 
+/** Tiempo de enfriado de frenos (min, en tierra y en vuelo) para un autofreno. APROXIMADO: el archivo de tablas
+ *  del FCOM no trae la tabla de enfriado de frenos, así que se estima desde la energía que absorben los frenos
+ *  en la toma: E = ½·m·Vapp², repartida entre los 4 frenos según el autofreno (a más frenada, más energía se
+ *  llevan los frenos; con autofreno bajo, el resto lo hacen aerodinámica y reversas). Por debajo de ~20 MJ por
+ *  freno no hace falta esperar; por encima, ~1,5 min por MJ extra (algo más con calor). En vuelo el aire enfría
+ *  más rápido (~60 % del tiempo en tierra). No es la tabla oficial: úsese con margen. */
+const COOL_SHARE = { MANUAL: 0.55, MAX: 0.5, 3: 0.42, 2: 0.33, 1: 0.25 };
+export function brakeCooling({ wKg, vappKt, ab, oatC = 15 }) {
+  const v = vappKt * 0.514444; // kt → m/s
+  const ePerBrake = (0.5 * wKg * v * v * (COOL_SHARE[ab] ?? 0.4)) / 4 / 1e6; // MJ por freno
+  const ground = Math.max(0, Math.round((ePerBrake - 20) * 1.5 + Math.max(0, oatC - 15) * 0.3));
+  return { ground, inflight: Math.round(ground * 0.6) };
+}
+
+/** Orden de la tabla del OPT: de más a menos frenada (MAX MANUAL es la más corta). */
+export const LDG_ORDER = ['MANUAL', '1', '2', '3', 'MAX'];
+
 export function computeLanding(i) {
-  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null } = i;
+  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null, vrefAdd = 5, rev } = i;
   const cc = rwycc(cond);
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
@@ -209,25 +226,29 @@ export function computeLanding(i) {
   const add = Math.round(clamp(Math.max(0, wind.head) / 2 + gust, 5, 15)); // corrección de viento: media del viento de cara + ráfaga, entera
   const k = enroute ? 1.15 : cc.k; // factor de despacho aproximado (solo sin tablas)
   const devC = (Number.isFinite(oat) ? oat : 15) - isaTempC(pa0);
+  const vrefTot = vrefAdd + add; // velocidad por encima de la Vref de tabla: lo que pone el piloto + la corrección de viento
   // Distancia real (tablas: viento real y velocidad de aproximación VREF + corrección) y distancia requerida
   const dist = (b, f, headKt) => (L
-    ? L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt, slope, devC, vrefAdd: add })
+    ? L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt, slope, devC, vrefAdd: vrefTot, rev })
     : landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headKt >= 0 ? headKt * 0.5 : headKt * 1.5, cf: cc.ld, slope }));
   const reqOf = (b, f) => {
     if (!L) return landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headEff, cf: cc.ld, slope }) * k;
     if (enroute) return dist(b, f, wind.head) * 1.15; // evaluación en vuelo: distancia real + 15 %
-    const fact = L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: add });
+    const fact = L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: vrefTot, rev });
     if (cond === 'dry') return fact * 1.67;
     // despacho en pista no seca: lo que pide la tabla de ese estado +15 %, y como mínimo la distancia seca ×1,67×1,15
-    const dry = L.distance({ flap: f, ab: b, cond: 'dry', wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: add });
+    const dry = L.distance({ flap: f, ab: b, cond: 'dry', wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: vrefTot, rev });
     return Math.max(fact * 1.15, dry * 1.92);
   };
-  const fitsAt = (f) => AUTOBRAKES.some((b) => reqOf(b, f) <= ldaM * 0.95);
+  const fitsAt = (f) => LDG_ORDER.some((b) => reqOf(b, f) <= ldaM * 0.95);
   const flap = flapIn === 'OPT' || !flapIn ? (fitsAt(30) ? 30 : 40) : flapIn;
-  const v40 = vref40(wKg), vref = fcom?.vref?.(flap, wKg) ?? ({ 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5);
-  const list = AUTOBRAKES.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)) }));
-  const pick = ab === 'OPT' ? (list.find((r) => r.req <= ldaM * 0.95) || list[list.length - 1]) : list.find((r) => r.ab === ab);
+  const v40 = vref40(wKg), vrefTab = fcom?.vref?.(flap, wKg) ?? ({ 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5);
+  const vref = vrefTab + vrefAdd, vapp = vref + add; // VREF con lo que pone el piloto; VAPP con la corrección de viento
+  const list = LDG_ORDER.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)), cool: brakeCooling({ wKg, vappKt: vapp, ab: b, oatC: oat }) }));
+  // Recomendado: la frenada más suave que cabe (de menos a más: 1, 2, 3, MAX, MANUAL); si ninguna cabe, MAX MANUAL
+  const pick = ab !== 'OPT' ? (list.find((r) => r.ab === ab) || list[0])
+    : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).find((r) => r.req <= ldaM * 0.95) || list[0]);
   return {
-    vref, vapp: vref + add, add, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaM, margin: Math.round(ldaM - pick.req), list, head: wind.head, tables: !!L,
+    vref, vrefTab, vrefAdd, vapp, add, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaM, margin: Math.round(ldaM - pick.req), list, head: wind.head, tables: !!L,
 cross: wind.cross, side: wind.side, pa: Math.round(dd.pa) };
 }
