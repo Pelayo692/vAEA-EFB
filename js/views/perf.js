@@ -24,6 +24,16 @@ const weightIn = (kg, from = 'kg', u) => { if (kg === null || kg === undefined) 
 // ───── piezas del formato OPT ─────
 // Todas las celdas de valor miden lo mismo: un control que ocupa toda la celda, con la unidad dentro y, debajo, la conversión.
 const inp = (value, { type = 'text', ph = '', upper = false, max = null } = {}) => h('input', { class: `opt-in${upper ? ' upper' : ''}`, type, inputmode: type === 'number' ? 'decimal' : null, step: type === 'number' ? 'any' : null, value: value ?? '', placeholder: ph, maxlength: max, autocomplete: 'off', spellcheck: 'false' });
+/** Lista con número y nombre («6-DRY»); en la casilla ya elegida solo el nombre («DRY»). */
+const shortCond = (sl) => {
+  const lab = new Map([...sl.options].map((o) => [o.value, o.textContent]));
+  const cut = (t) => t.replace(/^\d+-/, '');
+  const expand = () => { for (const o of sl.options) o.textContent = lab.get(o.value); };
+  const shrink = () => { for (const o of sl.options) o.textContent = o === sl.selectedOptions[0] ? cut(lab.get(o.value)) : lab.get(o.value); };
+  ['focus', 'mousedown', 'touchstart'].forEach((ev) => sl.addEventListener(ev, expand, { passive: true }));
+  ['change', 'blur'].forEach((ev) => sl.addEventListener(ev, shrink));
+  shrink(); return sl;
+};
 const sel = (opts, value) => h('select', { class: 'opt-in opt-sel' }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value) }, l)));
 const cell = (ctl, unit = '', sub = null, sign = null) => h('div', { class: `opt-cell${unit ? ' has-unit' : ''}${sign ? ' has-sign' : ''}` }, h('div', { class: 'opt-box' }, ctl, sign ? h('span', { class: 'opt-unit-group' }, sign, unit) : (unit ? (typeof unit === 'string' ? h('span', { class: 'opt-unit' }, unit) : unit) : null)), sub);
 const row = (label, ...ctl) => h('div', { class: 'opt-row' }, h('span', { class: 'opt-l' }, label), h('div', { class: 'opt-v' }, ...ctl.map((c) => (c?.classList?.contains('opt-cell') ? c : cell(c)))));
@@ -275,7 +285,7 @@ function takeoffScreen(flight, settings) {
   windAuto(I.wind); qnhAuto(I.qnh);
   const S = {
     intx: sel([['ALL', 'FULL']], 'ALL'), // «FULL» = pista entera; el valor interno sigue siendo 'ALL'
-    cond: sel(CONDS(), 'dry'),
+    cond: shortCond(sel(CONDS(), 'dry')),
     rtg: sel([['OPT', 'OPTIMUM'], ['TO', 'TO (26K)'], ['TO-1', 'TO-1 (24K)'], ['TO-2', 'TO-2 (22K)']], 'OPT'),
     flap: sel([['OPT', 'OPTIMUM'], [1, 'FLAP 1'], [5, 'FLAP 5'], [10, 'FLAP 10'], [15, 'FLAP 15'], [25, 'FLAP 25']], 'OPT'),
     ac: sel([['AUTO', 'AUTO'], ['ON', 'BLEEDS ON'], ['OFF', 'BLEEDS OFF']], 'AUTO'),
@@ -462,7 +472,7 @@ function landingScreen(flight, settings, enroute) {
   };
   windAuto(I.wind); qnhAuto(I.qnh);
   const S = {
-    cond: sel(CONDS(), 'dry'),
+    cond: shortCond(sel(CONDS(), 'dry')),
     flap: sel([['OPT', 'OPTIMUM'], [15, 'FLAP 15'], [30, 'FLAP 30'], [40, 'FLAP 40']], 'OPT'),
     ab: sel([['OPT', 'A/B OPTIMUM'], ['1', 'A/B 1'], ['2', 'A/B 2'], ['3', 'A/B 3'], ['MAX', 'A/B MAX']], 'OPT'),
   };
