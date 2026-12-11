@@ -2314,3 +2314,9 @@ body.osk-on main { padding-bottom: 290px; }
 .in-sim .lb-pulse, .in-sim .lb-ghost::before, .in-sim .pc-holo::before, .in-sim .pc-step.now .pc-step-ep::before, .in-sim .lb-dot.sug { animation: none !important; }
 .in-sim .epaulette, .in-sim .pc-step-ep .epaulette, .in-sim .lb-map-svg * { filter: none !important; }
 .in-sim main { overscroll-behavior: contain; }
+
+/* Zibo > Ground: el avión y su entorno se quedan fijos y solo se desplaza la columna de la derecha */
+@media (min-width: 820px) {
+  .gd-stage { position: sticky; top: 8px; align-self: start; }
+  .gd-stage .gd-svg { max-height: calc(100vh - 150px); }
+}
