@@ -167,7 +167,7 @@ function dbStrip() {
 
 // ───── tablas del FCOM (despegue) ─────
 /** El archivo trae todo lo actual: aterrizaje, límites de los tres derates y el rating 22K. */
-const tablesFull = (f) => !!(f?.landing && f.limitsOf?.('TO-1') && f.limitsOf?.('TO-2') && f.rating?.('22k'));
+const tablesFull = (f) => !!(f?.landing && f.limitsOf?.('TO-1') && f.limitsOf?.('TO-2') && f.rating?.('22k') && f.vref);
 
 function perfStrip(old = false) {
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onChange: async () => {
@@ -395,7 +395,7 @@ function takeoffScreen(flight, settings) {
           out('FLAP', String(r.flap)), out('MFRA', `${fmtNum(mfra)} ft MSL`, '', '(1000 AGL)'), out('TRIM', r.trim.toFixed(1), '', ok(cg) ? `CG ${cg} %` : ''),
           out('RWY / INTX', `${last.rwy || '–'}/${last.intx === 'ALL' ? 'FULL' : last.intx}`), h('div', { class: 'opt-o' }), h('div', { class: 'opt-o' }),
           out('TOGW', `${fmtNum(w)} ${wu.toUpperCase()}`), out(name, r.n1.toFixed(1), 'hot'), out('SEL TEMP', r.sel ? `${r.sel} C` : '–')),
-        h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${vref40(wKg)} KT`)))));
+        h('div', { class: 'opt-or' }, vsp('V1', r.v1), vsp('VR', r.vr), vsp('V2', r.v2), h('div', { class: 'opt-vref' }, h('small', {}, 'Vref40'), h('b', {}, `${getFcom()?.vref?.(40, wKg) ?? vref40(wKg)} KT`)))));
     res.append(diagram(r, { rwy: last.rwy, tora, cwy: last.cwy, swy: last.swy, cond: last.cond }));
     if (r.fullForced) notes.append(h('div', { class: 'opt-info' }, T('Con esta pista (código 3 o menor) no se usa empuje reducido: se calcula con empuje pleno.', 'On this runway (code 3 or lower) reduced thrust is not used: the calculation uses full thrust.')));
     if (r.overweight) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));

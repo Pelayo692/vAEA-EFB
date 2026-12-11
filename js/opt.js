@@ -224,7 +224,7 @@ export function computeLanding(i) {
   };
   const fitsAt = (f) => AUTOBRAKES.some((b) => reqOf(b, f) <= ldaM * 0.95);
   const flap = flapIn === 'OPT' || !flapIn ? (fitsAt(30) ? 30 : 40) : flapIn;
-  const v40 = vref40(wKg), vref = { 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5;
+  const v40 = vref40(wKg), vref = fcom?.vref?.(flap, wKg) ?? ({ 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5);
   const list = AUTOBRAKES.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)) }));
   const pick = ab === 'OPT' ? (list.find((r) => r.req <= ldaM * 0.95) || list[list.length - 1]) : list.find((r) => r.ab === ab);
   return {

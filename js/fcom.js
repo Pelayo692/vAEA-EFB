@@ -203,7 +203,11 @@ export function makeFcom(bundle) {
   };
   const limitsF = mkF(bundle.limitsFlaps);
   const byRating = { TO: limitsF, 'TO-1': mkF(bundle.limitsFlaps24), 'TO-2': mkF(bundle.limitsFlaps22) };
+  const vr = bundle.vref;
+  /** VREF (kt) por flap (15, 30, 40) y peso (kg), de la tabla del QRH; null si el archivo no la trae. */
+  const vref = vr ? (flap, wKg) => { const a = vr.flaps[String(flap)]; return a ? Math.round(lerp1(vr.weights, a, wKg / 1000)) : null; } : null;
   return {
+    vref,
     /** Límites de despegue de todos los flaps (FPPM 26K) o null si el archivo no los trae. */
     limitsF,
     /** Límites del derate ('TO' 26K, 'TO-1' 24K, 'TO-2' 22K) o null si el archivo no los trae. */

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeFcom } from '../js/fcom.js';
-import { computeTakeoff } from '../js/opt.js';
+import { computeTakeoff, computeLanding } from '../js/opt.js';
 
 const file = process.env.PERF_FCOM;
 const skip = !file || !fs.existsSync(file);
@@ -132,4 +132,11 @@ test('clearway y stopway ajustan V1 con las tablas del FPPM (seca: clearway − 
   const wet = computeTakeoff({ ...b, cond: 'wet' });
   assert.equal(computeTakeoff({ ...b, cond: 'wet', cwyM: 200 }).v1, wet.v1); // en mojada no se usa clearway
   assert.ok(computeTakeoff({ ...b, cond: 'wet', swyM: 200 }).v1 > wet.v1);
+});
+
+test('VREF de la tabla del QRH por flap y peso (60 t: 149 / 142 / 134)', { skip }, () => {
+  assert.deepEqual([15, 30, 40].map((f) => F.vref(f, 60000)), [149, 142, 134]);
+  assert.equal(F.vref(30, 65000), 148); // interpolado entre 60 t (142) y 70 t (153), redondeado
+  const r = computeLanding({ wKg: 62900, flap: 30, qnh: 1013, elevFt: 0, ldaM: 3000, fcom: F });
+  assert.equal(r.vref, F.vref(30, 62900));
 });
