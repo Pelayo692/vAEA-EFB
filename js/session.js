@@ -236,7 +236,7 @@ export async function startDemo() {
   // Fecha de salida de demostración: dentro de 30 minutos.
   ofp.times.schedOut = Date.now() + 30 * 60_000;
   ofp.times.schedIn = ofp.times.schedOut + (ofp.times.eteS + 900) * 1000;
-  store.set({ demo: true, flight: flightFromOfp(ofp), pilot: { name: 'Piloto de demostración', rank: 'Primer oficial', username: 'DEMO', vaVerified: false }, bookings: [] });
+  store.set({ demo: true, flight: flightFromOfp(ofp), pilot: { name: 'Piloto de demostración', rank: 'Junior Officer', username: 'DEMO', vaVerified: false, hours: 72.6, flights: 66, pireps: 66, points: 5200, bonus: 300, joinDate: '2026-09-18' }, bookings: [] });
   store.setSettings({ telemetryMode: 'demo' });
   applyTelemetry();
 }

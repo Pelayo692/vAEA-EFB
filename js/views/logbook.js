@@ -5,7 +5,7 @@ import { h, svg, icon, clear } from '../util.js';
 import { lang, locale } from '../i18n.js';
 import { loadAirports, networkAirports } from '../airports.js';
 import { loadAirportPos, loadAirportCities } from '../network.js';
-import { loadFlights, rankProgress } from '../vamsys.js';
+import { loadFlights } from '../vamsys.js';
 import { summarize, demoFlights, buildPassport, gcNm, BUTTER, SOFT } from '../logbook-core.js';
 import { countryName } from '../countries.js';
 import { flightMap } from './logbook-map.js';
@@ -71,7 +71,7 @@ function hero(D) {
   const chips = h('ul', { class: 'lb-chips' },
     [[S.totals.flights, T('vuelos', 'flights')], [S.totals.airports, T('aeropuertos', 'airports')], [S.countries.length, T('países', 'countries')]].map(([n, l]) => h('li', {}, h('b', {}, fmtN(n)), h('span', {}, l))));
   countUp(hours, S.totals.minutes / 60, { decimals: 1 });
-  return h('section', { class: 'lb-sky' }, map.el, h('div', { class: 'lb-sky-fade' }), body, chips);
+  return h('section', { class: 'lb-sky' }, map.el, body, chips);
 }
 
 function worldStats(D) {
@@ -218,11 +218,9 @@ function ring(pct, big, label, sub, cls) {
     h('div', { class: 'lb-ring-t' }, h('strong', {}, label), sub ? h('small', {}, sub) : null));
 }
 
-function goals(D, pilot) {
+function goals(D) {
   const { S } = D;
   const rings = [ring(S.vaTotal ? S.vaVisited / S.vaTotal : 0, `${S.vaVisited}/${S.vaTotal}`, T('Pasaporte', 'Passport'), T(`Te faltan ${S.vaTotal - S.vaVisited} destinos`, `${S.vaTotal - S.vaVisited} destinations to go`), 'gold')];
-  const rp = rankProgress(pilot);
-  if (rp?.next) rings.push(ring((rp.pct || 0) / 100, `${Math.round(rp.pct || 0)}%`, T(`Rumbo a ${rp.next}`, `On the way to ${rp.next}`), T('Siguiente rango', 'Next rank'), 'cyan'));
   if (S.landings) {
     const soft = S.flights.filter((f) => f.ok && (f.cls === 'butter' || f.cls === 'good')).length;
     rings.push(ring(soft / S.landings, `${Math.round((soft / S.landings) * 100)}%`, T('Aterrizajes suaves', 'Smooth landings'), T(`${soft} de ${S.landings} a ${SOFT} fpm o menos`, `${soft} of ${S.landings} at ${SOFT} fpm or less`), 'green'));
@@ -248,7 +246,7 @@ function summaryTab(D, ctx, go) {
   if (!D.S.totals.flights && !D.S.totals.pending) {
     return h('div', {}, hero(D), h('div', { class: 'lb-empty' }, h('h2', {}, T('Tu cielo está en blanco', 'Your sky is blank')), h('p', { class: 'muted' }, T('Cuando se acepte tu primer vuelo, aquí aparecerán la ruta, tu aterrizaje y el primer sello del pasaporte.', 'Once your first flight is accepted, its route, your landing and your first passport stamp will show up here.'))), suggestion(D, go));
   }
-  return h('div', {}, hero(D), worldStats(D), bestSection(D), landingsSection(D), h('div', { class: 'lb-two' }, consistency(D), goals(D, ctx.store.get().pilot)), suggestion(D, go));
+  return h('div', {}, hero(D), worldStats(D), bestSection(D), landingsSection(D), h('div', { class: 'lb-two' }, consistency(D), goals(D)), suggestion(D, go));
 }
 
 // ── Vuelos: lista y mapa ─────────────────────────────────────────────────

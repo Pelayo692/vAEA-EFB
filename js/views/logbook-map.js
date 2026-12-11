@@ -1,8 +1,10 @@
-// Mapa del logbook: tierra de puntos con tus rutas como arcos. Se arrastra, se hace zoom (rueda, pellizco, doble clic o botones)
-// y se puede ver a pantalla completa. Todas las rutas se dibujan igual: el color no depende del aterrizaje.
+// Mapa del logbook: mapa real (mar, tierra, fronteras y nombres de países) con tus rutas en línea recta y una chincheta por aeropuerto.
+// Se arrastra, se hace zoom (rueda, pellizco, doble clic o botones) y se puede ver a pantalla completa.
+// Todas las rutas se dibujan igual: el color no depende del aterrizaje.
 import { h, svg, icon } from '../util.js';
-import { lang } from '../i18n.js';
-import { WORLD_PATH, WORLD_BOUNDS } from '../world.js';
+import { lang, locale } from '../i18n.js';
+import { WORLD_PATH, BORDERS_PATH, COUNTRY_LABELS, WORLD_BOUNDS } from '../world.js';
+import { countryName } from '../countries.js';
 import { project } from '../logbook-core.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
@@ -11,15 +13,8 @@ const PLANE = 'M6 0 L2.2 -1.1 L-.5 -5.2 L-2.1 -5.2 L-.9 -1.3 L-4.2 -1 L-5.4 -2.6
 const MIN_W = 22, MAX_W = 960;
 const WX = WORLD_BOUNDS[1][0], WY = WORLD_BOUNDS[1][1];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const LEVELS = [1.1, 2.2, 4.4, 8.8, 17.6];   // separación de los puntos de tierra (unidades del mapa), siempre el doble de la anterior
-
-const ctrl = (a, b, k = 0.27) => {
-  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
-  let nx = -dy / d, ny = dx / d;
-  if (ny > 0) { nx = -nx; ny = -ny; }   // el arco siempre se curva hacia el norte, como en un mapa de rutas
-  return [mx + nx * d * k, my + ny * d * k];
-};
-const arcD = (a, b) => { const c = ctrl(a, b); return `M${a[0].toFixed(2)} ${a[1].toFixed(2)} Q${c[0].toFixed(2)} ${c[1].toFixed(2)} ${b[0].toFixed(2)} ${b[1].toFixed(2)}`; };
+const line = (a, b) => `M${a[0].toFixed(2)} ${a[1].toFixed(2)} L${b[0].toFixed(2)} ${b[1].toFixed(2)}`;
+const PIN = 'M0 0 C-3 -6 -8 -10 -8 -17 A8 8 0 1 1 8 -17 C8 -10 3 -6 0 0 Z';
 
 let seq = 0;
 
@@ -32,27 +27,20 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
   const xy = (icao) => (pos[icao] ? project(pos[icao][0], pos[icao][1]) : null);
   let box = { w: 1000, h: 1000 / aspect };
   let view = { cx: 0, cy: -60, w: 200 };
-  let routes = [], aps = [], planeEl = null, hasSel = false, lastLevel = -1, flyId = 0, first = hero, touched = false;
+  let routes = [], aps = [], planeEl = null, hasSel = false, flyId = 0, first = hero, touched = false;
+  const loc = locale();
+  const cns = COUNTRY_LABELS.map(([c, x, y, w]) => { const name = countryName(c, loc); return { x, y, w, est: name.length * 6.7, vis: null, t: svg('text', { class: 'lb-cn', 'text-anchor': 'middle' }, name) }; });
 
-  const patternDot = svg('circle', { fill: '#9fb6ff' });
-  const pattern = svg('pattern', { id: `${id}-dots`, patternUnits: 'userSpaceOnUse' }, patternDot);
-  const blur = svg('feGaussianBlur', { stdDeviation: 3 });
-  const arcsGlow = svg('g', { class: 'lb-arcs-glow', filter: `url(#${id}-glow)`, opacity: '.7', fill: 'none', 'stroke-linecap': 'round' });
   const arcsG = svg('g', { class: 'lb-arcs', fill: 'none', 'stroke-linecap': 'round' });
   const selG = svg('g', { class: 'lb-arc-sel', fill: 'none', 'stroke-linecap': 'round' });
   const apsG = svg('g', { class: 'lb-aps' });
+  const cnG = svg('g', { class: 'lb-cns' }, cns.map((c) => c.t));
   const planeG = svg('g', {});
   const root = svg('svg', { class: 'lb-map-svg', viewBox: '-100 -50 200 100', preserveAspectRatio: 'xMidYMid meet', role: 'img', tabindex: 0, 'aria-label': T('Mapa con las rutas que has volado. Arrastra para moverlo y usa la rueda para acercar.', 'Map of the routes you have flown. Drag to move it and use the wheel to zoom.') },
-    svg('defs', {},
-      svg('path', { id: `${id}-w`, d: WORLD_PATH }),
-      svg('clipPath', { id: `${id}-land` }, svg('use', { href: `#${id}-w` })),
-      pattern,
-      svg('radialGradient', { id: `${id}-sea`, cx: '50%', cy: '55%', r: '75%' }, svg('stop', { offset: 0, 'stop-color': '#17265f' }), svg('stop', { offset: 1, 'stop-color': '#060b22' })),
-      svg('filter', { id: `${id}-glow`, filterUnits: 'userSpaceOnUse', x: -WX - 20, y: -WY - 20, width: WX * 2 + 40, height: WY * 2 + 40 }, blur)),
-    svg('rect', { x: -WX - 600, y: -WY - 400, width: WX * 2 + 1200, height: WY * 2 + 800, fill: `url(#${id}-sea)` }),
-    svg('use', { href: `#${id}-w`, fill: '#5d78d6', 'fill-opacity': '.18' }),
-    svg('rect', { x: -WX - 4, y: -WY - 4, width: WX * 2 + 8, height: WY * 2 + 8, fill: `url(#${id}-dots)`, 'clip-path': `url(#${id}-land)`, opacity: '.8' }),
-    arcsGlow, arcsG, selG, apsG, planeG);
+    svg('rect', { class: 'lb-sea', x: -WX - 600, y: -WY - 400, width: WX * 2 + 1200, height: WY * 2 + 800 }),
+    svg('path', { class: 'lb-land', d: WORLD_PATH }),
+    svg('path', { class: 'lb-borders', d: BORDERS_PATH }),
+    cnG, arcsG, selG, apsG, planeG);
 
   const zoomIn = h('button', { type: 'button', class: 'lb-mapbtn', title: T('Acercar', 'Zoom in'), 'aria-label': T('Acercar', 'Zoom in'), onClick: () => zoomBy(0.6, true) }, icon('plus', 18));
   const zoomOut = h('button', { type: 'button', class: 'lb-mapbtn', title: T('Alejar', 'Zoom out'), 'aria-label': T('Alejar', 'Zoom out'), onClick: () => zoomBy(1 / 0.6, true) }, icon('minus', 18));
@@ -62,24 +50,21 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
 
   // ── Vista ──
   const k = () => view.w / box.w;                           // unidades del mapa por píxel
-  function level() { const px = k(); for (let i = 0; i < LEVELS.length; i++) if (LEVELS[i] / px >= 7) return i; return LEVELS.length - 1; }
-  let glowTimer = 0;
-  function apply(moving) {
+  function apply() {
     const kk = k(), vh = view.w * box.h / box.w;
     view.cx = clamp(view.cx, -WX, WX); view.cy = clamp(view.cy, -WY, WY);
     root.setAttribute('viewBox', `${(view.cx - view.w / 2).toFixed(3)} ${(view.cy - vh / 2).toFixed(3)} ${view.w.toFixed(3)} ${vh.toFixed(3)}`);
-    const lv = level();
-    if (lv !== lastLevel) {
-      lastLevel = lv; const p = LEVELS[lv];
-      pattern.setAttribute('width', p); pattern.setAttribute('height', p);
-      patternDot.setAttribute('cx', p / 2); patternDot.setAttribute('cy', p / 2); patternDot.setAttribute('r', p * 0.2);
-    }
-    for (const r of routes) { r.p.setAttribute('stroke-width', ((1.1 + Math.min(r.n, 8) * 0.3) * kk).toFixed(3)); r.g.setAttribute('stroke-width', ((2.4 + Math.min(r.n, 8) * 0.4) * kk).toFixed(3)); if (r.s) r.s.setAttribute('stroke-width', (3.2 * kk).toFixed(3)); }
-    blur.setAttribute('stdDeviation', (3.2 * kk).toFixed(3));
+    for (const r of routes) { r.p.setAttribute('stroke-width', ((1.5 + Math.min(r.n, 6) * 0.4) * kk).toFixed(3)); if (r.s) r.s.setAttribute('stroke-width', (3.6 * kk).toFixed(3)); }
     const all = box.w / view.w > 7.4;
-    for (const a of aps) { a.g.setAttribute('transform', `translate(${a.xy[0].toFixed(3)} ${a.xy[1].toFixed(3)}) scale(${kk.toFixed(4)})`); a.t.style.display = a.top || all ? '' : 'none'; }
-    if (planeEl) planeEl.setAttribute('transform', `scale(${(kk * 1.05).toFixed(4)})`);
-    if (moving) { arcsGlow.style.display = 'none'; clearTimeout(glowTimer); glowTimer = setTimeout(() => { arcsGlow.style.display = ''; }, 160); }
+    for (const a of aps) { a.g.setAttribute('transform', `translate(${a.xy[0].toFixed(3)} ${a.xy[1].toFixed(3)}) scale(${(kk * (a.hub ? 1 : 0.8)).toFixed(4)})`); a.t.style.display = a.top || all ? '' : 'none'; }
+    // los nombres de países aparecen cuando el país es lo bastante grande en pantalla para llevar su nombre
+    const x0 = view.cx - view.w / 2 - 40, x1 = view.cx + view.w / 2 + 40, y0 = view.cy - vh / 2 - 10, y1 = view.cy + vh / 2 + 10;
+    for (const c of cns) {
+      const on = c.w / kk > c.est * 0.9 && c.x > x0 && c.x < x1 && c.y > y0 && c.y < y1;
+      if (on !== c.vis) { c.vis = on; c.t.style.display = on ? '' : 'none'; }
+      if (on) c.t.setAttribute('transform', `translate(${c.x} ${c.y}) scale(${kk.toFixed(4)})`);
+    }
+    if (planeEl) planeEl.setAttribute('transform', `scale(${(kk * 1.1).toFixed(4)})`);
   }
   function measure() {
     const r = el.getBoundingClientRect();
@@ -97,7 +82,7 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
       const q = Math.min(1, (t - t0) / ms), e = 1 - (1 - q) ** 3;
       // el zoom se interpola en logaritmo para que se note igual al acercar que al alejar
       view = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, w: Math.exp(Math.log(from.w) + (Math.log(to.w) - Math.log(from.w)) * e) };
-      apply(true);
+      apply();
       if (q < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -115,7 +100,7 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
     const vh = view.w * box.h / box.w, mx = view.cx - view.w / 2 + fx * view.w, my = view.cy - vh / 2 + fy * vh;
     const nw = clamp(view.w * f, MIN_W, MAX_W), nvh = nw * box.h / box.w;
     view.cx = mx - fx * nw + nw / 2; view.cy = my - fy * nvh + nvh / 2; view.w = nw;
-    apply(true);
+    apply();
   }
   function zoomBy(f, animated) {
     touched = true;
@@ -139,7 +124,7 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
       const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
       zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, clamp(pinch.w * (pinch.d / d), MIN_W, MAX_W) / view.w);
     } else if (drag) {
-      const kk = k(); view.cx = drag.cx - (e.clientX - drag.x) * kk; view.cy = drag.cy - (e.clientY - drag.y) * kk; apply(true);
+      const kk = k(); view.cx = drag.cx - (e.clientX - drag.x) * kk; view.cy = drag.cy - (e.clientY - drag.y) * kk; apply();
     }
   });
   const up = (e) => {
@@ -153,7 +138,7 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
     const s = view.w * 0.15;
     if (e.key === 'ArrowLeft') view.cx -= s; else if (e.key === 'ArrowRight') view.cx += s; else if (e.key === 'ArrowUp') view.cy -= s; else if (e.key === 'ArrowDown') view.cy += s;
     else if (e.key === '+' || e.key === '=') return zoomBy(0.7, true); else if (e.key === '-') return zoomBy(1 / 0.7, true); else if (e.key === '0') return api.fit(true); else return;
-    e.preventDefault(); flyId++; touched = true; apply(true);
+    e.preventDefault(); flyId++; touched = true; apply();
   });
 
   // ── Pantalla completa ──
@@ -177,8 +162,8 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
     const pa = xy(a), pb = xy(b);
     if (!pa || !pb || a === b) return;
     const pid = `${id}-fp${++seq}`;
-    const glyph = svg('g', {}, svg('path', { d: PLANE, fill: '#fff', stroke: '#0b1236', 'stroke-width': 1, 'stroke-linejoin': 'round' }));
-    const path = svg('path', { id: pid, d: arcD(pa, pb), fill: 'none', stroke: 'none' });
+    const glyph = svg('g', {}, svg('path', { d: PLANE, fill: '#fff', stroke: '#1a2350', 'stroke-width': 1.1, 'stroke-linejoin': 'round' }));
+    const path = svg('path', { id: pid, d: line(pa, pb), fill: 'none', stroke: 'none' });
     if (reduce()) {
       // en movimiento reducido el avión se queda posado en el destino
       const outer = svg('g', { transform: `translate(${pb[0].toFixed(2)} ${pb[1].toFixed(2)})` }, glyph);
@@ -196,7 +181,7 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
     el,
     /** Pinta las rutas y los aeropuertos de estos vuelos (solo los aceptados). */
     set(flights, { plane = true } = {}) {
-      clear2(arcsGlow); clear2(arcsG); clear2(selG); clear2(apsG); routes = []; aps = []; hasSel = false; el.classList.remove('has-sel');
+      clear2(arcsG); clear2(selG); clear2(apsG); routes = []; aps = []; hasSel = false; el.classList.remove('has-sel');
       const acc = flights.filter((f) => f.ok && xy(f.dep) && xy(f.arr) && f.dep !== f.arr);
       const rm = new Map(), tm = new Map(), deps = new Map();
       for (const f of flights.filter((x) => x.ok)) {
@@ -206,27 +191,27 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
       for (const f of acc) { const key = [f.dep, f.arr].sort().join('-'); const r = rm.get(key) || { key, a: f.dep, b: f.arr, n: 0 }; r.n++; rm.set(key, r); }
       let i = 0;
       for (const r of rm.values()) {
-        const pa = xy(r.a), pb = xy(r.b), d = arcD(pa, pb);
-        const g = svg('path', { class: 'lb-arc', d, pathLength: 1, stroke: '#52e0ff', style: `--i:${i}` });
-        const p = svg('path', { class: 'lb-arc', d, pathLength: 1, stroke: '#52e0ff', 'data-key': r.key, style: `--i:${i}` });
+        const pa = xy(r.a), pb = xy(r.b), d = line(pa, pb);
+        const p = svg('path', { class: 'lb-arc', d, pathLength: 1, 'data-key': r.key, style: `--i:${i}` });
         p.append(svg('title', {}, `${iata(r.a)} ⇄ ${iata(r.b)} · ${r.n} ${r.n === 1 ? T('vuelo', 'flight') : T('vuelos', 'flights')}`));
-        arcsGlow.append(g); arcsG.append(p);
-        routes.push({ ...r, p, g, s: null, d }); i++;
+        arcsG.append(p);
+        routes.push({ ...r, p, s: null, d }); i++;
       }
       const hub = [...deps.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
       const top = new Set([...tm.entries()].sort((a, b) => b[1] - a[1]).slice(0, (box && box.w < 520) || innerWidth < 600 ? 3 : 6).map(([c]) => c));
       const latest = acc.length ? acc.reduce((b, f) => (f.when > b.when ? f : b)) : null;
       if (latest) top.add(latest.arr);
       if (hub) top.add(hub);
-      for (const [c, n] of tm) {
-        const isHub = c === hub, isLast = plane && latest && c === latest.arr, rr = (3.6 + Math.min(n, 12) * 0.28) * (isHub ? 1.25 : 1), col = isHub ? '#ffd773' : '#52e0ff';
-        const t = svg('text', { class: 'lb-ap-t', x: rr + 4, y: -rr - 2 }, iata(c));
+      for (const [c, n] of [...tm].sort((a, b) => xy(a[0])[1] - xy(b[0])[1])) {
+        const isHub = c === hub, isLast = plane && latest && c === latest.arr;
+        const t = svg('text', { class: 'lb-ap-t', x: 12, y: -13 }, iata(c));
         const g = svg('g', { class: 'lb-ap' },
           svg('title', {}, `${iata(c)} · ${city(c)} · ${n} ${n === 1 ? T('visita', 'visit') : T('visitas', 'visits')}`),
-          isLast ? svg('circle', { class: 'lb-pulse', r: rr * 3.4, fill: 'none', stroke: '#ffd773', 'stroke-width': 1.4 }) : null,
-          svg('circle', { r: rr * 2.1, fill: col, 'fill-opacity': '.16' }),
-          svg('circle', { r: rr, fill: '#fff', stroke: col, 'stroke-width': 1.8 }), t);
-        apsG.append(g); aps.push({ icao: c, xy: xy(c), g, t, top: top.has(c) });
+          isLast ? svg('circle', { class: 'lb-pulse', r: 16, fill: 'none', stroke: '#ea4335', 'stroke-width': 2 }) : null,
+          svg('ellipse', { class: 'lb-pin-sh', cx: 0, cy: 0, rx: 5, ry: 2 }),
+          svg('path', { class: `lb-pin${isHub ? ' hub' : ''}`, d: PIN }),
+          svg('circle', { class: 'lb-pin-dot', cx: 0, cy: -17, r: 3.2 }), t);
+        apsG.append(g); aps.push({ icao: c, xy: xy(c), g, t, hub: isHub, top: top.has(c) });
       }
       if (first && !reduce()) { el.classList.add('draw'); setTimeout(() => el.classList.remove('draw'), 3000); } first = false;
       buildPlane(plane && latest ? latest.dep : null, plane && latest ? latest.arr : null);
@@ -238,11 +223,11 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
       if (!key) { buildPlane(null, null); return; }
       const pa = xy(dep || key.split('-')[0]), pb = xy(arr || key.split('-')[1]);
       if (!pa || !pb) return;
-      const s = svg('path', { class: 'lb-arc-s', d: arcD(pa, pb), stroke: '#fff' });
+      const s = svg('path', { class: 'lb-arc-s', d: line(pa, pb) });
       selG.append(s);
       const r = routes.find((x) => x.key === key); if (r) r.s = s;
       buildPlane(dep, arr);
-      if (fitTo) { const c = ctrl(pa, pb); fly(boundsView([pa, pb, c], 2.3, 60)); }
+      if (fitTo) fly(boundsView([pa, pb], 2.3, 60));
       apply();
     },
     /** Encuadra todos los aeropuertos pintados. */
@@ -252,7 +237,7 @@ export function flightMap({ pos, iata, city, aspect = 2.35, fullscreen = false, 
       const to = pts.length ? boundsView(pts, 1.7, minW) : { cx: xy('LEMD')?.[0] ?? 0, cy: xy('LEMD')?.[1] ?? -60, w: 150 };
       if (animated) fly(to); else { view = to; apply(); }
     },
-    destroy() { ro?.disconnect(); document.removeEventListener('keydown', onEsc); if (isFull) { el.remove(); } clearTimeout(glowTimer); flyId++; },
+    destroy() { ro?.disconnect(); document.removeEventListener('keydown', onEsc); if (isFull) { el.remove(); } flyId++; },
   };
   if (ro) ro.observe(el);
   return api;
