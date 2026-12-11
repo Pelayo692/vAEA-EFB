@@ -33,10 +33,11 @@ function node(n) {
   if (n.nodeType === 3) {
     const v = n.nodeValue;
     if (!v.trim()) return;
+    if (n.parentElement?.closest('[translate="no"]')) return;   // p. ej. las teclas del teclado en pantalla: "y" es una letra, no "and"
     const t = v.trim(), out = tr(t);
     if (out !== t) n.nodeValue = v.replace(t, () => out);
   } else if (n.nodeType === 1) {
-    if (n.tagName === 'SCRIPT' || n.tagName === 'STYLE') return;
+    if (n.tagName === 'SCRIPT' || n.tagName === 'STYLE' || n.getAttribute('translate') === 'no') return;
     for (const a of ATTRS) if (n.hasAttribute(a)) { const v = n.getAttribute(a), o = tr(v); if (o !== v) n.setAttribute(a, o); }
     n.childNodes.forEach(node);
   }

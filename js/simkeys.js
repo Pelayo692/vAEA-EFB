@@ -77,7 +77,7 @@ export function installSimKeys() {
   }
 
   function build() {
-    osk = h('div', { class: 'osk', role: 'group', 'aria-label': T('Teclado', 'Keyboard'), onMouseDown: (e) => e.preventDefault() },
+    osk = h('div', { class: 'osk', translate: 'no', role: 'group', 'aria-label': T('Teclado', 'Keyboard'), onMouseDown: (e) => e.preventDefault() },
       ROWS.map((row) => h('div', { class: 'osk-row' }, row.map((k) => h('button', { type: 'button', class: `osk-k k-${k}`, 'data-k': k, tabindex: -1, onClick: () => typeKey(k) })))));
     document.body.append(osk);
     paintKeys();
