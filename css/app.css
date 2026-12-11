@@ -2329,3 +2329,5 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .in-sim *, .in-sim { scrollbar-width: none; }
 .in-sim *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .in-sim body.sim-grab, .in-sim body.sim-grab * { cursor: grabbing !important; user-select: none; }
+.in-sim body { -webkit-user-select: none; user-select: none; }
+.in-sim input, .in-sim textarea, .in-sim select { -webkit-user-select: text; user-select: text; }
