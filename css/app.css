@@ -2297,17 +2297,20 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .profile { grid-template-columns: minmax(0, 1fr); }
 .profile > * { min-width: 0; }
 
-/* Teclado en pantalla del iPad del simulador */
-.osk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3200; display: grid; gap: 5px; padding: 8px 12px 10px; background: rgba(14, 18, 32, .97); border-top: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 -12px 30px rgba(0, 0, 0, .35); }
+/* Teclado en pantalla del iPad del simulador: pequeño y junto al campo */
+.osk { position: fixed; z-index: 3200; display: grid; gap: 4px; padding: 6px; width: min(560px, calc(100vw - 16px)); border-radius: 14px; background: rgba(14, 18, 32, .97); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+.osk.osk-num, .osk.osk-wind { width: 200px; }
 .osk[hidden] { display: none; }
-.osk-row { display: flex; gap: 6px; justify-content: center; }
-.osk-k { flex: 1 1 0; max-width: 82px; min-height: 44px; padding: 0; border-radius: 9px; border: 0; font: 600 19px/1 var(--font); color: #fff; background: #2d3558; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.osk-row { display: flex; gap: 4px; justify-content: center; }
+.osk-k { flex: 1 1 0; max-width: 60px; min-height: 36px; padding: 0; border-radius: 8px; border: 0; font: 600 16px/1 var(--font); color: #fff; background: #2d3558; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.osk-num .osk-k, .osk-wind .osk-k { max-width: none; min-height: 44px; font-size: 20px; }
 .osk-k:active { background: #4a5a9c; }
-.osk-k.k-shift, .osk-k.k-back { flex-grow: 1.5; max-width: 120px; background: #3b4468; }
+.osk-k.k-shift, .osk-k.k-back { flex-grow: 1.5; max-width: 90px; background: #3b4468; }
+.osk-num .k-back, .osk-wind .k-back { max-width: none; }
 .osk-k.k-shift.on { background: #f2c14e; color: #1a1400; }
-.osk-k.k-space { flex-grow: 6; max-width: none; font-size: 16px; font-weight: 500; }
-.osk-k.k-done { flex-grow: 2; max-width: 160px; font-size: 17px; background: var(--accent, #2d69e1); }
-body.osk-on main { padding-bottom: 290px; }
+.osk-k.k-space { flex-grow: 6; max-width: none; font-size: 13px; font-weight: 500; }
+.osk-k.k-done { flex-grow: 2; max-width: 110px; font-size: 14px; background: var(--accent, #2d69e1); }
+.osk-num .k-done, .osk-wind .k-done { max-width: none; }
 
 /* Dentro del iPad del simulador (se dibuja por software): sin desenfoques ni animaciones infinitas, para que el scroll vaya fluido */
 .in-sim *, .in-sim *::before, .in-sim *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }

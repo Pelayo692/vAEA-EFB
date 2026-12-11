@@ -17,6 +17,8 @@ const ROWS = [
   ['shift', 'z', 'x', 'c', 'v', 'b', 'n', 'm', 'back'],
   ['.', ',', '-', '_', '@', '/', ':', 'space', 'done'],
 ];
+const NUM = [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['-', '0', '.'], ['back', 'done']];
+const WIND = [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['0', 'back', 'done']];
 
 /** Escribe, borra o mueve el cursor en un campo como si fuera una tecla de verdad (los campos de la EFB escuchan "input"). */
 function edit(el, kind, ch = '') {
@@ -76,19 +78,32 @@ export function installSimKeys() {
     if (shift) { shift = false; paintKeys(); }
   }
 
-  function build() {
-    osk = h('div', { class: 'osk', translate: 'no', role: 'group', 'aria-label': T('Teclado', 'Keyboard'), onMouseDown: (e) => e.preventDefault() },
-      ROWS.map((row) => h('div', { class: 'osk-row' }, row.map((k) => h('button', { type: 'button', class: `osk-k k-${k}`, 'data-k': k, tabindex: -1, onClick: () => typeKey(k) })))));
-    document.body.append(osk);
-    paintKeys();
+  const kind = (el) => (el.dataset.simNum === '1' || /^(numeric|decimal)$/.test(el.getAttribute('inputmode') || '') ? 'num' : /^H+\/S+$/i.test(el.getAttribute('placeholder') || '') ? 'wind' : 'full');
+  let mode = '';
+  function build(m) {
+    mode = m;
+    const rows = m === 'num' ? NUM : m === 'wind' ? WIND : ROWS;
+    const next = h('div', { class: `osk osk-${m}`, translate: 'no', role: 'group', 'aria-label': T('Teclado', 'Keyboard'), onMouseDown: (e) => e.preventDefault() },
+      rows.map((row) => h('div', { class: 'osk-row' }, row.map((k) => h('button', { type: 'button', class: `osk-k k-${k}`, 'data-k': k, tabindex: -1, onClick: () => typeKey(k) })))));
+    osk?.remove(); osk = next; document.body.append(osk); paintKeys();
+  }
+  /** El teclado se coloca junto al campo: debajo si cabe y, si no, encima. */
+  function place() {
+    if (!osk || !cur) return;
+    const r = cur.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+    const w = osk.offsetWidth, hh = osk.offsetHeight;
+    const left = Math.max(8, Math.min(r.left, vw - w - 8));
+    const top = r.bottom + 8 + hh <= vh ? r.bottom + 8 : Math.max(8, r.top - hh - 8);
+    osk.style.left = `${left}px`; osk.style.top = `${top}px`;
   }
   function show() {
     clearTimeout(hideT);
-    if (!osk) build();
-    osk.hidden = false; document.body.classList.add('osk-on'); paintKeys();
-    requestAnimationFrame(() => cur?.scrollIntoView?.({ block: 'center', behavior: 'auto' }));
+    const m = kind(cur);
+    if (!osk || m !== mode) build(m);
+    osk.hidden = false; paintKeys(); place();
   }
-  function hide() { if (osk) osk.hidden = true; document.body.classList.remove('osk-on'); }
+  function hide() { if (osk) osk.hidden = true; }
+  addEventListener('resize', place); document.addEventListener('scroll', place, true);
 
   document.addEventListener('focusin', (e) => {
     const el = e.target;

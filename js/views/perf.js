@@ -269,7 +269,7 @@ function takeoffScreen(flight, settings) {
     rwy: inp(tlr?.planned || o?.origin?.rwy || '', { upper: true, ph: '36L', w: '5.2em' }), elev: inp(round(o?.origin?.elevFt), { type: 'number', w: '6em' }),
     tora: inp(round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), { type: 'number', w: '6em' }),
     wind: inp('', { ph: 'HHH/SS', max: 13, upper: true }), oat: inp('', { type: 'number' }), qnh: inp('', { type: 'number' }),
-    cg: inp('', { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? null, o?.units || 'kg', u), { type: 'number' }),
+    cg: inp('', { type: 'number' }), w: inp(weightIn(o?.weights?.tow ?? (o?.weights?.zfw && o?.fuel?.takeoff ? o.weights.zfw + o.fuel.takeoff : null), o?.units || 'kg', u), { type: 'number' }),
     cwy: inp(0, { type: 'number', w: '6em' }), swy: inp(0, { type: 'number', w: '6em' }), slope: inp(0, { type: 'number', w: '6em' }),
   };
   windAuto(I.wind); qnhAuto(I.qnh);
