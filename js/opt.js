@@ -124,7 +124,7 @@ export function computeTakeoff(i) {
   v1 = Math.round(clamp(v1, 105, vr));
   let trim = Math.round(clamp(6.9 - (cg - 14) * 0.1167 - ({ 10: 0.15, 15: 0.3, 25: 0.5 }[flap] ?? 0), 2.5, 8.5) * 2) / 2;
   if (fc) { // FCOM: V1/VR/V2 y trim de las tablas; en pista no seca, V1 baja lo que dice el estado de pista sin bajar de V1(MCG)
-    vr = fc.vr; v2 = Math.max(fc.v2, fc.vr); v1 = Math.min(fc.vr, Math.max(fc.mcg, fc.v1 - cc.v1));
+    vr = fc.vr; v2 = Math.max(fc.v2, fc.vr + 1); /* el FMC del Zibo no acepta V2 = VR: al menos 1 kt más */ v1 = Math.min(fc.vr, Math.max(fc.mcg, fc.v1 - cc.v1));
     trim = Math.round(E.trim(wKg, flap, cg) * 10) / 10;
   }
   return {
