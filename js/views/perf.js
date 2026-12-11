@@ -136,7 +136,7 @@ export function mount(root, ctx) {
     const settings = store.get().settings;
     if (!ready) { body.append(h('div', { class: 'opt-empty' }, '…')); return; }
     if (!runwayMeta()) body.append(dbStrip());
-    if (active !== 'wb' && (!perfMeta() || !getFcom()?.landing)) body.append(perfStrip(!!perfMeta()));
+    if (active !== 'wb' && (!perfMeta() || !tablesFull(getFcom()))) body.append(perfStrip(!!perfMeta()));
     const screen = active === 'takeoff' ? takeoffScreen(flight, settings) : landingScreen(flight, settings, active === 'enroute');
     body.append(screen);
   };
@@ -166,6 +166,9 @@ function dbStrip() {
 }
 
 // ───── tablas del FCOM (despegue) ─────
+/** El archivo trae todo lo actual: aterrizaje, límites de los tres derates y el rating 22K. */
+const tablesFull = (f) => !!(f?.landing && f.limitsOf?.('TO-1') && f.limitsOf?.('TO-2') && f.rating?.('22k'));
+
 function perfStrip(old = false) {
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onChange: async () => {
     const f = file.files?.[0];
@@ -175,7 +178,7 @@ function perfStrip(old = false) {
   } });
   return h('div', { class: 'opt-db' },
     h('span', {}, old
-      ? T('Las tablas cargadas son antiguas y no traen el aterrizaje. Carga el perf-fcom.json actualizado.', 'The loaded tables are old and do not include landing. Load the updated perf-fcom.json.')
+      ? T('Las tablas cargadas son antiguas y les faltan datos (aterrizaje, límites de TO-1 y TO-2 o velocidades). Carga el perf-fcom.json actualizado.', 'The loaded tables are old and some data is missing (landing, TO-1 and TO-2 limits or speeds). Load the updated perf-fcom.json.')
       : T('Faltan las tablas del FCOM: despegue y aterrizaje usan un modelo aproximado. Carga perf-fcom.json una sola vez en este navegador.', 'The FCOM tables are missing: takeoff and landing use an approximate model. Load perf-fcom.json once in this browser.')),
     h('button', { type: 'button', class: 'opt-btn', onClick: () => file.click() }, T('CARGAR', 'LOAD')), file);
 }
@@ -396,7 +399,7 @@ function takeoffScreen(flight, settings) {
     if (r.overweight) notes.append(h('div', { class: 'opt-warn' }, T(`La pista no da para este peso con empuje pleno. Peso máximo estimado: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Quita peso, usa otra pista o baja el flap a 15 si la pista es corta.`, `The runway is too short for this weight at full thrust. Estimated maximum weight: ${fmtNum(weightOut(r.limitKg, 'kg'))} ${wu}. Reduce weight, use another runway or lower the flap to 15 if the runway is short.`)));
     if (usePr() && pr.v1 && pr.vr && pr.v2) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${tlr.planned || pr.ident}: V1 ${pr.v1} · VR ${pr.vr} · V2 ${pr.v2}${pr.flaps ? ` · flap ${pr.flaps}` : ''}${pr.thrust ? ` · ${pr.thrust}` : ''}. ${T('Si tu OPT o el TLR dicen otra cosa, mandan ellos.', 'If your OPT or the TLR say something different, they take priority.')}`));
     if (r.fcom) notes.append(h('div', { class: 'opt-info' }, r.fcomLimits
-      ? T('V1, VR, V2, trim, N1, temperatura asumida y pesos límite (campo y ascenso) salen del FCOM, que solo trae flap 5 y motor 27K. Distancias del diagrama y otros flaps: aproximados.', 'V1, VR, V2, trim, N1, assumed temperature and weight limits (field and climb) come from the FCOM tables, which only cover flap 5 and the 27K engine. The diagram distances and the other flaps are approximate.')
+      ? T('Tablas Boeing (FPPM y FCOM) por rating y flap: V1, VR, V2, trim, N1, temperatura asumida y pesos límite (campo y ascenso). Distancias aproximadas en el diagrama.', 'V1, VR, V2, trim, N1, assumed temperature and weight limits (field and climb) come from the Boeing tables (FPPM and FCOM) for each rating and flap. The diagram distances are approximate.')
       : T('V1, VR, V2, trim, N1 y temperatura asumida salen del FCOM. Distancias y pesos límite son aproximados (el FCOM solo trae límites con flap 5, pista seca o mojada).', 'V1, VR, V2, trim, N1 and assumed temperature come from the FCOM tables. Distances and weight limits are approximate (the FCOM only has limits for flap 5 on dry or wet runways).')));
     if (r.fcomFlags?.outOfTable || r.fcomFlags?.weightOutOfTable) notes.append(h('div', { class: 'opt-warn' }, T('Algún dato queda fuera de las tablas del FCOM (peso, temperatura o altitud): se ha usado el valor del borde de la tabla.', 'Some input is outside the FCOM tables (weight, temperature or altitude): the table edge value was used.')));
     notes.append(h('div', { class: 'opt-info' }, T('Cálculo aproximado del 737-800 (CFM56-7B26) para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 (CFM56-7B26) calculation for realistic simming. It is not the official OPT and is not for real flight.')));

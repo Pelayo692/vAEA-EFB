@@ -40,37 +40,40 @@ function grid(rows, colAxis, rowVal, colVal) {
   return lerp1(rk, rk.map(colAt), rowVal);
 }
 
-function makeRating({ speeds: sp, trim: tr, n1atm: t }) {
-  const W = [40, 50, 60, 70, 80, 90];
+function makeRating({ speeds: sp0, speedsWet: spW, trim: tr, n1atm: t }) {
+  const atmOk = !!(t.atmMaxTemp && t.atmN1 && t.atmAdj);
 
-  function base(wKg, flap, flags) {
+  function base(sp, wKg, flap, flags) {
     const tab = sp.speeds[String(flap)];
-    const ws = W.filter((w) => tab[String(w)]);
+    const ws = Object.keys(tab).map(Number).sort((x, y) => x - y);
     if (wKg / 1000 < ws[0] || wKg / 1000 > ws[ws.length - 1]) flags.weightOutOfTable = true;
     const w = clamp(wKg / 1000, ws[0], ws[ws.length - 1]);
     return [0, 1, 2].map((j) => lerp1(ws, ws.map((x) => tab[String(x)][j]), w));
   }
   /** Ajuste de V1 por pendiente (%) o viento (kt, + cara / − cola), según el peso. */
-  function v1Adj(kind, wKg, x) {
+  function v1Adj(sp, kind, wKg, x) {
     const tb = sp[kind]; const axis = kind === 'slope' ? tb.slopes : tb.winds;
-    const ws = [...tb.weights].reverse();
+    const ws = [...tb.weights].sort((a, b) => a - b);
     return lerp1(ws, ws.map((w) => lerp1(axis, tb.rows[String(w)], x)), clamp(wKg / 1000, ws[0], ws[ws.length - 1]));
   }
 
-  /** V1/VR/V2 en pista seca. tempC = temperatura de las tablas (la asumida si hay ATM). headKt: + cara / − cola. */
-  function speeds({ wKg, flap, tempC, paFt, slope = 0, headKt = 0 }) {
+  /** V1/VR/V2 con las tablas sp. tempC = temperatura de las tablas (la asumida si hay ATM). headKt: + cara / − cola. */
+  function speedsOf(sp, { wKg, flap, tempC, paFt, slope = 0, headKt = 0 }) {
     const flags = {};
-    const [b1, br, b2] = base(wKg, flap, flags);
+    const [b1, br, b2] = base(sp, wKg, flap, flags);
     const adj = (k) => tempPa({ temps: sp.adj.temps, rows: sp.adj[k] }, sp.adj.pa, tempC, paFt, flags);
     const [d1, dr, d2] = [adj('v1'), adj('vr'), adj('v2')];
-    const ds = v1Adj('slope', wKg, slope), dw = v1Adj('wind', wKg, headKt);
+    const ds = v1Adj(sp, 'slope', wKg, slope), dw = v1Adj(sp, 'wind', wKg, headKt);
     const vr = Math.round(br + dr), v2 = Math.round(b2 + d2);
     let v1 = Math.round(b1 + d1 + ds + dw);
-    const mcg = Math.round(tempPa({ temps: sp.mcg.temps, rows: sp.mcg.rows }, sp.mcg.pa.map((p) => p / 1000), tempC, paFt, flags));
+    const mcg = Math.round(tempPa({ temps: sp0.mcg.temps, rows: sp0.mcg.rows }, sp0.mcg.pa.map((p) => p / 1000), tempC, paFt, flags));
     if (v1 < mcg) { v1 = mcg; flags.v1RaisedToMcg = true; }
     if (v1 > vr) v1 = vr; // V1 no puede pasar de VR
     return { v1, vr, v2, mcg, flags };
   }
+  const speeds = (a) => speedsOf(sp0, a);
+  /** Pista mojada: V1 de las tablas de pista mojada del FPPM (VR y V2 no cambian); null si el archivo no las trae. */
+  const speedsWet = spW ? (a) => speedsOf(spW, a) : null;
 
   /** Trim del estabilizador (unidades) por peso, flap y CG (% MAC). */
   function trim(wKg, flap, cg) {
@@ -81,7 +84,7 @@ function makeRating({ speeds: sp, trim: tr, n1atm: t }) {
   /** %N1 de despegue con empuje pleno de este rating, por OAT y altitud de presión. Sin aire acondicionado (packs off) se suma el ajuste de la tabla. */
   const n1Max = (oat, paFt, packsOff = false) => grid(t.n1.rows, t.n1.pa, oat, paFt) + (packsOff ? lerp1(t.n1.pa, t.n1.packsOff, paFt) : 0);
   /** Temperatura asumida máxima (tabla 1: 25 % de reducción de empuje) por OAT y altitud de presión. */
-  const maxAtm = (oat, paFt) => grid(t.atmMaxTemp.rows, t.atmMaxTemp.pa, oat, paFt);
+  const maxAtm = (oat, paFt) => (atmOk ? grid(t.atmMaxTemp.rows, t.atmMaxTemp.pa, oat, paFt) : NaN);
   /** Tabla 3: ajuste de %N1 según (temperatura asumida − OAT) y OAT. */
   function atmAdj(diff, oat) {
     const rows = t.atmAdj.rows; const ds = Object.keys(rows).map(Number).sort((a, b) => a - b);
@@ -92,9 +95,9 @@ function makeRating({ speeds: sp, trim: tr, n1atm: t }) {
     return lerp1(ds, ds.map(at), diff);
   }
   /** %N1 con temperatura asumida: tabla 2 a la temperatura asumida menos el ajuste de la tabla 3 (y +1,0 sin aire acondicionado). */
-  const n1Atm = (atmT, oat, paFt, packsOff = false) => grid(t.atmN1.rows, t.atmN1.pa, atmT, paFt) - atmAdj(atmT - oat, oat) + (packsOff ? 1.0 : 0);
+  const n1Atm = (atmT, oat, paFt, packsOff = false) => !atmOk ? n1Max(oat, paFt, packsOff) : grid(t.atmN1.rows, t.atmN1.pa, atmT, paFt) - atmAdj(atmT - oat, oat) + (packsOff ? 1.0 : 0);
 
-  return { speeds, trim, n1Max, maxAtm, n1Atm };
+  return { speeds, speedsWet, trim, n1Max, maxAtm, n1Atm, hasAtm: atmOk };
 }
 
 /** Pesos límite de despegue (FCOM PD.10, flap 5): peso de campo (con pendiente y viento) y peso de ascenso, por OAT y altitud de presión. */
@@ -171,17 +174,23 @@ export function makeFcom(bundle) {
   const cache = {};
   const limits = bundle.limits ? makeLimits(bundle.limits) : null;
   const landing = bundle.landing?.tables ? makeLanding(bundle.landing) : null;
-  // Pesos límite de despegue por flap (gráficos del FPPM, 26K): flaps 1, 5, 10, 15 y 25
-  const byFlap = {};
-  for (const [f, L] of Object.entries(bundle.limitsFlaps?.flaps || {})) byFlap[f] = makeLimits(L);
-  const limitsF = Object.keys(byFlap).length ? {
-    flaps: Object.keys(byFlap).map(Number),
-    has: (cond, flap = 5) => !!byFlap[String(flap)]?.has(cond),
-    weight: (a) => byFlap[String(a.flap ?? 5)].weight(a),
-  } : null;
+  // Pesos límite de despegue por flap (gráficos del FPPM): 26K (TO), 24K (TO-1) y 22K (TO-2)
+  const mkF = (src) => {
+    const byFlap = {};
+    for (const [f, L] of Object.entries(src?.flaps || {})) byFlap[f] = makeLimits(L);
+    return Object.keys(byFlap).length ? {
+      flaps: Object.keys(byFlap).map(Number),
+      has: (cond, flap = 5) => !!byFlap[String(flap)]?.has(cond),
+      weight: (a) => byFlap[String(a.flap ?? 5)].weight(a),
+    } : null;
+  };
+  const limitsF = mkF(bundle.limitsFlaps);
+  const byRating = { TO: limitsF, 'TO-1': mkF(bundle.limitsFlaps24), 'TO-2': mkF(bundle.limitsFlaps22) };
   return {
     /** Límites de despegue de todos los flaps (FPPM 26K) o null si el archivo no los trae. */
     limitsF,
+    /** Límites del derate ('TO' 26K, 'TO-1' 24K, 'TO-2' 22K) o null si el archivo no los trae. */
+    limitsOf: (d) => byRating[d] || null,
     /** Distancias de aterrizaje del FPPM o null si el archivo no las trae. */
     landing,
     ratings: Object.keys(bundle.ratings || {}),
