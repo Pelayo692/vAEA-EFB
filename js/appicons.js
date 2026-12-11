@@ -13,14 +13,15 @@ const ART = {
     el('path', { d: 'M9 53 C 14 36 26 22 47 13', fill: 'none', stroke: W, 'stroke-opacity': '.55', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6.5' }),
     el('path', { transform: `translate(4 3) ${rot(40)} scale(.9) translate(3.5 3.5)`, fill: W, d: 'M32 6 C34.4 6 35.8 7.8 35.8 10.2 L35.8 23 L55 34 L55 39.5 L35.8 34.2 L35.8 46.5 L41.8 51 L41.8 55.5 L32 52.6 L22.2 55.5 L22.2 51 L28.2 46.5 L28.2 34.2 L9 39.5 L9 34 L28.2 23 L28.2 10.2 C28.2 7.8 29.6 6 32 6 Z' }),
   ],
-  // Mapa plegado con chincheta
+  // Mapa en vivo visto desde arriba: terreno, avión en el centro y norte arriba a la derecha
   mapa: (t) => [
-    el('path', { d: 'M7 19 L22 13.5 L22 49.5 L7 55 Z', fill: W, 'fill-opacity': '.72' }),
-    el('path', { d: 'M22 13.5 L42 20 L42 56 L22 49.5 Z', fill: W }),
-    el('path', { d: 'M42 20 L57 14.5 L57 50.5 L42 56 Z', fill: W, 'fill-opacity': '.72' }),
-    el('path', { d: 'M12 42 C 17 40 19 44 22 43 M42 30 C 47 33 52 29 54 31', fill: 'none', stroke: t[1], 'stroke-opacity': '.45', 'stroke-width': 2, 'stroke-linecap': 'round' }),
-    el('path', { d: 'M32 43 C25.5 35.5 23.5 31.5 23.5 27.5 A8.5 8.5 0 0 1 40.5 27.5 C40.5 31.5 38.5 35.5 32 43 Z', fill: R, stroke: W, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }),
-    el('circle', { cx: 32, cy: 27.5, r: 3.4, fill: W }),
+    el('path', { d: 'M8 12 C 16 8 24 14 28 20 C 32 26 26 32 18 34 C 10 36 6 28 8 20 Z', fill: W, 'fill-opacity': '.22' }),
+    el('path', { d: 'M38 44 C 46 40 54 44 56 50 C 58 56 50 60 44 58 C 38 56 34 50 38 44 Z', fill: W, 'fill-opacity': '.18' }),
+    el('path', { d: 'M44 8 C 50 6 56 10 56 16 C 56 22 50 26 46 24 C 42 22 40 12 44 8 Z', fill: W, 'fill-opacity': '.14' }),
+    el('path', { d: 'M12 48 C 20 44 28 48 34 52 M40 16 C 44 20 48 20 52 16', fill: 'none', stroke: W, 'stroke-opacity': '.45', 'stroke-width': 2, 'stroke-linecap': 'round' }),
+    el('circle', { cx: 51, cy: 13, r: 7.5, fill: W, 'fill-opacity': '.92' }),
+    el('path', { d: 'M51 8.5 L53.5 15.5 L51 13.8 L48.5 15.5 Z', fill: t[1] }),
+    el('path', { fill: W, d: 'M32 17 L34.5 29 L43 34 L43 37.5 L34.5 35 L34.5 44 L37.5 47 L37.5 50 L32 48.5 L26.5 50 L26.5 47 L29.5 44 L29.5 35 L21 37.5 L21 34 L29.5 29 Z' }),
   ],
   // Nube de tormenta con rayo y lluvia
   tiempo: () => [
@@ -41,23 +42,23 @@ const ART = {
       el('rect', { x: 18, y: 42, width: 28, height: 10, fill: 'url(#wcl)' })),
     el('ellipse', { cx: 26, cy: 26.5, rx: 8, ry: 3.6, fill: '#fff', 'fill-opacity': '.85', transform: 'rotate(-26 26 26.5)' }),
   ],
-  // Calculadora con pantalla y teclas
+  // Performance: curva ascendente sobre ejes, con marcador en la curva
   calculos: (t) => [
-    el('rect', { x: 13, y: 7, width: 38, height: 50, rx: 7, fill: W }),
-    el('rect', { x: 18.5, y: 12.5, width: 27, height: 13, rx: 3.5, fill: t[1] }),
-    el('rect', { x: 36, y: 17, width: 6.5, height: 3.4, rx: 1.7, fill: W, 'fill-opacity': '.9' }),
-    ...[0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => el('circle', { cx: 23 + c * 9, cy: 34 + r * 8.2, r: 3, fill: r === 2 && c === 2 ? R : t[1], 'fill-opacity': r === 2 && c === 2 ? 1 : '.85' }))),
+    el('path', { d: 'M13 52 L13 12 M13 52 L54 52', fill: 'none', stroke: W, 'stroke-width': 3, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M13 48 C 21 44 25 38 31 32 C 37 26 43 20 52 12', fill: 'none', stroke: W, 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
+    el('path', { d: 'M52 12 L46.5 12.5 L49.5 17.5 Z', fill: W }),
+    el('line', { x1: 36, y1: 52, x2: 36, y2: 28, stroke: W, 'stroke-opacity': '.6', 'stroke-width': 2, 'stroke-dasharray': '3 3' }),
+    el('circle', { cx: 36, cy: 28, r: 4, fill: W, stroke: t[1], 'stroke-width': 2 }),
+    el('circle', { cx: 36, cy: 28, r: 1.6, fill: R }),
   ],
-  // Carta de navegación: rosa de los vientos
+  // Carta de navegación plegada, con la ruta y un punto de ruta
   cartas: (t) => [
-    el('circle', { cx: 32, cy: 32, r: 26, fill: W, 'fill-opacity': '.22' }),
-    el('circle', { cx: 32, cy: 32, r: 24, fill: 'none', stroke: W, 'stroke-width': 3.4 }),
-    ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const [x1, y1] = polar(a % 90 === 0 ? 19 : 21, a); const [x2, y2] = polar(24, a); return el('line', { x1, y1, x2, y2, stroke: W, 'stroke-width': a % 90 === 0 ? 3.4 : 2, 'stroke-linecap': 'round' }); }),
-    el('path', { d: 'M32 10 L38.5 32 L32 28 L25.5 32 Z', fill: R }),
-    el('path', { d: 'M32 54 L25.5 32 L32 36 L38.5 32 Z', fill: W }),
-    el('path', { d: 'M10 32 L32 25.5 L28 32 L32 38.5 Z', fill: W, 'fill-opacity': '.8' }),
-    el('path', { d: 'M54 32 L32 38.5 L36 32 L32 25.5 Z', fill: W, 'fill-opacity': '.8' }),
-    el('circle', { cx: 32, cy: 32, r: 3.4, fill: t[1] }),
+    el('path', { d: 'M7 19 L22 13.5 L22 49.5 L7 55 Z', fill: W, 'fill-opacity': '.72' }),
+    el('path', { d: 'M22 13.5 L42 20 L42 56 L22 49.5 Z', fill: W }),
+    el('path', { d: 'M42 20 L57 14.5 L57 50.5 L42 56 Z', fill: W, 'fill-opacity': '.72' }),
+    el('path', { d: 'M12 44 C 19 38 25 42 31 35 L45 26', fill: 'none', stroke: t[1], 'stroke-opacity': '.75', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-dasharray': '4 3' }),
+    el('path', { d: 'M31 29 L37 35 L31 41 L25 35 Z', fill: R, stroke: W, 'stroke-width': 2, 'stroke-linejoin': 'round' }),
+    el('circle', { cx: 31, cy: 35, r: 1.8, fill: W }),
   ],
   // Portapapeles con comprobaciones
   checklists: (t) => [
