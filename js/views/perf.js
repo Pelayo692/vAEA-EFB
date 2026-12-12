@@ -391,37 +391,38 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   }).join('');
   // de noche, las luces con sus colores: borde blanco (amarillo los últimos 600 m), umbral verde, extremo
   // rojo, eje blanco (alterno rojo/blanco de 900 a 300 m del extremo y rojo en los últimos 300), zona de toma
-  // blanca, calles con borde azul y eje verde, y el PAPI a la izquierda del punto de mira
+  // blanca, calles con borde azul y eje verde, y el PAPI perpendicular a la pista a 300 m del umbral, a la izquierda
   let lights = '';
   if (night > 0) {
-    const dot = (x, y, c, r = 1.8) => `<circle cx="${x}" cy="${y}" r="${(r * 2.6).toFixed(1)}" fill="${c}" opacity=".16"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
-    for (let m = 0; m <= lda; m += 150) {
+    const dot = (x, y, c, r = 1.15) => `<circle cx="${x}" cy="${y}" r="${(r * 2.6).toFixed(1)}" fill="${c}" opacity=".16"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+    // separaciones de la normativa (Anexo 14 / AIP): borde cada 60 m, eje cada 30 m, zona de toma cada 30 m
+    for (let m = 0; m <= lda; m += 60) {
       const lx = sx(m), c = lda - m <= 600 ? '#ffd76b' : '#ffffff';
       if (!mouths.L.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + 2.5, c);
       if (!mouths.R.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + H - 2.5, c);
     }
-    for (let i = 0; i < 8; i++) {
-      const ly = Y + 4 + i * (H - 8) / 7;
-      lights += dot(X0 + 2, ly, '#2ee66b', 1.7) + dot(endX - 2, ly, '#ff4d4d', 1.7);
+    for (let i = 0; i < 10; i++) {
+      const ly = Y + 4 + i * (H - 8) / 9;
+      lights += dot(X0 + 2, ly, '#2ee66b', 1.3) + dot(endX - 2, ly, '#ff4d4d', 1.3);
     }
     let ci = 0;
-    for (let m = 100; m < lda; m += 100, ci++) {
+    for (let m = 30; m < lda; m += 30, ci++) {
       const rem = lda - m;
-      lights += dot(sx(m), Y + H / 2, rem <= 300 ? '#ff4d4d' : rem <= 900 && ci % 2 ? '#ff4d4d' : '#ffffff', 1.5);
+      lights += dot(sx(m), Y + H / 2, rem <= 300 ? '#ff4d4d' : rem <= 900 && ci % 2 ? '#ff4d4d' : '#ffffff', 1.0);
     }
-    for (let m = 100; m <= Math.min(900, lda); m += 100) lights += dot(sx(m), Y + 10, '#ffffff', 1.4) + dot(sx(m), Y + H - 10, '#ffffff', 1.4);
+    for (let m = 30; m <= Math.min(900, lda); m += 30) lights += dot(sx(m), Y + 10, '#ffffff', 1.0) + dot(sx(m), Y + H - 10, '#ffffff', 1.0);
     for (const g of sided) {
       const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
-      for (const o of [10, 24]) lights += dot(x0 - 13, edgeY + s * o, '#3b82f6', 1.5) + dot(x0 + 15, edgeY + s * o, '#3b82f6', 1.5);
+      for (const o of [4, 11, 18, 25, 32]) lights += dot(x0 - 13, edgeY + s * o, '#3b82f6', 1.2) + dot(x0 + 15, edgeY + s * o, '#3b82f6', 1.2);
       const R = 32, cy = Y + H / 2, ccx = x0 + 1 - R, ccy = cy + s * R;
-      for (const deg of [70, 45, 20]) {
+      for (const deg of [82, 64, 46, 28, 10]) {
         const a = deg * Math.PI / 180;
-        lights += dot((ccx + R * Math.cos(a)).toFixed(1), (ccy - s * R * Math.sin(a)).toFixed(1), '#2ee66b', 1.4);
+        lights += dot((ccx + R * Math.cos(a)).toFixed(1), (ccy - s * R * Math.sin(a)).toFixed(1), '#2ee66b', 1.1);
       }
-      lights += dot(x0 + 1, edgeY + s * 22, '#2ee66b', 1.4);
+      for (const o of [14, 21, 28]) lights += dot(x0 + 1, edgeY + s * o, '#2ee66b', 1.1);
     }
-    const px = sx(aimDist) - 4;
-    ['#ffffff', '#ffffff', '#ff4d4d', '#ff4d4d'].forEach((c, i) => { lights += `<rect x="${px + i * 8}" y="${Y - 9}" width="5.5" height="3.2" fill="${c}"/>`; });
+    const px = sx(300);
+    ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += `<rect x="${px - 3}" y="${Y - 8 - i * 6}" width="6" height="3.4" fill="${c}"/>`; });
   }
   const aboveSvg = above.map((g) => exitLabel(g, Y - 53 - g.row * 30, Y - 40 - g.row * 30)).join('');
   const belowSvg = below.map((g) => {
