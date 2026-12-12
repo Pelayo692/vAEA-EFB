@@ -828,20 +828,8 @@ function landingScreen(flight, settings, enroute) {
           h('td', {}, AB_LABEL[x.ab]), h('td', {}, `${fmtNum(x.cool.ground)} min`), h('td', {}, `${fmtNum(x.cool.inflight)} min`)))),
       h('div', { class: 'opt-rwy' }, rwyBtn),
       diag);
-    const fits = r.list.filter((x) => x.req <= lda), noFit = r.list.filter((x) => x.req > lda);
-    notes.append(fits.length === r.list.length
-      ? h('div', { class: 'opt-info' }, T(`Caben todos los autofrenos. Recomendado: ${AB_LABEL[r.ab]} (sobran ${fmtNum(lda - r.list.find((x) => x.ab === r.ab).req)} m).`, `All autobrakes fit. Recommended: ${AB_LABEL[r.ab]} (${fmtNum(lda - r.list.find((x) => x.ab === r.ab).req)} m to spare).`))
-      : fits.length
-        ? h('div', { class: 'opt-warn' }, T(`Caben: ${fits.map((x) => AB_LABEL[x.ab]).join(', ')}. No caben: ${noFit.map((x) => AB_LABEL[x.ab]).join(', ')}.`, `Fit: ${fits.map((x) => AB_LABEL[x.ab]).join(', ')}. Do not fit: ${noFit.map((x) => AB_LABEL[x.ab]).join(', ')}.`))
-        : h('div', { class: 'opt-warn' }, T(`No cabe ningún autofreno: faltan ${fmtNum(r.list[0].req - lda)} m hasta con MAX MANUAL. Cambia de pista, espera mejor viento o aterriza con menos peso.`, `No autobrake fits: ${fmtNum(r.list[0].req - lda)} m short even with MAX MANUAL. Change runway, wait for better wind or land at a lower weight.`)));
-    if (S.brks.value !== 'ALL') notes.append(h('div', { class: 'opt-warn' }, T('BRKS distinto de ALL: las distancias son de configuración normal (todos los frenos operativos).', 'BRKS other than ALL: distances are for the normal configuration (all brakes operative).')));
-    if (exits.some((x) => !x.side)) notes.append(h('div', { class: 'opt-info' }, T(
-      'Las salidas a trazos no tienen lado en la base de pistas: se marca su posición y su distancia, sin afirmar el lado.',
-      'Dashed exits have no side in the runway database: position and distance are marked, without claiming a side.')));
-    notes.append(h('div', { class: 'opt-info' }, T('Enfriado de frenos aproximado (el FCOM no trae esa tabla): en tierra enfrían despacio sin aire y manda esa columna para volver a despegar; en vuelo el aire los enfría antes, por si haces go-around.', 'Brake cooling is approximate (the FCOM has no such table): on the ground they cool slowly with no airflow and that column governs the next takeoff; in flight the air cools them faster, in case of a go-around.')));
-    if (usePr() && pr.maxWeight) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${lr.planned || pr.ident}: ${T('peso máximo de aterrizaje', 'maximum landing weight')} ${fmtNum(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (${T('mojada', 'wet')} ${fmtNum(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
     if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
-    notes.append(h('div', { class: 'opt-info' }, r.tables ? T('Distancias FPPM del 737-800. No es el OPT oficial.', '737-800 FPPM distances. Not the official OPT.') : T('Cálculo aproximado del 737-800. No es el OPT oficial.', 'Approximate 737-800 calculation. Not the official OPT.')));
+    notes.append(h('div', { class: 'opt-info' }, T('No es el OPT real.', 'Not the real OPT.')));
   };
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
   const rows = {};
