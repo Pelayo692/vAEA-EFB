@@ -884,7 +884,7 @@ function landingScreen(flight, settings, enroute) {
       h('div', { class: 'opt-rwy' }, rwyBtn),
       diag);
     if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
-    notes.append(h('div', { class: 'opt-info' }, T('No es el OPT real.', 'Not the real OPT.')));
+    notes.append(h('div', { class: 'opt-info' }, T('Esto no es el OPT real, solo para simulación.', 'This is not the real OPT, just for simulation.')));
   };
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
   const rows = {};
