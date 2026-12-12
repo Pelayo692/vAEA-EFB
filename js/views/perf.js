@@ -367,14 +367,11 @@ function landingDiagram(r, { lda, rwy, exits }) {
   const sided = [...above, ...below].filter((g) => g.side);
   const taxiMarks = sided.map((g) => {
     const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
-    const p0 = [x0 - 44, Y + H / 2], pc = [x0 + 6, edgeY + s * 6], p1 = [x0 + 1, edgeY + s * 30];
-    const centerLine = `<path d="M ${p0[0]} ${p0[1]} Q ${pc[0]} ${pc[1]} ${p1[0]} ${p1[1]}" fill="none" stroke="#d4af37" stroke-width="1.4" opacity=".8"/>`;
-    const t = 0.72, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
-    const hx = a * p0[0] + b * pc[0] + c * p1[0], hy = a * p0[1] + b * pc[1] + c * p1[1];
-    const dx = 2 * (1 - t) * (pc[0] - p0[0]) + 2 * t * (p1[0] - pc[0]);
-    const dy = 2 * (1 - t) * (pc[1] - p0[1]) + 2 * t * (p1[1] - pc[1]);
-    const n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n, tx = dx / n, ty = dy / n;
-    const hold = [-2.6, 2.6].map((o) => `<line x1="${hx + tx * o - nx * 11}" y1="${hy + ty * o - ny * 11}" x2="${hx + tx * o + nx * 11}" y2="${hy + ty * o + ny * 11}" stroke="#d4af37" stroke-width="1.6" stroke-dasharray="4 3" opacity=".7"/>`).join('');
+    // la línea amarilla viene por la central de la pista y gira en un arco amplio de 90°, como en la foto:
+    // tangente a la pista al empezar y perpendicular al salir por el eje del conector
+    const R = H / 2 + 30, cy = Y + H / 2;
+    const centerLine = `<path d="M ${x0 - 20 - R} ${cy} L ${x0 + 1 - R} ${cy} A ${R} ${R} 0 0 ${up ? 0 : 1} ${x0 + 1} ${edgeY + s * 30}" fill="none" stroke="#d4af37" stroke-width="1.4" opacity=".8"/>`;
+    const hold = [14, 19].map((o) => `<line x1="${x0 - 10}" y1="${edgeY + s * o}" x2="${x0 + 12}" y2="${edgeY + s * o}" stroke="#d4af37" stroke-width="1.6" stroke-dasharray="4 3" opacity=".7"/>`).join('');
     return centerLine + hold;
   }).join('');
   const aboveSvg = above.map((g) => exitLabel(g, Y - 53 - g.row * 30, Y - 40 - g.row * 30)).join('');
