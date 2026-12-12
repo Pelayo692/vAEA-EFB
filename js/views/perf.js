@@ -140,7 +140,7 @@ export function mount(root, ctx) {
     const settings = store.get().settings;
     if (!ready) { body.append(h('div', { class: 'opt-empty' }, '…')); return; }
     if (!runwayMeta()) body.append(dbStrip());
-    if (active !== 'wb' && (!perfMeta() || !tablesFull(getFcom()))) body.append(perfStrip(!!perfMeta()));
+    if (active !== 'wb') body.append(perfStrip()); // el botón CARGAR siempre visible para poder actualizar el archivo
     const screen = active === 'takeoff' ? takeoffScreen(flight, settings) : landingScreen(flight, settings, active === 'enroute');
     body.append(screen);
   };
@@ -173,17 +173,21 @@ function dbStrip() {
 /** El archivo trae todo lo actual: aterrizaje, límites de los tres derates y el rating 22K. */
 const tablesFull = (f) => !!(f?.landing && f.limitsOf?.('TO-1') && f.limitsOf?.('TO-2') && f.rating?.('22k') && f.vref);
 
-function perfStrip(old = false) {
+function perfStrip() {
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onChange: async () => {
     const f = file.files?.[0];
     if (!f) return;
     try { await importPerfFile(f); toast(T('Tablas cargadas (despegue y aterrizaje)', 'Tables loaded (takeoff and landing)'), 'ok'); } catch { toast(T('Ese archivo no son las tablas del FCOM (perf-fcom.json)', 'That file is not the FCOM tables (perf-fcom.json)'), 'error'); }
     file.value = '';
   } });
-  return h('div', { class: 'opt-db' },
-    h('span', {}, old
-      ? T('Las tablas cargadas son antiguas y les faltan datos (aterrizaje, límites de TO-1 y TO-2 o velocidades). Carga el perf-fcom.json actualizado.', 'The loaded tables are old and some data is missing (landing, TO-1 and TO-2 limits or speeds). Load the updated perf-fcom.json.')
-      : T('Faltan las tablas del FCOM: despegue y aterrizaje usan un modelo aproximado. Carga perf-fcom.json una sola vez en este navegador.', 'The FCOM tables are missing: takeoff and landing use an approximate model. Load perf-fcom.json once in this browser.')),
+  const fc = getFcom();
+  const falta = !fc ? null : [!fc.cooling && 'enfriado', !fc.nnc && 'NNC', !fc.macg && 'MACG'].filter(Boolean);
+  const texto = !perfMeta()
+    ? T('Faltan las tablas del FCOM: despegue y aterrizaje usan un modelo aproximado. Carga perf-fcom.json una sola vez en este navegador.', 'The FCOM tables are missing: takeoff and landing use an approximate model. Load perf-fcom.json once in this browser.')
+    : falta?.length
+      ? T(`Al perf-fcom cargado le falta: ${falta.join(', ')}. Carga el actualizado.`, `The loaded perf-fcom is missing: ${falta.join(', ')}. Load the updated one.`)
+      : T('Tablas FCOM cargadas (con enfriado, NNC y MACG). Puedes cargar un perf-fcom.json nuevo cuando quieras.', 'FCOM tables loaded (with cooling, NNC and MACG). You can load a new perf-fcom.json any time.');
+  return h('div', { class: 'opt-db' }, h('span', {}, texto),
     h('button', { type: 'button', class: 'opt-btn', onClick: () => file.click() }, T('CARGAR', 'LOAD')), file);
 }
 
