@@ -459,9 +459,26 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
       const rem = lda - m;
       lights += dot(sx(m), Y + H / 2, rem <= 300 ? '#ff4d4d' : rem <= 900 && ci % 2 ? '#ff4d4d' : '#ffffff', 1.0);
     }
+    const blueSeen = [];
+    const blueDot = (x, y) => {
+      // si dos calles están tan juntas que sus luces se mezclarían, no se sobreponen: la segunda se omite
+      if (blueSeen.some(([a, b]) => Math.hypot(a - x, b - y) < 8)) return '';
+      blueSeen.push([x, y]);
+      return dot(x.toFixed(1), y.toFixed(1), '#3b82f6', 1.2);
+    };
+    const bez = (p0, p1, p2, p3, t) => {
+      const u = 1 - t;
+      return [u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0],
+              u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1]];
+    };
     for (const g of sided) {
       const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
-      for (const o of [5, 14, 22, 31, 39]) lights += dot(x0 - 14, edgeY + s * o, '#3b82f6', 1.2) + dot(x0 + 16, edgeY + s * o, '#3b82f6', 1.2);
+      // las azules siguen el borde curvado del pavimento, no una recta
+      for (const t of [0.18, 0.38, 0.58, 0.78, 0.95]) {
+        const [lx, ly] = bez([x0 - 36, edgeY], [x0 - 15, edgeY], [x0 - 12, edgeY + s * 15], [x0 - 12, edgeY + s * 42], t);
+        const [rx, ry] = bez([x0 + 36, edgeY], [x0 + 17, edgeY], [x0 + 14, edgeY + s * 15], [x0 + 14, edgeY + s * 42], t);
+        lights += blueDot(lx + 2.5, ly) + blueDot(rx - 2.5, ry);
+      }
       const R = 32, cy = Y + H / 2, ccx = x0 + 1 - R, ccy = cy + s * R;
       for (const deg of [82, 64, 46, 28, 10]) {
         const a = deg * Math.PI / 180;
