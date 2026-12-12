@@ -356,8 +356,12 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
     const bx = (m, w) => flip ? endX - (sx(m) - X0) - w : sx(m);
     let s = `<rect x="${bx(aimDist, 18)}" y="${Y + 7.7}" width="18" height="6.1" fill="#fff" opacity=".92"/><rect x="${bx(aimDist, 18)}" y="${Y + H - 13.8}" width="18" height="6.1" fill="#fff" opacity=".92"/>`;
     tdzPos.forEach((m, i) => {
-      const offs = i === tdzPos.length - 1 ? [11.9] : [8.5, 11.9];
-      for (const o of offs) s += `<rect x="${bx(m, 10)}" y="${Y + o}" width="10" height="1.9" fill="#fff" opacity=".92"/><rect x="${bx(m, 10)}" y="${Y + H - o - 1.9}" width="10" height="1.9" fill="#fff" opacity=".92"/>`;
+      // codificación por distancia: tres barras por lado en los primeros pares, dos en los siguientes y una en el último
+      const n = i === tdzPos.length - 1 ? 1 : i < 2 ? 3 : 2;
+      for (let k = 0; k < n; k++) {
+        const o = 11.9 - k * 3.4;
+        s += `<rect x="${bx(m, 10)}" y="${Y + o}" width="10" height="1.9" fill="#fff" opacity=".92"/><rect x="${bx(m, 10)}" y="${Y + H - o - 1.9}" width="10" height="1.9" fill="#fff" opacity=".92"/>`;
+      }
     });
     return s;
   };
