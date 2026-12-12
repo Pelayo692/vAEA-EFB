@@ -251,13 +251,13 @@ export function computeLanding(i) {
   const v40 = vref40(wKg), vrefTab = fcom?.vref?.(flap, wKg) ?? ({ 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5);
   const vref = (nncCfg ? (fcom?.vref?.(nncCfg.vrefBase || flap, wKg) ?? vrefTab) + (nncCfg.vrefAdd || 0) : vrefTab) + Math.max(5, vrefAdd); // VREF ADD: 5 por defecto y mínimo 5
   const placard = { 15: 200, 30: 175, 40: 162 }[flap] ?? 175;
-  const vapp = Math.min(vref + add, placard - 5); // VAPP: corrección de viento, sin pasar de Vref+15 ni de placard-5
+  const vapp = nncCfg && !nncCfg.flap ? vref + add : Math.min(vref + add, placard - 5); // VAPP: corrección de viento, sin pasar de Vref+15 ni de placard-5
   const order = nncCfg ? LDG_ORDER.filter((b) => dist(b, flap, wind.head) !== null) : LDG_ORDER;
   const list = order.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)), cool: fcom?.cooling ? fcom.cooling({ wKg, oatC: oat, paFt: pa0, speedKt: vref - (wind.head >= 0 ? wind.head / 2 : wind.head * 1.5), ab: b, rev: true, brakes }) : brakeCooling({ wKg, vappKt: vapp, ab: b, oatC: oat }) }));
   // Recomendado: la frenada más suave que cabe (de menos a más: 1, 2, 3, MAX, MANUAL); si ninguna cabe, MAX MANUAL
   const pick = ab !== 'OPT' ? (list.find((r) => r.ab === ab) || list[0])
     : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).filter(Boolean).find((r) => r.req <= ldaEff * 0.95) || list[0]);
-  return {
+  return { flapLabel: nncCfg ? (nncCfg.flap ? String(nncCfg.flap) : 'UP') : String(flap), nncName: nncCfg?.name || null,
     vref, vrefTab, vrefAdd: Math.max(5, vrefAdd), vapp, add: vapp - vref, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaEff, margin: Math.round(ldaEff - pick.req), ldaEff: Math.round(ldaEff), list, head: wind.head, tables: !!L,
 cross: wind.cross, side: wind.side, pa: Math.round(dd.pa),
     macg: fcom?.macg ? (() => { const g = fcom.macg({ wKg, oatC: oat, paFt: pa0 }) + (ac === 'OFF' ? 0.2 : 0) - (ai === 'ENG' ? 0.1 : ai === 'ENGWING' ? 0.3 : 0);

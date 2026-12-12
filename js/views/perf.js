@@ -904,14 +904,14 @@ function landingScreen(flight, settings, enroute) {
     res.append(
       h('div', { class: 'opt-res-title' },
         h('span', {}, `${enroute ? 'Enroute' : 'Dispatch'} Landing Data for ${fmtNum(w)} ${u.toUpperCase()}`),
-        h('span', {}, `Vref${r.flap}+${r.vrefAdd}: ${fmtNum(r.vref)} KT`)),
+        h('span', {}, `Vref${r.flapLabel}+${r.vrefAdd}: ${fmtNum(r.vref)} KT`)),
       r.macg ? h('div', { style: `grid-column:1/-1;font-size:13px;font-weight:700;border-radius:8px;padding:6px 10px;margin:4px 0;color:${r.macg.ok === false ? '#ffd3d3' : '#c9f5d8'};background:${r.macg.ok === false ? '#3a1c22' : '#14301f'};border:1px solid ${r.macg.ok === false ? '#7a2f3a' : '#1f6b3a'}` },
         T(`MACG ${String(r.macg.grad).replace('.', ',')} %${r.macg.req ? ` · requerido ${String(r.macg.req).replace('.', ',')} % · ${r.macg.ok ? 'CUMPLE ✓' : 'NO CUMPLE ✗'}` : ''}${r.macg.maxW ? ` · peso máx. ${fmtNum(r.macg.maxW)} kg` : ''}`,
           `MACG ${r.macg.grad} %${r.macg.req ? ` · required ${r.macg.req} % · ${r.macg.ok ? 'OK ✓' : 'NOT MET ✗'}` : ''}${r.macg.maxW ? ` · max weight ${fmtNum(r.macg.maxW)} kg` : ''}`))
         : h('div', { style: 'grid-column:1/-1;font-size:13px;border-radius:8px;padding:9px 12px;margin:6px 0;color:#ffd3d3;background:#3a1c22;border:1px solid #7a2f3a' },
           T('MACG sin datos: carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'MACG unavailable: load the updated perf-fcom.json with the LOAD button above.')),
       h('div', { class: 'opt-ol' },
-        out('FLAP', String(r.flap)), out('RWY', `${I.rwy.value || '–'}${RWY?.[icaoNow()]?.[I.rwy.value]?.hdg ? ` · ${String(RWY[icaoNow()][I.rwy.value].hdg).padStart(3, '0')}°` : ''}`), out('LDA', `${fmtNum(lda)} m`),
+        out('FLAP', r.flapLabel), out('RWY', `${I.rwy.value || '–'}${RWY?.[icaoNow()]?.[I.rwy.value]?.hdg ? ` · ${String(RWY[icaoNow()][I.rwy.value].hdg).padStart(3, '0')}°` : ''}`), out('LDA', `${fmtNum(lda)} m`),
         out('LDW', `${fmtNum(w)} ${u.toUpperCase()}`), out(T('CORR. VIENTO', 'WIND CORR'), `+${fmtNum(r.add)} KT`), out(T('VREF ADD', 'VREF ADD'), `${fmtNum(r.vrefAdd)} KT`)),
       h('div', { class: 'opt-or' },
         h('div', { class: 'opt-vref' }, h('small', {}, 'Vapp:'), h('b', {}, `${fmtNum(r.vapp)} KT`)),
