@@ -43,7 +43,7 @@ export function parseRunwayIndex(text) {
     const r = ap[rwy] || (ap[rwy] = { tora: NaN, toda: NaN, asda: NaN, lda: NaN, elev: +elev, slope: +slope, intx: [] });
     if (x.length) {
       const s = String(side || '').trim().toUpperCase();
-      r.intx.push({ id: x.join('_'), ...v, ...(s === 'L' || s === 'R' ? { side: s } : {}) });
+      r.intx.push({ id: x.join('_'), ...v, ...(s === 'L' || s === 'R' ? { side: s } : {}), ...(['TL', 'T', 'L'].includes(tl) ? { use: tl } : {}) });
     } else Object.assign(r, v, { elev: +elev, slope: +slope, ...(['TL', 'T', 'L'].includes(tl) ? { use: tl } : {}) });
     n += 1;
   }
