@@ -337,10 +337,10 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   const edgeLine = (y, side) => {
     let segs = '', from = X0;
     for (const [a, b] of mouths[side].sort((p, q) => p[0] - q[0])) {
-      if (a > from) segs += `<line x1="${from}" y1="${y}" x2="${Math.min(a, endX)}" y2="${y}" stroke="#fff" stroke-width="1.2" opacity=".8"/>`;
+      if (a > from) segs += `<line x1="${from}" y1="${y}" x2="${Math.min(a, endX)}" y2="${y}" stroke="#fff" stroke-width="1.2" opacity=".92"/>`;
       from = Math.max(from, b);
     }
-    if (from < endX) segs += `<line x1="${from}" y1="${y}" x2="${endX}" y2="${y}" stroke="#fff" stroke-width="1.2" opacity=".8"/>`;
+    if (from < endX) segs += `<line x1="${from}" y1="${y}" x2="${endX}" y2="${y}" stroke="#fff" stroke-width="1.2" opacity=".92"/>`;
     return segs;
   };
   // Marcas según EASA (brief de Pelayo): 12 franjas de umbral en pista de 45 m; aiming point de dos barras
@@ -348,23 +348,23 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   // (dos barras por lado, una sola en el último par), omitiendo el par que cae junto al aiming point.
   // En los dos extremos, porque cada sentido tiene su zona de toma. Eje con trazos 30/20.
   const aimDist = lda >= 2400 ? 400 : lda >= 1200 ? 300 : lda >= 800 ? 250 : 150;
-  const keys = Array.from({ length: 12 }, (_, i) => `<rect x="${X0 + 4}" y="${Y + 3.5 + i * 3.55}" width="24" height="2.1" fill="#fff" opacity=".85"/>`
-    + `<rect x="${endX - 28}" y="${Y + 3.5 + i * 3.55}" width="24" height="2.1" fill="#fff" opacity=".85"/>`).join('');
+  const keys = Array.from({ length: 12 }, (_, i) => `<rect x="${X0 + 3}" y="${Y + 3.5 + i * 3.55}" width="14" height="2.1" fill="#fff" opacity=".92"/>`
+    + `<rect x="${endX - 17}" y="${Y + 3.5 + i * 3.55}" width="14" height="2.1" fill="#fff" opacity=".92"/>`).join('');
   const nPairs = lda >= 2400 ? 6 : lda >= 1500 ? 4 : lda >= 1200 ? 3 : lda >= 900 ? 2 : 1;
   const tdzPos = Array.from({ length: nPairs }, (_, i) => 150 * (i + 1)).filter((m) => Math.abs(m - aimDist) > 50 && m < lda - 100);
   const tdzEnd = (flip) => {
     const bx = (m, w) => flip ? endX - (sx(m) - X0) - w : sx(m);
-    let s = `<rect x="${bx(aimDist, 20)}" y="${Y + 7.7}" width="20" height="6.1" fill="#fff" opacity=".85"/><rect x="${bx(aimDist, 20)}" y="${Y + H - 13.8}" width="20" height="6.1" fill="#fff" opacity=".85"/>`;
+    let s = `<rect x="${bx(aimDist, 18)}" y="${Y + 7.7}" width="18" height="6.1" fill="#fff" opacity=".92"/><rect x="${bx(aimDist, 18)}" y="${Y + H - 13.8}" width="18" height="6.1" fill="#fff" opacity=".92"/>`;
     tdzPos.forEach((m, i) => {
       const offs = i === tdzPos.length - 1 ? [11.9] : [8.5, 11.9];
-      for (const o of offs) s += `<rect x="${bx(m, 12)}" y="${Y + o}" width="12" height="1.9" fill="#fff" opacity=".6"/><rect x="${bx(m, 12)}" y="${Y + H - o - 1.9}" width="12" height="1.9" fill="#fff" opacity=".6"/>`;
+      for (const o of offs) s += `<rect x="${bx(m, 10)}" y="${Y + o}" width="10" height="1.9" fill="#fff" opacity=".92"/><rect x="${bx(m, 10)}" y="${Y + H - o - 1.9}" width="10" height="1.9" fill="#fff" opacity=".92"/>`;
     });
     return s;
   };
   const tdz = tdzEnd(false) + tdzEnd(true);
-  const center = `<line x1="${X0 + 34}" y1="${Y + H / 2}" x2="${endX - 34}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.3" stroke-dasharray="18 12" opacity=".7"/>`;
-  const designators = `<text transform="translate(${X0 + 37} ${Y + H / 2}) rotate(90)" fill="#fff" font-size="13.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.9 * pal.mark).toFixed(2)}">${esc(rwyNum) || '--'}</text>`
-    + `<text transform="translate(${endX - 37} ${Y + H / 2}) rotate(-90)" fill="#fff" font-size="13.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.75 * pal.mark).toFixed(2)}">${esc(recipRwy(rwyNum))}</text>`;
+  const center = `<line x1="${X0 + 34}" y1="${Y + H / 2}" x2="${endX - 34}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.3" stroke-dasharray="18 12" opacity=".92"/>`;
+  const designators = `<text transform="translate(${X0 + 24} ${Y + H / 2}) rotate(90)" fill="#fff" font-size="12.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(rwyNum) || '--'}</text>`
+    + `<text transform="translate(${endX - 24} ${Y + H / 2}) rotate(-90)" fill="#fff" font-size="12.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(recipRwy(rwyNum))}</text>`;
   // el tramo de frenada recomendado, ligeramente teñido
   const recLane = r.list.find((x) => x.ab === r.ab);
   const overlay = recLane ? `<rect x="${X0}" y="${Y}" width="${Math.max(0, sx(recLane.real) - X0)}" height="${H}" fill="${AB_COLOR[r.ab]}" opacity=".08"/>` : '';
