@@ -281,10 +281,10 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   const rwyNum = String(rwy || '').toUpperCase();
   // paleta según la luz en el aeropuerto: 0 día, 1 crepúsculo, 2 noche
   const pal = [
-    { grass: ['#403d2f', '#333126'], conc: ['#666a6e', '#565a5e'], asph: ['#43464a', '#3a3d41'], mark: 1 },
-    { grass: ['#35322a', '#2a2820'], conc: ['#52565a', '#45484c'], asph: ['#383b3f', '#303338'], mark: 0.85 },
-    { grass: ['#23211a', '#1a1913'], conc: ['#3f4245', '#34373a'], asph: ['#2b2d30', '#232527'], mark: 0.7 },
-  ][night] || { grass: ['#403d2f', '#333126'], conc: ['#666a6e', '#565a5e'], asph: ['#43464a', '#3a3d41'], mark: 1 };
+    { grass: ['#3b3e34', '#2f322a'], conc: ['#666a6e', '#565a5e'], asph: ['#43464a', '#3a3d41'], mark: 1 },
+    { grass: ['#2f322a', '#262922'], conc: ['#52565a', '#45484c'], asph: ['#383b3f', '#303338'], mark: 0.85 },
+    { grass: ['#20221d', '#191b17'], conc: ['#3f4245', '#34373a'], asph: ['#2b2d30', '#232527'], mark: 0.7 },
+  ][night] || { grass: ['#3b3e34', '#2f322a'], conc: ['#666a6e', '#565a5e'], asph: ['#43464a', '#3a3d41'], mark: 1 };
   const endX = sx(lda);
   // grupos de salidas por lado (L/R en el sentido de aterrizaje, o sin lado) y proximidad (75 m)
   const groupSide = (side) => {
@@ -379,19 +379,19 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   // carriles de frenada: uno por autofreno, del umbral a su parada real; el recomendado, con el avión
   // parada de cada autofreno: triangulito sobre la pista señalando el punto, con guía casi invisible
   const lanes = r.list.map((x) => {
-    const col = x.req <= lda ? AB_COLOR[x.ab] : '#ff6b6b', rec = x.ab === r.ab, px = sx(x.real);
-    const s = rec ? 5.5 : 4.5;
-    return `<path d="M${px - s},${Y - 10} L${px + s},${Y - 10} L${px},${Y - 2.5} Z" fill="${col}"/>`
+    const col = AB_COLOR[x.ab], rec = x.ab === r.ab, fits = x.req <= lda, px = sx(x.real);
+    const s = rec ? 6 : 4.5;
+    return `<path d="M${px - s},${Y - 10} L${px + s},${Y - 10} L${px},${Y - 2.5} Z" fill="${col}" stroke="${rec ? '#ffffff' : fits ? 'none' : '#ff4d4d'}" stroke-width="${rec ? 1.4 : 1.8}" opacity="${fits ? 1 : 0.8}"/>`
       + `<line x1="${px}" y1="${Y}" x2="${px}" y2="${Y + H}" stroke="${col}" stroke-width="1" opacity="${rec ? 0.45 : 0.3}"/>`;
   }).join('');
   // leyenda de autofrenos encima de la pista, en orden de parada y con el código de colores de los carriles
   let legendX = X0;
   const legend = [...r.list].sort((a, b) => a.real - b.real).map((x) => {
-    const fits = x.req <= lda, col = fits ? AB_COLOR[x.ab] : '#ff6b6b';
+    const fits = x.req <= lda, col = AB_COLOR[x.ab];
     const label = x.ab === 'MANUAL' ? 'MANUAL' : x.ab === 'MAX' ? 'MAX' : `BRK ${x.ab}`;
     const text = `${label} ${fmtNum(x.real)} m${fits ? '' : ' ✗'}`;
-    const s = `<circle cx="${legendX + 4}" cy="${14.5}" r="4" fill="${col}"/>`
-      + `<text x="${legendX + 13}" y="18" fill="${col}" font-size="11" font-weight="${x.ab === r.ab ? 800 : 700}">${esc(text)}</text>`;
+    const s = `<circle cx="${legendX + 4}" cy="${14.5}" r="4" fill="${col}"${fits ? '' : ' stroke="#ff4d4d" stroke-width="1.8"'}/>`
+      + `<text x="${legendX + 13}" y="18" fill="${col}" font-size="11" font-weight="${x.ab === r.ab ? 800 : 700}">${esc(`${label} ${fmtNum(x.real)} m`)}${fits ? '' : '<tspan fill="#ff4d4d" font-weight="800"> ✗</tspan>'}</text>`;
     legendX += 13 + text.length * 6.7 + 18;
     return s;
   }).join('');
@@ -440,14 +440,16 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
       for (const o of [14, 21, 28]) lights += dot(x0 + 1, edgeY + s * o, '#2ee66b', 1.1);
     }
     const px = sx(300);
-    ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += dot(px, Y - 13 - i * 7.5, c, 2.4); });
+    ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += dot(px, Y - 9 - i * 6, c, 2.1); });
   }
   const aboveSvg = above.map((g) => exitLabel(g, Y - 53 - g.row * 30, Y - 40 - g.row * 30)).join('');
   const belowSvg = below.map((g) => {
     const yId = Y + H + belowBase + g.row * 30;
     if (g.side === 'R') return exitLabel(g, yId, yId + 13);
     const x0 = sx(g.dist);
-    return `<line x1="${x0}" y1="${Y + H}" x2="${x0}" y2="${yId - 11}" stroke="#d8d7cc" stroke-width="1.2" opacity=".5"/>`
+    const ghost = `<rect x="${x0 - 11}" y="${Y - 27}" width="24" height="27" fill="${pal.conc[1]}" opacity=".4" stroke="#d8d7cc" stroke-width="1" stroke-dasharray="4 3"/>`
+      + `<rect x="${x0 - 11}" y="${Y + H}" width="24" height="27" fill="${pal.conc[1]}" opacity=".4" stroke="#d8d7cc" stroke-width="1" stroke-dasharray="4 3"/>`;
+    return ghost + `<line x1="${x0}" y1="${Y + H + 27}" x2="${x0}" y2="${yId - 11}" stroke="#d8d7cc" stroke-width="1.2" opacity=".5"/>`
       + exitLabel(g, yId, yId + 13);
   }).join('');
   // grano fino determinista para que el terreno y el pavimento no sean colores planos
@@ -824,14 +826,13 @@ function landingScreen(flight, settings, enroute) {
         ? h('div', { class: 'opt-warn' }, T(`Caben: ${fits.map((x) => AB_LABEL[x.ab]).join(', ')}. No caben: ${noFit.map((x) => AB_LABEL[x.ab]).join(', ')}.`, `Fit: ${fits.map((x) => AB_LABEL[x.ab]).join(', ')}. Do not fit: ${noFit.map((x) => AB_LABEL[x.ab]).join(', ')}.`))
         : h('div', { class: 'opt-warn' }, T(`No cabe ningún autofreno: faltan ${fmtNum(r.list[0].req - lda)} m hasta con MAX MANUAL. Cambia de pista, espera mejor viento o aterriza con menos peso.`, `No autobrake fits: ${fmtNum(r.list[0].req - lda)} m short even with MAX MANUAL. Change runway, wait for better wind or land at a lower weight.`)));
     if (S.brks.value !== 'ALL') notes.append(h('div', { class: 'opt-warn' }, T('BRKS distinto de ALL: las distancias son de configuración normal (todos los frenos operativos).', 'BRKS other than ALL: distances are for the normal configuration (all brakes operative).')));
-    if (exits.length) notes.append(h('div', { class: 'opt-info' }, T(
-      'Las salidas del gráfico son las calles de rodaje que constan en la base de pistas para la pista opuesta: son las entradas de despegue de esa pista y, al aterrizar en esta, tus salidas.' + (exits.some((x) => !x.side) ? ' Las que no tienen lado en la base se marcan solo con su posición y su distancia.' : ''),
-      'The exits in the graphic are the taxiways the runway database holds for the opposite runway: they are that runway\'s departure entries and, landing on this one, your exits.' + (exits.some((x) => !x.side) ? ' Those with no side in the database are marked by position and distance only.' : ''))));
-    notes.append(h('div', { class: 'opt-info' }, T('El tiempo de enfriado de frenos es aproximado: las tablas del FCOM no traen esa tabla. Es el tiempo hasta poder volver a despegar.', 'Brake cooling time is approximate: the FCOM tables do not include it. It is the time until you can take off again.')));
-    notes.append(h('div', { class: 'opt-info' }, T('Enfriado en tierra y en vuelo: parado en tierra los frenos enfrían despacio porque no les llega aire; en vuelo el aire los enfría antes. Para volver a despegar desde tierra manda la columna En tierra; la de En vuelo es por si haces un go-around y vuelves a aterrizar.', 'Ground and inflight cooling: on the ground the brakes cool slowly with no airflow; in flight the air cools them faster. For the next takeoff from the ground use the Ground column; Inflight applies if you go around and land again.')));
+    if (exits.some((x) => !x.side)) notes.append(h('div', { class: 'opt-info' }, T(
+      'Las salidas a trazos no tienen lado en la base de pistas: se marca su posición y su distancia, sin afirmar el lado.',
+      'Dashed exits have no side in the runway database: position and distance are marked, without claiming a side.')));
+    notes.append(h('div', { class: 'opt-info' }, T('Enfriado de frenos aproximado (el FCOM no trae esa tabla): en tierra enfrían despacio sin aire y manda esa columna para volver a despegar; en vuelo el aire los enfría antes, por si haces go-around.', 'Brake cooling is approximate (the FCOM has no such table): on the ground they cool slowly with no airflow and that column governs the next takeoff; in flight the air cools them faster, in case of a go-around.')));
     if (usePr() && pr.maxWeight) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${lr.planned || pr.ident}: ${T('peso máximo de aterrizaje', 'maximum landing weight')} ${fmtNum(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (${T('mojada', 'wet')} ${fmtNum(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));
     if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
-    notes.append(h('div', { class: 'opt-info' }, r.tables ? T('Distancias de las tablas de aterrizaje del manual de Boeing (FPPM) del 737-800. No es el OPT oficial ni sirve para vuelo real.', 'Distances from the Boeing FPPM landing tables for the 737-800. It is not the official OPT and is not for real flight.') : T('Cálculo aproximado del 737-800 para volar con realismo. No es el OPT oficial ni sirve para vuelo real.', 'Approximate 737-800 calculation for realistic simming. It is not the official OPT and is not for real flight.')));
+    notes.append(h('div', { class: 'opt-info' }, r.tables ? T('Distancias FPPM del 737-800. No es el OPT oficial.', '737-800 FPPM distances. Not the official OPT.') : T('Cálculo aproximado del 737-800. No es el OPT oficial.', 'Approximate 737-800 calculation. Not the official OPT.')));
   };
   const rwySel = h('select', { class: 'opt-in opt-sel', 'aria-label': 'RWY' });
   const rows = {};
