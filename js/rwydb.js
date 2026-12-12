@@ -1,4 +1,7 @@
-// Base de pistas e intersecciones (formato runway_index.dat): ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;SIDE
+// Base de pistas e intersecciones (formato runway_index.dat):
+// ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;CWY;SWY;DTHR;SIDE
+// CWY clearway, SWY stopway y DTHR umbral desplazado, en metros, rellenados a mano donde constan.
+// Se acepta también el formato anterior con SIDE en la novena columna.
 // «14L_K3» = pista 14L saliendo desde la intersección K3. SIDE es opcional y solo va en filas de intersección:
 // el lado de la calle de rodaje mirando en el sentido de esa pista (L izquierda, R derecha); lo rellena a mano
 // quien conoce el aeropuerto y sirve para dibujar las salidas en el gráfico de aterrizaje. Las líneas con #
@@ -26,9 +29,13 @@ export function parseRunwayIndex(text) {
     if (line.startsWith('#')) continue;
     const c = line.split(';');
     if (c.length < 8 || c[0] === 'ICAO') continue;
-    const [icao, key, tora, toda, asda, lda, elev, slope, side] = c;
+    const [icao, key, tora, toda, asda, lda, elev, slope] = c;
+    const oldFmt = /^[LR]$/i.test(String(c[8] || '').trim());
+    const side = oldFmt ? c[8] : c[11];
+    const num = (v) => (v !== undefined && String(v).trim() !== '' && Number.isFinite(+v) ? +v : undefined);
+    const extra = oldFmt ? {} : { cwy: num(c[8]), swy: num(c[9]), dthr: num(c[10]) };
     const [rwy, ...x] = key.split('_');
-    const v = { tora: +tora, toda: +toda, asda: +asda, lda: +lda };
+    const v = { tora: +tora, toda: +toda, asda: +asda, lda: +lda, ...Object.fromEntries(Object.entries(extra).filter(([, val]) => val !== undefined)) };
     if (![v.tora, v.toda, v.asda, v.lda].every(Number.isFinite)) continue;
     const ap = out[icao] || (out[icao] = {});
     const r = ap[rwy] || (ap[rwy] = { tora: NaN, toda: NaN, asda: NaN, lda: NaN, elev: +elev, slope: +slope, intx: [] });

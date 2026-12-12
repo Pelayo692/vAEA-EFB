@@ -49,6 +49,11 @@ test('runway_index: pistas con intersecciones', () => {
   assert.equal(p.db.LEMD['14L'].intx[0].id, 'K3'); assert.equal(p.db.LEMD['14L'].intx[0].side, 'R');
   assert.equal(p.db.LEMD['14L'].intx[1].side, undefined); assert.equal(p.db.LEMD['14L'].elev, 1998);
 });
+test('runway_index: CWY/SWY/DTHR y SIDE en la duodécima columna', () => {
+  const p = parseRunwayIndex('ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;CWY;SWY;DTHR;SIDE\r\nLEMD;14L;3502;3602;3552;3402;1998;0.49;100;50;100;\r\nLEMD;14L_K3;3350;3350;3350;3350;1998;0.49;;;;R\r\n');
+  assert.equal(p.db.LEMD['14L'].cwy, 100); assert.equal(p.db.LEMD['14L'].swy, 50); assert.equal(p.db.LEMD['14L'].dthr, 100);
+  assert.equal(p.db.LEMD['14L'].intx[0].side, 'R'); assert.equal(p.db.LEMD['14L'].intx[0].cwy, undefined);
+});
 
 test('código de pista RWYCC: 6 seca … 1 mala; mala = más distancia, V1 menor y empuje pleno', () => {
   const r = {};

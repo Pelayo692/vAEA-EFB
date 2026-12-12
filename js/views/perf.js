@@ -693,7 +693,7 @@ function takeoffScreen(flight, settings) {
   const applyDb = () => {
     if (!rwyRec) return;
     const x = S.intx.value === 'ALL' ? rwyRec : rwyRec.intx.find((i) => i.id === S.intx.value);
-    if (x) { I.tora.value = x.tora; I.cwy.value = Math.max(0, x.toda - x.tora); I.swy.value = Math.max(0, x.asda - x.tora); }
+    if (x) { I.tora.value = x.tora; I.cwy.value = x.cwy ?? Math.max(0, x.toda - x.tora); I.swy.value = x.swy ?? Math.max(0, x.asda - x.tora); }
     I.elev.value = rwyRec.elev; I.slope.value = rwyRec.slope;
   };
   I.rwy.addEventListener('input', () => { buildIntx(); applyDb(); });
