@@ -177,8 +177,7 @@ const tablesFull = (f) => !!(f?.landing && f.limitsOf?.('TO-1') && f.limitsOf?.(
 const PERF_EXPECTED = '2026-12-12-enfriado-nnc-macg'; // subir esto cada vez que se pase un perf-fcom nuevo
 function perfStripNeeded() {
   const fc = getFcom();
-  if (!perfMeta() || !fc?.cooling || !fc?.nnc || !fc?.macg) return true;
-  try { return localStorage.getItem('vaea-perf-ack') !== PERF_EXPECTED; } catch { return false; }
+  return !perfMeta() || !fc?.cooling || !fc?.nnc || !fc?.macg;
 }
 function perfStrip() {
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onChange: async () => {
