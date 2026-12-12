@@ -473,11 +473,27 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     };
     for (const g of sided) {
       const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
-      // las azules siguen el borde curvado del pavimento, no una recta
+      // dos verdes pegadas: entre ellas no van azules, ni de una ni de la otra
+      const same = sided.filter((o) => o.side === g.side && o !== g);
+      const closePrev = same.some((o) => o.dist < g.dist && sx(g.dist) - sx(o.dist) < 34);
+      const closeNext = same.some((o) => o.dist > g.dist && sx(o.dist) - sx(g.dist) < 34);
+      // cada lado por su cuenta: curvado siguiendo el pavimento, salvo el lado que se corta a ras
+      // en la cabecera, que se queda recto
       for (const t of [0.18, 0.38, 0.58, 0.78, 0.95]) {
-        const [lx, ly] = bez([x0 - 36, edgeY], [x0 - 15, edgeY], [x0 - 12, edgeY + s * 15], [x0 - 12, edgeY + s * 42], t);
-        const [rx, ry] = bez([x0 + 36, edgeY], [x0 + 17, edgeY], [x0 + 14, edgeY + s * 15], [x0 + 14, edgeY + s * 42], t);
-        lights += blueDot(lx + 2.5, ly) + blueDot(rx - 2.5, ry);
+        const o = 5 + (t - 0.18) / 0.77 * 34;
+        if (closePrev) { /* coincide con la columna de la calle anterior */ }
+        else if (x0 - 36 < X0) lights += blueDot(x0 - 9.5, edgeY + s * o);
+        else {
+          const [lx, ly] = bez([x0 - 36, edgeY], [x0 - 15, edgeY], [x0 - 12, edgeY + s * 15], [x0 - 12, edgeY + s * 42], t);
+          lights += blueDot(lx + 2.5, ly);
+        }
+        if (!closeNext) {
+          if (x0 + 36 > endX) lights += blueDot(x0 + 11.5, edgeY + s * o);
+          else {
+            const [rx, ry] = bez([x0 + 36, edgeY], [x0 + 17, edgeY], [x0 + 14, edgeY + s * 15], [x0 + 14, edgeY + s * 42], t);
+            lights += blueDot(rx - 2.5, ry);
+          }
+        }
       }
       const R = 32, cy = Y + H / 2, ccx = x0 + 1 - R, ccy = cy + s * R;
       for (const deg of [82, 64, 46, 28, 10]) {
