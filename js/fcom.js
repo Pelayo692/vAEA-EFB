@@ -187,10 +187,31 @@ function makeLanding(L) {
 }
 
 /** bundle = { ratings: { '26k': { speeds, trim, n1atm }, '24k': {…}, '27k': {…} } } → { rating(nombre) } */
+
+/** Enfriado de frenos del QRH: energía de referencia, ajuste por evento y tiempo (categoría C). */
+function makeCooling(C) {
+  if (!C?.ref) return null;
+  return ({ wKg, oatC = 15, paFt = 0, speedKt, ab, rev = true, brakes = 4 }) => {
+    const at = (wi, oi, si) => lerp1(C.pas, C.ref[wi][oi].slice(si * 3, si * 3 + 3), paFt);
+    const bySpeed = (wi, oi) => lerp1(C.speeds, C.speeds.map((_, si) => at(wi, oi, si)), speedKt);
+    const byOat = (wi) => lerp1(C.oats, C.oats.map((_, oi) => bySpeed(wi, oi)), oatC);
+    const refE = lerp1(C.weights, C.weights.map((_, wi) => byOat(wi)), wKg / 1000);
+    const adj = (rev ? C.adjRev : C.adjNoRev)[ab] || (rev ? C.adjRev : C.adjNoRev).MANUAL;
+    const energy = lerp1(C.adjRef, adj, refE) * (4 / Math.max(1, brakes));
+    return {
+      energy: Math.round(energy * 10) / 10,
+      ground: Math.round(lerp1(C.timeEnergy, C.timeGround, energy)),
+      inflight: Math.round(lerp1(C.timeEnergy, C.timeInflight, energy)),
+      caution: energy > 32,
+    };
+  };
+}
+
 export function makeFcom(bundle) {
   const cache = {};
   const limits = bundle.limits ? makeLimits(bundle.limits) : null;
   const landing = bundle.landing?.tables ? makeLanding(bundle.landing) : null;
+  const cooling = makeCooling(bundle.cooling);
   // Pesos límite de despegue por flap (gráficos del FPPM): 26K (TO), 24K (TO-1) y 22K (TO-2)
   const mkF = (src) => {
     const byFlap = {};
@@ -214,6 +235,8 @@ export function makeFcom(bundle) {
     limitsOf: (d) => byRating[d] || null,
     /** Distancias de aterrizaje del FPPM o null si el archivo no las trae. */
     landing,
+    /** Enfriado de frenos del QRH o null si el archivo no trae las tablas. */
+    cooling,
     ratings: Object.keys(bundle.ratings || {}),
     /** Pesos límite de campo y ascenso (solo flap 5, tablas del 27K) o null si el archivo no las trae. */
     limits,

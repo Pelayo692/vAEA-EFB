@@ -214,7 +214,7 @@ export function brakeCooling({ wKg, vappKt, ab, oatC = 15 }) {
 export const LDG_ORDER = ['MANUAL', '1', '2', '3', 'MAX'];
 
 export function computeLanding(i) {
-  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null, vrefAdd = 5, rev } = i;
+  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null, vrefAdd = 5, rev, brakes = 4 } = i;
   const cc = rwycc(cond);
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
@@ -246,7 +246,7 @@ export function computeLanding(i) {
   const vref = vrefTab + Math.max(5, vrefAdd); // VREF ADD: 5 por defecto y mínimo 5
   const placard = { 15: 200, 30: 175, 40: 162 }[flap] ?? 175;
   const vapp = Math.min(vref + add, placard - 5); // VAPP: corrección de viento, sin pasar de Vref+15 ni de placard-5
-  const list = LDG_ORDER.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)), cool: brakeCooling({ wKg, vappKt: vapp, ab: b, oatC: oat }) }));
+  const list = LDG_ORDER.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)), cool: fcom?.cooling ? fcom.cooling({ wKg, oatC: oat, paFt: pa0, speedKt: vapp - (wind.head >= 0 ? wind.head / 2 : wind.head * 1.5), ab: b, rev: rev === undefined, brakes }) : brakeCooling({ wKg, vappKt: vapp, ab: b, oatC: oat }) }));
   // Recomendado: la frenada más suave que cabe (de menos a más: 1, 2, 3, MAX, MANUAL); si ninguna cabe, MAX MANUAL
   const pick = ab !== 'OPT' ? (list.find((r) => r.ab === ab) || list[0])
     : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).find((r) => r.req <= ldaM * 0.95) || list[0]);
