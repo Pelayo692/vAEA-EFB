@@ -771,8 +771,11 @@ function landingScreen(flight, settings, enroute) {
     brks: sel([['ALL', 'ALL'], ['1INOP', '1 INOP'], ['2INOP', '2 INOP']], 'ALL'),
     nnc: sel([['NONE', 'NONE'], ['FLAP', 'FLAP'], ['GEAR', 'GEAR'], ['ENG', 'ENGINE']], 'NONE'),
     cat: sel([['MANUAL', 'MANUAL'], ['CAT1', 'CAT I'], ['CAT2', 'CAT II'], ['CAT3', 'CAT III']], 'MANUAL'),
-    rev: sel([['ON', 'ALL OP'], ['OFF', 'INOP']], 'ON'),
+    rev: sel([['NOCREDIT', 'NO CREDIT'], ['BOTH', 'BOTH']], 'NOCREDIT'),
+    macg: sel([['IGNORE', 'IGNORE GRADIENT'], ['2.5', '2.5 %'], ['3', '3.0 %'], ['3.5', '3.5 %'], ['4', '4.0 %'], ['5', '5.0 %']], 'IGNORE'),
   };
+  // como el OPT: en seco no se da crédito a las reversas; con pista no seca, BOTH
+  S.cond.addEventListener('change', () => { S.rev.value = S.cond.value === 'dry' ? 'NOCREDIT' : 'BOTH'; });
   const planLda = round(pr?.lengthFt ? C.conv.ftToM(pr.lengthFt) : ''), planRwy = lr?.planned || o?.destination?.rwy || '', planElev = round(o?.destination?.elevFt);
   let icaoNow = () => planIcao;
   const usePr = () => (icaoNow() === planIcao && sameRwy(I.rwy.value, lr?.planned || pr?.ident) ? pr : null);
@@ -792,7 +795,7 @@ function landingScreen(flight, settings, enroute) {
       const miss = [[w, T('peso', 'weight')], [elev, T('elevación', 'elevation')], [lda, 'LDA'], [qv, 'QNH']].filter(([v]) => !ok(v)).map(([, n]) => n);
       res.append(h('div', { class: 'opt-empty' }, `${T('Falta', 'Missing')}: ${miss.join(', ')}. ${T('Elige aeropuerto y pista de la base de datos o escribe elevación y LDA, y rellena viento, OAT y QNH.', 'Choose an airport and runway from the database or enter elevation and LDA, and fill in wind, OAT and QNH.')}`)); return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
-    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, enroute, slope: val(I.slope) || 0, fcom: getFcom(), vrefAdd: ok(val(I.vrefAdd)) ? val(I.vrefAdd) : 5, rev: S.rev.value === 'OFF' ? 0 : undefined });
+    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, enroute, slope: val(I.slope) || 0, fcom: getFcom(), vrefAdd: Math.max(5, ok(val(I.vrefAdd)) ? val(I.vrefAdd) : 5), rev: S.rev.value === 'BOTH' ? undefined : 0 });
     last = { r };
     const ldgTable = (title, cols, rows) => h('div', { class: 'opt-ldg' },
       h('h3', {}, title),
@@ -860,7 +863,7 @@ function landingScreen(flight, settings, enroute) {
   [...Object.values(I), ...Object.values(S)].forEach((el) => { el.addEventListener('input', onAny); el.addEventListener('change', onAny); });
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
   const icao = () => icaoNow();
-  const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('COND', S.cond), row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)), row('OAT', cell(I.oat, unitBtn('temp', I), oatSub, signBtn(I.oat))), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
+  const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('MACG', S.macg), row('COND', S.cond), row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)), row('OAT', cell(I.oat, unitBtn('temp', I), oatSub, signBtn(I.oat))), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
   const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('BRKS', S.brks), row('NNC', S.nnc), row('CAT', S.cat), row('REV', S.rev), (rows.elev = row('ELEV', cell(I.elev, 'ft'))), (rows.lda = row('LDA', cell(I.lda, 'm'))), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
   const col3 = h('div', { class: 'opt-col' }, row('LDW', cell(I.w, u.toUpperCase())), row('VREF ADD', cell(I.vrefAdd, 'KT')), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
   const pf = peekPerfPrefill();
