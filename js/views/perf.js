@@ -958,8 +958,9 @@ function landingScreen(flight, settings, enroute) {
   icaoNow = airportField(planIcao, I, onAny, (blank) => { I.rwy.value = blank ? '' : planRwy; I.lda.value = blank ? '' : planLda; I.elev.value = blank ? '' : planElev; I.slope.value = 0; applyDbL(); });
   const icao = () => icaoNow();
   const col1 = h('div', { class: 'opt-col' }, row('ARPT', I.arpt), row('RWY', [I.rwy, rwySel]), row('MACG', S.macg), row('COND', S.cond), row('WIND', cell(I.wind, unitBtn('wind', I), windSubEl)), row('OAT', cell(I.oat, unitBtn('temp', I), oatSub, signBtn(I.oat))), row('QNH', cell(I.qnh, unitBtn('press', I), qnhSub)));
-  const col2 = h('div', { class: 'opt-col' }, row('FLAP', S.flap), row('A/C', S.ac), row('A/I', S.ai), row('BRKS', S.brks), row('NNC', S.nnc), row('CAT', S.cat), row('REV', S.rev), (rows.elev = row('ELEV', cell(I.elev, 'ft'))), (rows.lda = row('LDA', cell(I.lda, 'm'))), (rows.slope = row('SLOPE', cell(I.slope, '%'))));
-  const col3 = h('div', { class: 'opt-col' }, row('LDW', cell(I.w, u.toUpperCase())), row('VREF ADD', cell(I.vrefAdd, 'KT')), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
+  const col2 = h('div', { class: 'opt-col' }, rowR('FLAP', S.flap), rowR('A/C', S.ac), rowR('A/I', S.ai), rowR('BRKS', S.brks), rowR('NNC', S.nnc), rowR('CAT', S.cat), rowR('REV', S.rev), (rows.elev = rowR('ELEV', cell(I.elev, 'ft'))), (rows.lda = rowR('LDA', cell(I.lda, 'm'))), (rows.slope = rowR('SLOPE', cell(I.slope, '%'))));
+  const wide = (r) => { r.style.gridTemplateColumns = '96px 1fr'; r.firstChild.style.whiteSpace = 'nowrap'; return r; };
+  const col3 = h('div', { class: 'opt-col' }, wide(row('LDW', cell(I.w, u.toUpperCase()))), wide(row('VREF ADD', cell(I.vrefAdd, 'KT'))), h('div', { class: 'opt-ac' }, h('span', {}, '737-800/CFM56-7B26')));
   const pf = peekPerfPrefill();
   if (pf?.kind === (enroute ? 'enroute' : 'dispatch') && pf.icao) {
     I.arpt.value = pf.icao; I.arpt.dispatchEvent(new Event('change'));
