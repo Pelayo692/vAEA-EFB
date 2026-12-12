@@ -355,11 +355,13 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   const nPairs = lda >= 2400 ? 6 : lda >= 1500 ? 4 : lda >= 1200 ? 3 : lda >= 900 ? 2 : 1;
   const tdzPos = Array.from({ length: nPairs }, (_, i) => 150 * (i + 1)).filter((m) => Math.abs(m - aimDist) > 50 && m < lda - 100);
   const tdzEnd = (flip) => {
-    const bx = (m, w) => flip ? endX - (sx(m) - X0) - w : sx(m);
+    // sin el primer par, que pisaba el designador; del aiming point en adelante todo un poco más lejos,
+    // para que el hueco número–tres barras sea el mismo que tres barras–aiming point
+    const bx = (m, w) => (flip ? endX - (sx(m) - X0) - w : sx(m)) + (m >= aimDist ? (flip ? -6 : 6) : 0);
     let s = `<rect x="${bx(aimDist, 18)}" y="${Y + 7.7}" width="18" height="6.1" fill="#fff" opacity=".92"/><rect x="${bx(aimDist, 18)}" y="${Y + H - 13.8}" width="18" height="6.1" fill="#fff" opacity=".92"/>`;
-    tdzPos.forEach((m, i) => {
+    tdzPos.filter((m) => m > 150).forEach((m, i) => {
       // codificación por distancia: tres barras por lado en los primeros pares, dos en los siguientes y una en el último
-      const n = i === tdzPos.length - 1 ? 1 : i < 2 ? 3 : 2;
+      const n = i === tdzPos.filter((v) => v > 150).length - 1 ? 1 : i < 1 ? 3 : 2;
       for (let k = 0; k < n; k++) {
         const o = 11.9 - k * 3.4;
         s += `<rect x="${bx(m, 10)}" y="${Y + o}" width="10" height="1.9" fill="#fff" opacity=".92"/><rect x="${bx(m, 10)}" y="${Y + H - o - 1.9}" width="10" height="1.9" fill="#fff" opacity=".92"/>`;
