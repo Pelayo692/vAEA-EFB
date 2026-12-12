@@ -1,4 +1,5 @@
 import { startTranslator } from './i18n.js';
+import { applyBrightness, brightnessButton } from './brightness.js';
 import { CONFIG, APP_VERSION } from './config.js';
 import { store } from './store.js';
 import { telemetry } from './telemetry.js';
@@ -39,6 +40,7 @@ function applyTheme() {
   document.documentElement.style.setProperty('--accent-ink', inkFor(CONFIG.va.accent));
 }
 mq?.addEventListener?.('change', applyTheme);
+
 document.title = `EFB · ${CONFIG.va.name}`;
 
 // ── Marca ──────────────────────────────────────────────────────────────────
@@ -95,7 +97,7 @@ async function renderRoute(main) {
 const ctx = { store, telemetry, session, go: (id) => { location.hash = `#/${id}`; } };
 
 function start() {
-  applyTheme();
+  applyTheme(); applyBrightness();
   clear(root);
   const main = h('main', { id: 'main', tabindex: '-1' });
   const chip = h('div', { class: 'flightchip', hidden: true });
@@ -106,7 +108,9 @@ function start() {
   } });
   const paintTheme = () => { clear(themeBtn); themeBtn.append(icon(document.documentElement.getAttribute('data-theme') === 'day' ? 'moon' : 'sun', 20)); };
 
-  const top = h('header', { class: 'top' }, brand(), chip, h('div', { class: 'clock', 'aria-label': 'Hora' }, clockZ, clockL), reloadButton(), themeBtn,
+  store.subscribe?.(applyBrightness);
+
+  const top = h('header', { class: 'top' }, brand(), chip, h('div', { class: 'clock', 'aria-label': 'Hora' }, clockZ, clockL), reloadButton(), brightnessButton(), themeBtn,
     h('a', { class: 'profile-btn', href: '#/perfil', 'aria-label': 'Perfil', title: 'Perfil' }, avatarEl(() => store.get().pilot?.name)));
   const homeBtn = h('a', { class: 'home-btn', href: `#/${HOME.id}`, 'aria-label': 'Volver a la pantalla de inicio', title: 'Inicio' }, icon('home', 26));
   root.append(h('div', { id: 'app' }, top, main, homeBtn));

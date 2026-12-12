@@ -8,6 +8,7 @@ const DEFAULTS = {
   settings: {
     lang: 'es',             // es | en
     theme: 'auto',          // auto | night | day
+    brightness: 100,        // 20–100: brillo de la pantalla de la EFB (100 = sin atenuar)
     weight: 'kg',           // kg | lb
     pressure: 'hpa',        // hpa | inhg
     simbriefUser: '',

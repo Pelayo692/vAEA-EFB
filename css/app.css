@@ -2356,3 +2356,10 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .sim-sel button:active, .sim-sel button.on { background: var(--accent, #2d69e1); color: #fff; }
 
 .opt-ldg tbody tr { cursor: pointer; }
+/* Brillo de la EFB: capa negra translúcida (no intercepta clics) y su control en la cabecera */
+#dim-layer { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 2147483000; transition: opacity .15s; }
+.bright-pop { position: fixed; top: 58px; right: 70px; z-index: 2147482900; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: #0e1626; color: #fff; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.bright-pop[hidden] { display: none; }
+.bright-pop input[type=range] { width: 190px; accent-color: var(--accent); }
+.bright-pop .btn { background: #1b2740; color: #fff; border: 1px solid rgba(255,255,255,.2); width: 40px; height: 40px; padding: 0; font-size: 22px; line-height: 1; }
+.bright-val { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
