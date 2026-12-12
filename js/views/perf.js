@@ -410,8 +410,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
     return centerLine + hold;
   }).join('');
   // de noche, las luces con sus colores: borde blanco (amarillo los últimos 600 m), umbral verde, extremo
-  // rojo, eje blanco (alterno rojo/blanco de 900 a 300 m del extremo y rojo en los últimos 300), zona de toma
-  // blanca, calles con borde azul y eje verde, y el PAPI perpendicular a la pista a 300 m del umbral, a la izquierda
+  // rojo, eje blanco (alterno rojo/blanco de 900 a 300 m del extremo y rojo en los últimos 300), calles con borde azul y eje verde, y el PAPI perpendicular a la pista a 300 m del umbral, a la izquierda
   let lights = '';
   if (night > 0) {
     const dot = (x, y, c, r = 1.15) => `<circle cx="${x}" cy="${y}" r="${(r * 2.6).toFixed(1)}" fill="${c}" opacity=".16"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
@@ -430,7 +429,6 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
       const rem = lda - m;
       lights += dot(sx(m), Y + H / 2, rem <= 300 ? '#ff4d4d' : rem <= 900 && ci % 2 ? '#ff4d4d' : '#ffffff', 1.0);
     }
-    for (let m = 30; m <= Math.min(900, lda); m += 30) lights += dot(sx(m), Y + 10, '#ffffff', 1.0) + dot(sx(m), Y + H - 10, '#ffffff', 1.0);
     for (const g of sided) {
       const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
       for (const o of [4, 11, 18, 25, 32]) lights += dot(x0 - 13, edgeY + s * o, '#3b82f6', 1.2) + dot(x0 + 15, edgeY + s * o, '#3b82f6', 1.2);
