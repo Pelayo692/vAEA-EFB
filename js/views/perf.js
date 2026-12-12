@@ -140,7 +140,8 @@ export function mount(root, ctx) {
     const settings = store.get().settings;
     if (!ready) { body.append(h('div', { class: 'opt-empty' }, '…')); return; }
     if (!runwayMeta()) body.append(dbStrip());
-    if (active !== 'wb') body.append(perfStrip()); // el botón CARGAR siempre visible para poder actualizar el archivo
+    // la franja CARGAR solo aparece cuando hay un perf-fcom nuevo que meter; al cargarlo, desaparece
+    if (active !== 'wb' && perfStripNeeded()) body.append(perfStrip());
     const screen = active === 'takeoff' ? takeoffScreen(flight, settings) : landingScreen(flight, settings, active === 'enroute');
     body.append(screen);
   };
@@ -173,11 +174,17 @@ function dbStrip() {
 /** El archivo trae todo lo actual: aterrizaje, límites de los tres derates y el rating 22K. */
 const tablesFull = (f) => !!(f?.landing && f.limitsOf?.('TO-1') && f.limitsOf?.('TO-2') && f.rating?.('22k') && f.vref);
 
+const PERF_EXPECTED = '2026-12-12-enfriado-nnc-macg'; // subir esto cada vez que se pase un perf-fcom nuevo
+function perfStripNeeded() {
+  const fc = getFcom();
+  if (!perfMeta() || !fc?.cooling || !fc?.nnc || !fc?.macg) return true;
+  try { return localStorage.getItem('vaea-perf-ack') !== PERF_EXPECTED; } catch { return false; }
+}
 function perfStrip() {
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onChange: async () => {
     const f = file.files?.[0];
     if (!f) return;
-    try { await importPerfFile(f); toast(T('Tablas cargadas (despegue y aterrizaje)', 'Tables loaded (takeoff and landing)'), 'ok'); } catch { toast(T('Ese archivo no son las tablas del FCOM (perf-fcom.json)', 'That file is not the FCOM tables (perf-fcom.json)'), 'error'); }
+    try { await importPerfFile(f); try { localStorage.setItem('vaea-perf-ack', PERF_EXPECTED); } catch {} toast(T('Tablas cargadas (despegue y aterrizaje)', 'Tables loaded (takeoff and landing)'), 'ok'); } catch { toast(T('Ese archivo no son las tablas del FCOM (perf-fcom.json)', 'That file is not the FCOM tables (perf-fcom.json)'), 'error'); }
     file.value = '';
   } });
   const fc = getFcom();
