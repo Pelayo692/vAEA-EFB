@@ -262,16 +262,17 @@ function recipRwy(id) {
   return String(n).padStart(2, '0') + ({ L: 'R', R: 'L', C: 'C' }[m[2]] || '');
 }
 
-/** Gráfico de la pista de aterrizaje: vista desde arriba con la pista real (piano keys, línea central, zona de
- *  toma, luces de borde y los números orientados como los pintados, legibles desde cada cabecera), un carril de
- *  frenada por autofreno desde el umbral hasta su parada real (el recomendado, más grueso y con el avión) y las
- *  salidas: las calles de rodaje que constan en la base de pistas para la pista opuesta (sus entradas de despegue
- *  son, al aterrizar en esta, las salidas). Si consta el lado, la calle se dibuja curvada saliendo por ese lado,
- *  como en una carta de aeródromo; si no consta, se marca solo la posición y la distancia. Las salidas a la
- *  misma altura y del mismo lado se agrupan en una sola marca con todos los indicativos, y las etiquetas se
- *  reparten en filas según su ancho para que no se solapen. */
+/** Gráfico de la pista de aterrizaje: vista desde arriba como una carta de aeródromo — asfalto con degradado,
+ *  marcas longitudinales (umbral, zona de toma, línea central), luces de borde con halo y los números orientados
+ *  como los pintados. Cada autofreno tiene su carril de frenada hasta la parada real (el recomendado, con brillo
+ *  y el avión) y su leyenda de colores. Las salidas son las calles de rodaje que constan en la base de pistas para
+ *  la pista opuesta (sus entradas de despegue son, al aterrizar en esta, las salidas): el punto exacto de cada
+ *  salida va marcado con un anillo sobre el borde de la pista, y si consta el lado la calle sale curvada desde
+ *  ese punto, con su línea amarilla de rodaje y la línea de borde interrumpida en la boca. Sin lado, se marca
+ *  solo la posición y la distancia. Las salidas a la misma altura y del mismo lado se agrupan en una sola marca
+ *  con todos los indicativos, y las etiquetas se reparten en filas según su ancho para que no se solapen. */
 function landingDiagram(r, { lda, rwy, exits }) {
-  const X0 = 52, W = 520, H = 40, total = lda * 1.03;
+  const X0 = 52, W = 520, H = 46, total = lda * 1.03;
   const sx = (m) => X0 + (Math.min(Math.max(m, 0), total) / total) * W;
   const rwyNum = String(rwy || '').toUpperCase();
   const endX = sx(lda);
@@ -288,8 +289,8 @@ function landingDiagram(r, { lda, rwy, exits }) {
       g.dist = Math.round(g.dists.reduce((a, b) => a + b, 0) / g.dists.length);
       g.idText = g.ids.join(' · ');
       g.distText = `${fmtNum(g.dist)} m`;
-      g.halfW = Math.max(g.idText.length * 3.3, g.distText.length * 3.0) + 5;
-      g.labelX = Math.min(Math.max(sx(g.dist) + (side ? 30 : 0), g.halfW + 2), 638 - g.halfW);
+      g.halfW = Math.max(g.idText.length * 3.4, g.distText.length * 3.0) + 5;
+      g.labelX = Math.min(Math.max(sx(g.dist) + (side ? 32 : 0), g.halfW + 2), 638 - g.halfW);
     }
     return gs;
   };
@@ -309,43 +310,44 @@ function landingDiagram(r, { lda, rwy, exits }) {
   const rowsAbove = assignRows(above);
   const rowsBelow = assignRows(below);
   // geometría vertical según lo que haya que dibujar encima y debajo de la pista
-  const Y = rowsAbove ? 96 + (rowsAbove - 1) * 30 : 54;
-  const belowBase = below.some((g) => g.side === 'R') ? 42 : 18;
-  const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 30 + 21 : Y + H + 16;
-  // marcas del umbral (franjas longitudinales en los dos extremos), zona de toma y línea central
-  const keys = [0, 1, 2, 3, 4, 5].map((i) => `<rect x="${X0 + 5}" y="${Y + 4.5 + i * 5.6}" width="24" height="3" fill="#fff" opacity=".9"/>`
-    + `<rect x="${endX - 29}" y="${Y + 4.5 + i * 5.6}" width="24" height="3" fill="#fff" opacity=".9"/>`).join('');
-  const tdz = [150, 450, 600].map((m) => `<rect x="${sx(m)}" y="${Y + 9}" width="12" height="5" fill="#fff" opacity=".65"/><rect x="${sx(m)}" y="${Y + H - 14}" width="12" height="5" fill="#fff" opacity=".65"/>`).join('')
-    + `<rect x="${sx(300)}" y="${Y + 7}" width="20" height="6" fill="#fff" opacity=".85"/><rect x="${sx(300)}" y="${Y + H - 13}" width="20" height="6" fill="#fff" opacity=".85"/>`;
-  const center = `<line x1="${X0 + 24}" y1="${Y + H / 2}" x2="${endX - 24}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.5" stroke-dasharray="14 10" opacity=".55"/>`;
-  // bocas de salida en cada borde: ahí se interrumpen la línea blanca de borde y las luces, como en la pista real
+  const Y = rowsAbove ? 98 + (rowsAbove - 1) * 30 : 56;
+  const belowBase = below.some((g) => g.side === 'R') ? 48 : 22;
+  const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 30 + 21 : Y + H + 18;
+  // bocas de salida en cada borde, centradas en el punto exacto: ahí se interrumpen la línea de borde y las luces
   const mouths = { L: [], R: [] };
-  for (const g of [...above, ...below]) if (g.side) mouths[g.side].push([sx(g.dist) - 34, sx(g.dist) + 18]);
+  for (const g of [...above, ...below]) if (g.side) mouths[g.side].push([sx(g.dist) - 17, sx(g.dist) + 17]);
   const edgeLine = (y, side) => {
     let segs = '', from = X0;
     for (const [a, b] of mouths[side].sort((p, q) => p[0] - q[0])) {
-      if (a > from) segs += `<line x1="${from}" y1="${y}" x2="${Math.min(a, endX)}" y2="${y}" stroke="#fff" stroke-width="2"/>`;
+      if (a > from) segs += `<line x1="${from}" y1="${y}" x2="${Math.min(a, endX)}" y2="${y}" stroke="#fff" stroke-width="2" opacity=".92"/>`;
       from = Math.max(from, b);
     }
-    if (from < endX) segs += `<line x1="${from}" y1="${y}" x2="${endX}" y2="${y}" stroke="#fff" stroke-width="2"/>`;
+    if (from < endX) segs += `<line x1="${from}" y1="${y}" x2="${endX}" y2="${y}" stroke="#fff" stroke-width="2" opacity=".92"/>`;
     return segs;
   };
-  // luces de borde cada 200 m, sin cruzar las bocas de salida
+  // marcas del umbral (franjas longitudinales en los dos extremos), zona de toma y línea central
+  const keys = [0, 1, 2, 3, 4, 5].map((i) => `<rect x="${X0 + 5}" y="${Y + 5 + i * 6.4}" width="26" height="3.4" fill="#fff" opacity=".95"/>`
+    + `<rect x="${endX - 31}" y="${Y + 5 + i * 6.4}" width="26" height="3.4" fill="#fff" opacity=".95"/>`).join('');
+  const tdz = [150, 450, 600].map((m) => `<rect x="${sx(m)}" y="${Y + 10}" width="13" height="5.5" fill="#fff" opacity=".6"/><rect x="${sx(m)}" y="${Y + H - 15.5}" width="13" height="5.5" fill="#fff" opacity=".6"/>`).join('')
+    + `<rect x="${sx(300)}" y="${Y + 8}" width="22" height="7" fill="#fff" opacity=".9"/><rect x="${sx(300)}" y="${Y + H - 15}" width="22" height="7" fill="#fff" opacity=".9"/>`;
+  const center = `<line x1="${X0 + 38}" y1="${Y + H / 2}" x2="${endX - 38}" y2="${Y + H / 2}" stroke="#fff" stroke-width="2" stroke-dasharray="16 12" opacity=".5"/>`;
+  // luces de borde cada 200 m, con halo y sin cruzar las bocas de salida
   let lights = '';
   for (let m = 0; m <= lda; m += 200) {
     const lx = sx(m);
-    if (!mouths.L.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += `<circle cx="${lx}" cy="${Y + 2.5}" r="1.8" fill="#ffd76b" opacity=".9"/>`;
-    if (!mouths.R.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += `<circle cx="${lx}" cy="${Y + H - 2.5}" r="1.8" fill="#ffd76b" opacity=".9"/>`;
+    if (!mouths.L.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += `<circle cx="${lx}" cy="${Y + 3}" r="4.5" fill="#ffd76b" opacity=".16"/><circle cx="${lx}" cy="${Y + 3}" r="1.9" fill="#ffd76b"/>`;
+    if (!mouths.R.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += `<circle cx="${lx}" cy="${Y + H - 3}" r="4.5" fill="#ffd76b" opacity=".16"/><circle cx="${lx}" cy="${Y + H - 3}" r="1.9" fill="#ffd76b"/>`;
   }
   // el tramo de frenada recomendado, ligeramente teñido
   const recLane = r.list.find((x) => x.ab === r.ab);
-  const overlay = recLane ? `<rect x="${X0}" y="${Y}" width="${Math.max(0, sx(recLane.real) - X0)}" height="${H}" fill="${AB_COLOR[r.ab]}" opacity=".12"/>` : '';
-  // carriles de frenada: uno por autofreno, del umbral a su parada real; el recomendado, más grueso y con el avión
+  const overlay = recLane ? `<rect x="${X0}" y="${Y}" width="${Math.max(0, sx(recLane.real) - X0)}" height="${H}" fill="${AB_COLOR[r.ab]}" opacity=".10"/>` : '';
+  // carriles de frenada: uno por autofreno, del umbral a su parada real; el recomendado, con brillo y el avión
   const lanes = r.list.map((x, i) => {
-    const y = Y + 7 + i * 7, col = x.req <= lda ? AB_COLOR[x.ab] : '#ff6b6b', rec = x.ab === r.ab;
-    const stop = `<circle cx="${sx(x.real)}" cy="${y}" r="4" fill="${col}"/>`
-      + (rec ? `<g transform="translate(${sx(x.real)} ${y}) rotate(90) scale(1.15)"><path d="M0,-7 L1.5,-2 L8,0 L1.5,2 L1,6 L0,3 L-1,6 L-1.5,2 L-8,0 L-1.5,-2 Z" fill="#fff"/></g>` : '');
-    return `<line x1="${X0}" y1="${y}" x2="${sx(x.real)}" y2="${y}" stroke="${col}" stroke-width="${rec ? 4 : 2.5}" stroke-linecap="round"/>` + stop;
+    const y = Y + 10 + i * 7, col = x.req <= lda ? AB_COLOR[x.ab] : '#ff6b6b', rec = x.ab === r.ab;
+    const glow = rec ? `<line x1="${X0}" y1="${y}" x2="${sx(x.real)}" y2="${y}" stroke="${col}" stroke-width="9" stroke-linecap="round" opacity=".16"/>` : '';
+    const stop = `<circle cx="${sx(x.real)}" cy="${y}" r="4.2" fill="${col}" stroke="#0a0d12" stroke-width="1.2"/>`
+      + (rec ? `<g transform="translate(${sx(x.real)} ${y}) rotate(90) scale(1.25)"><path d="M0,-7 L1.5,-2 L8,0 L1.5,2 L1,6 L0,3 L-1,6 L-1.5,2 L-8,0 L-1.5,-2 Z" fill="#fff"/></g>` : '');
+    return glow + `<line x1="${X0}" y1="${y}" x2="${sx(x.real)}" y2="${y}" stroke="${col}" stroke-width="${rec ? 4.5 : 3}" stroke-linecap="round" opacity=".95"/>` + stop;
   }).join('');
   // leyenda de autofrenos encima de la pista, en orden de parada y con el código de colores de los carriles
   let legendX = X0;
@@ -354,36 +356,47 @@ function landingDiagram(r, { lda, rwy, exits }) {
     const label = x.ab === 'MANUAL' ? 'MANUAL' : x.ab === 'MAX' ? 'MAX' : `BRK ${x.ab}`;
     const text = `${label} ${fmtNum(x.real)} m${fits ? '' : ' ✗'}`;
     const s = `<circle cx="${legendX + 4}" cy="${14.5}" r="4" fill="${col}"/>`
-      + `<text x="${legendX + 13}" y="18" fill="${col}" font-size="10.5" font-weight="${x.ab === r.ab ? 800 : 700}">${esc(text)}</text>`;
-    legendX += 13 + text.length * 6.4 + 18;
+      + `<text x="${legendX + 13}" y="18" fill="${col}" font-size="11" font-weight="${x.ab === r.ab ? 800 : 700}">${esc(text)}</text>`;
+    legendX += 13 + text.length * 6.7 + 18;
     return s;
   }).join('');
-  // salidas con lado: el pavimento de la calle nace del de la pista (mismo asfalto, sin contorno) y la línea
-  // amarilla de rodaje sale curvada desde dentro de la pista, como la línea de salida real
-  const exitLabel = (g, yId, yDist) => `<text x="${g.labelX}" y="${yId}" fill="#cdd5e2" font-size="10.5" font-weight="700" text-anchor="middle">${esc(g.idText)}</text>`
+  // salidas con lado: la calle nace del pavimento de la pista y sale curvada desde el punto exacto, marcado con
+  // un anillo sobre el borde; la línea amarilla de rodaje viene desde dentro de la pista, como la de salida real
+  const exitLabel = (g, yId, yDist) => `<text x="${g.labelX}" y="${yId}" fill="#e8ecf2" font-size="11" font-weight="700" text-anchor="middle">${esc(g.idText)}</text>`
     + `<text x="${g.labelX}" y="${yDist}" fill="#8b95a6" font-size="9.5" text-anchor="middle">${esc(g.distText)}</text>`;
   const exitPath = (g) => {
     const x0 = sx(g.dist), up = g.side === 'L';
-    const e = up ? Y + 2 : Y + H - 2, o = up ? Y - 28 : Y + H + 28;
-    return `M ${x0 - 28} ${e} Q ${x0 + 20} ${up ? Y - 2 : Y + H + 2} ${x0 + 30} ${o}`;
+    const e = up ? Y + 3 : Y + H - 3, o = up ? Y - 30 : Y + H + 30;
+    return `M ${x0 - 30} ${e} Q ${x0 + 22} ${up ? Y - 3 : Y + H + 3} ${x0 + 32} ${o}`;
   };
   const sided = [...above, ...below].filter((g) => g.side);
-  const pavements = sided.map((g) => `<path d="${exitPath(g)}" fill="none" stroke="#3f444b" stroke-width="12" stroke-linecap="round"/>`).join('');
+  const pavements = sided.map((g) => {
+    const x0 = sx(g.dist), edgeY = g.side === 'L' ? Y : Y + H;
+    return `<path d="${exitPath(g)}" fill="none" stroke="#3f444e" stroke-width="13" stroke-linecap="round"/>`
+      + `<circle cx="${x0}" cy="${edgeY}" r="9" fill="#3f444e"/>`;
+  }).join('');
   const taxiLines = sided.map((g) => `<path d="${exitPath(g)}" fill="none" stroke="#f0b429" stroke-width="1.3" opacity=".9"/>`).join('');
-  const aboveSvg = above.map((g) => exitLabel(g, Y - 47 - g.row * 30, Y - 34 - g.row * 30)).join('');
+  const rings = sided.map((g) => {
+    const x0 = sx(g.dist), edgeY = g.side === 'L' ? Y : Y + H;
+    return `<circle cx="${x0}" cy="${edgeY}" r="4" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="${x0}" cy="${edgeY}" r="1.4" fill="#fff"/>`;
+  }).join('');
+  const aboveSvg = above.map((g) => exitLabel(g, Y - 50 - g.row * 30, Y - 37 - g.row * 30)).join('');
   const belowSvg = below.map((g) => {
     const yId = Y + H + belowBase + g.row * 30;
     if (g.side === 'R') return exitLabel(g, yId, yId + 13);
     const x0 = sx(g.dist);
     return `<line x1="${x0}" y1="${Y + H}" x2="${x0}" y2="${yId - 11}" stroke="#9aa5b8" stroke-width="1.5" opacity=".55"/>`
-      + `<circle cx="${x0}" cy="${Y + H}" r="2.5" fill="#9aa5b8"/>` + exitLabel(g, yId, yId + 13);
+      + `<circle cx="${x0}" cy="${Y + H}" r="3" fill="none" stroke="#fff" stroke-width="1.4"/><circle cx="${x0}" cy="${Y + H}" r="1.2" fill="#fff"/>`
+      + exitLabel(g, yId, yId + 13);
   }).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ${svgH}" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
-    <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="#3f444b"/>
+    <defs><linearGradient id="vaeaRwyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#484e58"/><stop offset="1" stop-color="#333842"/></linearGradient></defs>
+    <rect x="${X0 - 2}" y="${Y - 4}" width="${endX - X0 + 4}" height="${H + 8}" rx="6" fill="#22262e"/>
+    <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="url(#vaeaRwyGrad)"/>
     ${pavements}${overlay}${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}
-    ${keys}${tdz}${center}${lanes}${lights}${taxiLines}${legend}${aboveSvg}${belowSvg}
-    <text transform="translate(${X0 - 24} ${Y + H / 2}) rotate(90)" fill="#e8ecf2" font-size="17" font-weight="800" text-anchor="middle">${esc(rwyNum) || '--'}</text>
-    <text transform="translate(${endX + 24} ${Y + H / 2}) rotate(-90)" fill="#8b95a6" font-size="17" font-weight="800" text-anchor="middle">${esc(recipRwy(rwyNum))}</text>
+    ${keys}${tdz}${center}${lanes}${lights}${taxiLines}${rings}${legend}${aboveSvg}${belowSvg}
+    <text transform="translate(${X0 - 26} ${Y + H / 2}) rotate(90)" fill="#e8ecf2" font-size="18" font-weight="800" letter-spacing="1" text-anchor="middle">${esc(rwyNum) || '--'}</text>
+    <text transform="translate(${endX + 26} ${Y + H / 2}) rotate(-90)" fill="#8b95a6" font-size="18" font-weight="800" letter-spacing="1" text-anchor="middle">${esc(recipRwy(rwyNum))}</text>
   </svg>`;
   return h('div', { class: 'opt-diag' },
     h('div', { class: 'opt-dh' },
@@ -392,6 +405,7 @@ function landingDiagram(r, { lda, rwy, exits }) {
       h('div', { class: 'opt-dv' }, `${T('Recomendado', 'Recommended')}: ${AB_LABEL[r.ab]}`)),
     h('div', { class: 'opt-dsvg' }, document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true)));
 }
+
 // ───── diagrama de pista (AE-GO / EO-GO / ACCEL-STOP) ─────
 function diagram(r, { rwy, tora, cwy, swy, cond }) {
   const eo = r.reqM, ae = Math.round(eo * 0.952), asd = r.tableDist ? eo : Math.round(eo * 0.656 * (1 + (rwycc(cond).tk - 1) * 0.6)); // con las tablas del FPPM la V1 es equilibrada: parar = seguir
