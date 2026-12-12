@@ -5,22 +5,22 @@ import { store } from './store.js';
 import { lang } from './i18n.js';
 
 const T = (es, en) => (lang === 'en' ? en : es);
-const level = () => Math.min(100, Math.max(20, Number(store.get().settings.brightness) || 100));
+const level = () => Math.min(100, Math.max(3, Number(store.get().settings.brightness) || 100));
 let pop = null, range = null, val = null;
 
 export function applyBrightness() {
   let d = document.getElementById('dim-layer');
   if (!d) { d = document.createElement('div'); d.id = 'dim-layer'; document.body.append(d); }
-  d.style.opacity = String(((100 - level()) / 100) * 0.92);
+  d.style.opacity = String(((100 - level()) / 100) * 0.985);
   if (range) { range.value = level(); val.textContent = `${level()}%`; }
 }
 
-const setLevel = (v) => { store.setSettings({ brightness: Math.min(100, Math.max(20, Math.round(v))) }); applyBrightness(); };
+const setLevel = (v) => { store.setSettings({ brightness: Math.min(100, Math.max(3, Math.round(v))) }); applyBrightness(); };
 
 function ensurePop() {
   if (pop) return pop;
   val = h('b', { class: 'bright-val' });
-  range = h('input', { type: 'range', min: 20, max: 100, step: 5, 'aria-label': T('Brillo', 'Brightness'), onInput: () => setLevel(+range.value) });
+  range = h('input', { type: 'range', min: 3, max: 100, step: 1, 'aria-label': T('Brillo', 'Brightness'), onInput: () => setLevel(+range.value) });
   pop = h('div', { class: 'bright-pop', hidden: true },
     h('button', { class: 'btn small', type: 'button', 'aria-label': T('Menos brillo', 'Less brightness'), onClick: () => setLevel(level() - 10) }, '−'),
     range,
