@@ -1156,8 +1156,8 @@ main.opening { animation: app-open .22s var(--ease); }
 .opt-ldg th:nth-child(n+2), .opt-ldg td:nth-child(n+2) { text-align: right; }
 .opt-ldg tr.rec td { background: rgba(47,107,255,.14); font-weight: 700; }
 .opt-ldg tr.rec td:first-child { border-left: 3px solid #3d86ff; }
-.opt-ldg tr.fit td:last-child { color: #31d36b; font-weight: 700; }
-.opt-ldg tr.nofit td:last-child { color: #ff6b6b; font-weight: 700; }
+.opt-ldg tr.fit td:nth-child(2) { color: #31d36b; font-weight: 700; }
+.opt-ldg tr.nofit td:nth-child(2) { color: #ff6b6b; font-weight: 700; }
 
 /* OPT aterrizaje: título de resultados como el OPT real y botón Rwy Graphic */
 .opt-res-title { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; font-size: 14.5px; font-weight: 700; color: #e8ecf2; }
@@ -2354,3 +2354,5 @@ button.lb-row:hover { background: color-mix(in srgb, var(--accent) 7%, transpare
 .sim-sel { position: fixed; z-index: 3300; overflow-y: auto; display: grid; gap: 2px; padding: 6px; border-radius: 12px; background: var(--surface, #fff); border: 1px solid var(--line, #ccd); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
 .sim-sel button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; text-align: left; font: 600 15px/1 var(--font); color: var(--text); background: transparent; white-space: nowrap; cursor: pointer; }
 .sim-sel button:active, .sim-sel button.on { background: var(--accent, #2d69e1); color: #fff; }
+
+.opt-ldg tbody tr { cursor: pointer; }

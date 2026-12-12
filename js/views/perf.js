@@ -275,7 +275,7 @@ function recipRwy(id) {
  *  la boca de cada conector está centrada en el punto exacto de la salida. Sin lado
  *  conocido, se marca solo la posición y la distancia. Las salidas a la misma altura y del mismo lado se agrupan
  *  en una sola marca con todos los indicativos, y las etiquetas se reparten en filas según su ancho. */
-function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
+function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb = null }) {
   const X0 = 52, W = 520, H = 54, total = lda * 1.03;
   const sx = (m) => X0 + (Math.min(Math.max(m, 0), total) / total) * W;
   const rwyNum = String(rwy || '').toUpperCase();
@@ -494,7 +494,9 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
     h('div', { class: 'opt-dh' },
       h('div', { class: 'opt-dl' }, h('span', {}, `${T('Pista', 'Runway')} ${rwy || '–'} · LDA ${fmtNum(lda)} m${phaseLabel ? ` · ${phaseLabel}` : ''}`)),
       h('div', { class: 'opt-dm' }, h('span', {}, T('Carril de frenada por autofreno, del umbral a la parada real', 'Braking lane per autobrake, from threshold to actual stop'))),
-      h('div', { class: 'opt-dv' }, `${T('Recomendado', 'Recommended')}: ${AB_LABEL[r.ab]}`)),
+      h('div', { class: 'opt-dv' }, recAb && recAb !== r.ab
+        ? `${T('Seleccionado', 'Selected')}: ${AB_LABEL[r.ab]} · ${T('Recomendado', 'Recommended')}: ${AB_LABEL[recAb]}`
+        : `${T('Recomendado', 'Recommended')}: ${AB_LABEL[r.ab]}`)),
     h('div', { class: 'opt-dsvg' }, document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true)));
 }
 
@@ -778,6 +780,7 @@ function landingScreen(flight, settings, enroute) {
   const notes = h('div', { class: 'opt-notes' });
   let last = null;
   let showRwy = true; // el botón Rwy Graphic muestra u oculta el gráfico de la pista
+  let selAb = null; // autofreno seleccionado en la tabla; si no hay, manda el recomendado
   const hint = () => h('div', { class: 'opt-empty' }, T('Pulsa CALC para calcular.', 'Press CALC to calculate.'));
   let calcEl = null; // botón CALC: resaltado mientras hay datos sin calcular
   const clearRes = () => { calcEl?.classList.add('stale'); clear(res); clear(notes); res.append(hint()); last = null; };
@@ -805,7 +808,8 @@ function landingScreen(flight, settings, enroute) {
     const phase = apos ? dayPhase(sunPos(apos[0], apos[1], Date.now()).alt) : 'day';
     const night = phase === 'day' || phase === 'golden' ? 0 : phase === 'civil' ? 1 : 2;
     const phaseLabel = night === 1 ? T('crepúsculo', 'twilight') : night === 2 ? T('noche', 'night') : '';
-    const diag = landingDiagram(r, { lda, rwy: I.rwy.value, exits, night, phaseLabel });
+    const sel = selAb && r.list.some((x) => x.ab === selAb) ? selAb : r.ab;
+    const diag = landingDiagram({ ...r, ab: sel }, { lda, rwy: I.rwy.value, exits, night, phaseLabel, recAb: r.ab });
     diag.style.display = showRwy ? '' : 'none';
     const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
     rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; });
@@ -820,12 +824,11 @@ function landingScreen(flight, settings, enroute) {
       h('div', { class: 'opt-or' },
         h('div', { class: 'opt-vref' }, h('small', {}, 'Vapp:'), h('b', {}, `${fmtNum(r.vapp)} KT`)),
         h('div', { class: 'opt-vref' }, h('small', {}, T('Autofreno recomendado', 'Recommended autobrake')), h('b', {}, AB_LABEL[r.ab]))),
-      ldgTable(T('Distancia operativa de aterrizaje', 'Operational landing distance'), [T('Autofreno', 'Autobrake'), T('Distancia', 'Distance')],
-        r.list.map((x) => h('tr', { class: `${x.ab === r.ab ? 'rec' : ''} ${x.req <= lda ? 'fit' : 'nofit'}` },
-          h('td', {}, AB_LABEL[x.ab]), h('td', {}, `${fmtNum(x.req)} m`)))),
-      ldgTable(T('Tiempo de enfriado de frenos (aprox.)', 'Brake cooling time (approx.)'), [T('Autofreno', 'Autobrake'), T('En tierra', 'Ground'), T('En vuelo', 'Inflight')],
-        r.list.map((x) => h('tr', { class: x.ab === r.ab ? 'rec' : '' },
-          h('td', {}, AB_LABEL[x.ab]), h('td', {}, `${fmtNum(x.cool.ground)} min`), h('td', {}, `${fmtNum(x.cool.inflight)} min`)))),
+      ldgTable(T('Distancia operativa y enfriado de frenos', 'Operational distance and brake cooling'),
+        [T('Autofreno', 'Autobrake'), T('Distancia', 'Distance'), T('Enfriado tierra', 'Ground cooling'), T('Enfriado vuelo', 'Inflight cooling')],
+        r.list.map((x) => h('tr', { class: `${x.ab === sel ? 'rec' : ''} ${x.req <= lda ? 'fit' : 'nofit'}`, title: T('Toca para ver este autofreno en la pista', 'Tap to see this autobrake on the runway'), onclick: () => { selAb = x.ab; calc(); } },
+          h('td', {}, AB_LABEL[x.ab] + (x.ab === r.ab ? ' ★' : '')), h('td', {}, `${fmtNum(x.req)} m`),
+          h('td', {}, `${fmtNum(x.cool.ground)} min`), h('td', {}, `${fmtNum(x.cool.inflight)} min`)))),
       h('div', { class: 'opt-rwy' }, rwyBtn),
       diag);
     if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
