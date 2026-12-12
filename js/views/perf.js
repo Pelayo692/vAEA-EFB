@@ -369,8 +369,8 @@ function landingDiagram(r, { lda, rwy, exits }) {
     const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
     // la línea amarilla viene por la central de la pista y gira en un arco amplio de 90°, como en la foto:
     // tangente a la pista al empezar y perpendicular al salir por el eje del conector
-    const R = H / 2 + 30, cy = Y + H / 2;
-    const centerLine = `<path d="M ${x0 - 20 - R} ${cy} L ${x0 + 1 - R} ${cy} A ${R} ${R} 0 0 ${up ? 0 : 1} ${x0 + 1} ${edgeY + s * 30}" fill="none" stroke="#d4af37" stroke-width="1.4" opacity=".8"/>`;
+    const R = 36, cy = Y + H / 2;
+    const centerLine = `<path d="M ${x0 - 20 - R} ${cy} L ${x0 + 1 - R} ${cy} A ${R} ${R} 0 0 ${up ? 0 : 1} ${x0 + 1} ${cy + s * R} L ${x0 + 1} ${edgeY + s * 30}" fill="none" stroke="#d4af37" stroke-width="1.4" opacity=".8"/>`;
     const hold = [14, 19].map((o) => `<line x1="${x0 - 10}" y1="${edgeY + s * o}" x2="${x0 + 12}" y2="${edgeY + s * o}" stroke="#d4af37" stroke-width="1.6" stroke-dasharray="4 3" opacity=".7"/>`).join('');
     return centerLine + hold;
   }).join('');
