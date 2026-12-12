@@ -306,14 +306,19 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   };
   const above = groupSide('L');
   const below = [...groupSide('R'), ...groupSide(null)].sort((a, b) => a.labelX - b.labelX);
-  // filas de etiquetas: cada grupo va a la primera fila donde cabe sin pisar la anterior
+  // etiquetas: antes de subir una fila, se corre un poco a la derecha en la misma fila;
+  // solo sube si ni corriéndola cabe sin pisar la anterior
   const assignRows = (gs) => {
     const right = [];
     for (const g of gs) {
-      let row = right.findIndex((rr) => g.labelX - g.halfW >= rr + 8);
-      if (row < 0) { row = right.length; right.push(-1e9); }
-      g.row = row;
-      right[row] = g.labelX + g.halfW;
+      const natural = g.labelX;
+      let placed = false;
+      for (let row = 0; row < right.length && !placed; row++) {
+        const x = Math.max(natural, right[row] + 8 + g.halfW);
+        if (x + g.halfW <= 638) { g.labelX = x; g.row = row; right[row] = x + g.halfW; placed = true; }
+      }
+      if (!placed) { g.row = right.length; right.push(g.labelX + g.halfW); }
+      g.shifted = Math.abs(g.labelX - natural) > 6;
     }
     return right.length;
   };
@@ -442,12 +447,12 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
     const px = sx(300);
     ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += dot(px, Y - 9 - i * 6, c, 2.1); });
   }
-  const aboveSvg = above.map((g) => (g.row
+  const aboveSvg = above.map((g) => (g.row || g.shifted
     ? `<line x1="${g.labelX}" y1="${Y - 45 - g.row * 34}" x2="${sx(g.dist) + 1}" y2="${Y - 42}" stroke="#d8d7cc" stroke-width="1" opacity=".35"/>`
     : '') + exitLabel(g, Y - 63 - g.row * 34, Y - 49 - g.row * 34)).join('');
   const belowSvg = below.map((g) => {
     const yId = Y + H + belowBase + g.row * 34;
-    if (g.side === 'R') return (g.row
+    if (g.side === 'R') return (g.row || g.shifted
       ? `<line x1="${g.labelX}" y1="${yId - 14}" x2="${sx(g.dist) + 1}" y2="${Y + H + 42}" stroke="#d8d7cc" stroke-width="1" opacity=".35"/>`
       : '') + exitLabel(g, yId, yId + 13);
     const x0 = sx(g.dist);
