@@ -214,7 +214,7 @@ export function brakeCooling({ wKg, vappKt, ab, oatC = 15 }) {
 export const LDG_ORDER = ['MANUAL', '1', '2', '3', 'MAX'];
 
 export function computeLanding(i) {
-  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null, vrefAdd = 5, rev, brakes = 4 } = i;
+  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null, vrefAdd = 5, rev, brakes = 4, cat = 'MANUAL' } = i;
   const cc = rwycc(cond);
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
@@ -240,7 +240,9 @@ export function computeLanding(i) {
     const dry = L.distance({ flap: f, ab: b, cond: 'dry', wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: vrefTot, rev });
     return Math.max(fact * 1.15, dry * 1.92);
   };
-  const fitsAt = (f) => LDG_ORDER.some((b) => reqOf(b, f) <= ldaM * 0.95);
+  // CAT III autoland (FPPM): la LDA efectiva se divide por 1,15 (frenada media o mejor) o 1,3
+  const ldaEff = cat === 'CAT3' && !enroute ? ldaM / (['dry', 'good', 'medium', '6', '5', '4', '3'].includes(cond) ? 1.15 : 1.3) : ldaM;
+  const fitsAt = (f) => LDG_ORDER.some((b) => reqOf(b, f) <= ldaEff * 0.95);
   const flap = flapIn === 'OPT' || !flapIn ? (fitsAt(30) ? 30 : 40) : flapIn;
   const v40 = vref40(wKg), vrefTab = fcom?.vref?.(flap, wKg) ?? ({ 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5);
   const vref = vrefTab + Math.max(5, vrefAdd); // VREF ADD: 5 por defecto y mínimo 5
@@ -249,8 +251,8 @@ export function computeLanding(i) {
   const list = LDG_ORDER.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)), cool: fcom?.cooling ? fcom.cooling({ wKg, oatC: oat, paFt: pa0, speedKt: vapp - (wind.head >= 0 ? wind.head / 2 : wind.head * 1.5), ab: b, rev: rev === undefined, brakes }) : brakeCooling({ wKg, vappKt: vapp, ab: b, oatC: oat }) }));
   // Recomendado: la frenada más suave que cabe (de menos a más: 1, 2, 3, MAX, MANUAL); si ninguna cabe, MAX MANUAL
   const pick = ab !== 'OPT' ? (list.find((r) => r.ab === ab) || list[0])
-    : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).find((r) => r.req <= ldaM * 0.95) || list[0]);
+    : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).find((r) => r.req <= ldaEff * 0.95) || list[0]);
   return {
-    vref, vrefTab, vrefAdd: Math.max(5, vrefAdd), vapp, add: vapp - vref, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaM, margin: Math.round(ldaM - pick.req), list, head: wind.head, tables: !!L,
+    vref, vrefTab, vrefAdd: Math.max(5, vrefAdd), vapp, add: vapp - vref, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaEff, margin: Math.round(ldaEff - pick.req), ldaEff: Math.round(ldaEff), list, head: wind.head, tables: !!L,
 cross: wind.cross, side: wind.side, pa: Math.round(dd.pa) };
 }
