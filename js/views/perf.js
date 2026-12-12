@@ -13,10 +13,14 @@ import { loadPerfDb, importPerfFile, onPerfDb, perfMeta, getFcom } from '../perf
 import { computeTakeoff, computeLanding, vref40, rwycc } from '../opt.js';
 import { peekPerfPrefill, forgetPerfPrefill } from '../prefill.js';
 import { watchXPlane } from '../xplane.js';
+import { loadAirportPos } from '../network.js';
+import { sunPos, dayPhase } from '../sun.js';
 import { xpList, xpSocket } from '../xpapi.js';
 
 let procOff = null; // suscripción a la base de procedimientos de la pantalla de despegue visible
 let RWY = null; // base de pistas cargada por el piloto (rwydb.js)
+let APOS = null; // posiciones [lat, lon] por ICAO, para saber si es de noche en el aeropuerto
+loadAirportPos().then((p) => { APOS = p; }).catch(() => {});
 const T = (es, en) => (lang === 'en' ? en : es);
 const round = (v, d = 0) => (v === null || v === undefined || !isFinite(v) ? '' : String(Math.round(v * 10 ** d) / 10 ** d));
 const val = (el) => (el.value === '' ? NaN : Number(el.value));
@@ -271,10 +275,16 @@ function recipRwy(id) {
  *  la boca de cada conector está centrada en el punto exacto de la salida. Sin lado
  *  conocido, se marca solo la posición y la distancia. Las salidas a la misma altura y del mismo lado se agrupan
  *  en una sola marca con todos los indicativos, y las etiquetas se reparten en filas según su ancho. */
-function landingDiagram(r, { lda, rwy, exits }) {
+function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   const X0 = 52, W = 520, H = 46, total = lda * 1.03;
   const sx = (m) => X0 + (Math.min(Math.max(m, 0), total) / total) * W;
   const rwyNum = String(rwy || '').toUpperCase();
+  // paleta según la luz en el aeropuerto: 0 día, 1 crepúsculo, 2 noche
+  const pal = [
+    { grass: ['#403d2f', '#333126'], conc: ['#666a6e', '#565a5e'], asph: ['#43464a', '#3a3d41'], mark: 1 },
+    { grass: ['#35322a', '#2a2820'], conc: ['#52565a', '#45484c'], asph: ['#383b3f', '#303338'], mark: 0.85 },
+    { grass: ['#23211a', '#1a1913'], conc: ['#3f4245', '#34373a'], asph: ['#2b2d30', '#232527'], mark: 0.7 },
+  ][night] || { grass: ['#403d2f', '#333126'], conc: ['#666a6e', '#565a5e'], asph: ['#43464a', '#3a3d41'], mark: 1 };
   const endX = sx(lda);
   // grupos de salidas por lado (L/R en el sentido de aterrizaje, o sin lado) y proximidad (75 m)
   const groupSide = (side) => {
@@ -333,12 +343,17 @@ function landingDiagram(r, { lda, rwy, exits }) {
     if (from < endX) segs += `<line x1="${from}" y1="${y}" x2="${endX}" y2="${y}" stroke="#fff" stroke-width="1.6" opacity=".8"/>`;
     return segs;
   };
-  // marcas del umbral (franjas longitudinales en los dos extremos), zona de toma y línea central
-  const keys = [0, 1, 2, 3, 4, 5].map((i) => `<rect x="${X0 + 5}" y="${Y + 5 + i * 6.4}" width="26" height="3.4" fill="#fff" opacity=".85"/>`
-    + `<rect x="${endX - 31}" y="${Y + 5 + i * 6.4}" width="26" height="3.4" fill="#fff" opacity=".85"/>`).join('');
-  const tdz = [150, 450, 600].map((m) => `<rect x="${sx(m)}" y="${Y + 10}" width="13" height="5.5" fill="#fff" opacity=".55"/><rect x="${sx(m)}" y="${Y + H - 15.5}" width="13" height="5.5" fill="#fff" opacity=".55"/>`).join('')
-    + `<rect x="${sx(300)}" y="${Y + 8}" width="22" height="7" fill="#fff" opacity=".8"/><rect x="${sx(300)}" y="${Y + H - 15}" width="22" height="7" fill="#fff" opacity=".8"/>`;
-  const center = `<line x1="${X0 + 38}" y1="${Y + H / 2}" x2="${endX - 38}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.8" stroke-dasharray="16 12" opacity=".7"/>`;
+  // marcas de pista como las de verdad: 12 franjas longitudinales de umbral (pista de 45 m), pares de zona de
+  // toma cada 150 m según la LDA, punto de mira según la LDA, eje con trazos 30/20 y designadores pintados
+  const aimDist = lda >= 2400 ? 300 : lda >= 1500 ? 250 : lda >= 900 ? 200 : 150;
+  const keys = Array.from({ length: 12 }, (_, i) => `<rect x="${X0 + 4}" y="${Y + 3.5 + i * 3.55}" width="24" height="2.1" fill="#fff" opacity=".85"/>`
+    + `<rect x="${endX - 28}" y="${Y + 3.5 + i * 3.55}" width="24" height="2.1" fill="#fff" opacity=".85"/>`).join('');
+  const tdzPos = (lda >= 2400 ? [150, 450, 600, 750, 900] : lda >= 1500 ? [150, 450, 600] : lda >= 900 ? [150, 450] : [150]).filter((m) => m < lda - 100);
+  const tdz = tdzPos.map((m) => [9.5, 14.5].map((o) => `<rect x="${sx(m)}" y="${Y + o}" width="12" height="3.4" fill="#fff" opacity=".55"/><rect x="${sx(m)}" y="${Y + H - o - 3.4}" width="12" height="3.4" fill="#fff" opacity=".55"/>`).join('')).join('')
+    + `<rect x="${sx(aimDist)}" y="${Y + 8}" width="20" height="6" fill="#fff" opacity=".8"/><rect x="${sx(aimDist)}" y="${Y + H - 14}" width="20" height="6" fill="#fff" opacity=".8"/>`;
+  const center = `<line x1="${X0 + 34}" y1="${Y + H / 2}" x2="${endX - 34}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.8" stroke-dasharray="18 12" opacity=".7"/>`;
+  const designators = `<text transform="translate(${X0 + 37} ${Y + H / 2}) rotate(90)" fill="#fff" font-size="13.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.9 * pal.mark).toFixed(2)}">${esc(rwyNum) || '--'}</text>`
+    + `<text transform="translate(${endX - 37} ${Y + H / 2}) rotate(-90)" fill="#fff" font-size="13.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.75 * pal.mark).toFixed(2)}">${esc(recipRwy(rwyNum))}</text>`;
   // el tramo de frenada recomendado, ligeramente teñido
   const recLane = r.list.find((x) => x.ab === r.ab);
   const overlay = recLane ? `<rect x="${X0}" y="${Y}" width="${Math.max(0, sx(recLane.real) - X0)}" height="${H}" fill="${AB_COLOR[r.ab]}" opacity=".08"/>` : '';
@@ -369,11 +384,45 @@ function landingDiagram(r, { lda, rwy, exits }) {
     const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
     // la línea amarilla viene por la central de la pista y gira en un arco amplio de 90°, como en la foto:
     // tangente a la pista al empezar y perpendicular al salir por el eje del conector
-    const R = 36, cy = Y + H / 2;
+    const R = 32, cy = Y + H / 2;
     const centerLine = `<path d="M ${x0 - 20 - R} ${cy} L ${x0 + 1 - R} ${cy} A ${R} ${R} 0 0 ${up ? 0 : 1} ${x0 + 1} ${cy + s * R} L ${x0 + 1} ${edgeY + s * 30}" fill="none" stroke="#d4af37" stroke-width="1.4" opacity=".8"/>`;
     const hold = [14, 19].map((o) => `<line x1="${x0 - 10}" y1="${edgeY + s * o}" x2="${x0 + 12}" y2="${edgeY + s * o}" stroke="#d4af37" stroke-width="1.6" stroke-dasharray="4 3" opacity=".7"/>`).join('');
     return centerLine + hold;
   }).join('');
+  // de noche, las luces con sus colores: borde blanco (amarillo los últimos 600 m), umbral verde, extremo
+  // rojo, eje blanco (alterno rojo/blanco de 900 a 300 m del extremo y rojo en los últimos 300), zona de toma
+  // blanca, calles con borde azul y eje verde, y el PAPI a la izquierda del punto de mira
+  let lights = '';
+  if (night > 0) {
+    const dot = (x, y, c, r = 1.8) => `<circle cx="${x}" cy="${y}" r="${(r * 2.6).toFixed(1)}" fill="${c}" opacity=".16"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+    for (let m = 0; m <= lda; m += 150) {
+      const lx = sx(m), c = lda - m <= 600 ? '#ffd76b' : '#ffffff';
+      if (!mouths.L.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + 2.5, c);
+      if (!mouths.R.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + H - 2.5, c);
+    }
+    for (let i = 0; i < 8; i++) {
+      const ly = Y + 4 + i * (H - 8) / 7;
+      lights += dot(X0 + 2, ly, '#2ee66b', 1.7) + dot(endX - 2, ly, '#ff4d4d', 1.7);
+    }
+    let ci = 0;
+    for (let m = 100; m < lda; m += 100, ci++) {
+      const rem = lda - m;
+      lights += dot(sx(m), Y + H / 2, rem <= 300 ? '#ff4d4d' : rem <= 900 && ci % 2 ? '#ff4d4d' : '#ffffff', 1.5);
+    }
+    for (let m = 100; m <= Math.min(900, lda); m += 100) lights += dot(sx(m), Y + 10, '#ffffff', 1.4) + dot(sx(m), Y + H - 10, '#ffffff', 1.4);
+    for (const g of sided) {
+      const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
+      for (const o of [10, 24]) lights += dot(x0 - 13, edgeY + s * o, '#3b82f6', 1.5) + dot(x0 + 15, edgeY + s * o, '#3b82f6', 1.5);
+      const R = 32, cy = Y + H / 2, ccx = x0 + 1 - R, ccy = cy + s * R;
+      for (const deg of [70, 45, 20]) {
+        const a = deg * Math.PI / 180;
+        lights += dot((ccx + R * Math.cos(a)).toFixed(1), (ccy - s * R * Math.sin(a)).toFixed(1), '#2ee66b', 1.4);
+      }
+      lights += dot(x0 + 1, edgeY + s * 22, '#2ee66b', 1.4);
+    }
+    const px = sx(aimDist) - 4;
+    ['#ffffff', '#ffffff', '#ff4d4d', '#ff4d4d'].forEach((c, i) => { lights += `<rect x="${px + i * 8}" y="${Y - 9}" width="5.5" height="3.2" fill="${c}"/>`; });
+  }
   const aboveSvg = above.map((g) => exitLabel(g, Y - 53 - g.row * 30, Y - 40 - g.row * 30)).join('');
   const belowSvg = below.map((g) => {
     const yId = Y + H + belowBase + g.row * 30;
@@ -397,9 +446,9 @@ function landingDiagram(r, { lda, rwy, exits }) {
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ${svgH}" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
     <defs>
-      <linearGradient id="vaeaGrassGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#403d2f"/><stop offset="1" stop-color="#333126"/></linearGradient>
-      <linearGradient id="vaeaConcGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#666a6e"/><stop offset="1" stop-color="#565a5e"/></linearGradient>
-      <linearGradient id="vaeaAsphGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43464a"/><stop offset="1" stop-color="#3a3d41"/></linearGradient>
+      <linearGradient id="vaeaGrassGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.grass[0]}"/><stop offset="1" stop-color="${pal.grass[1]}"/></linearGradient>
+      <linearGradient id="vaeaConcGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.conc[0]}"/><stop offset="1" stop-color="${pal.conc[1]}"/></linearGradient>
+      <linearGradient id="vaeaAsphGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.asph[0]}"/><stop offset="1" stop-color="${pal.asph[1]}"/></linearGradient>
       <clipPath id="vaeaPaveClip"><path d="${pave}"/></clipPath>
     </defs>
     <rect x="2" y="30" width="636" height="${svgH - 32}" rx="10" fill="url(#vaeaGrassGrad)"/>
@@ -408,14 +457,12 @@ function landingDiagram(r, { lda, rwy, exits }) {
     <path d="${pave}" fill="url(#vaeaConcGrad)"/>
     <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="url(#vaeaAsphGrad)"/>
     <g clip-path="url(#vaeaPaveClip)">${paveGrain}</g>
-    ${overlay}${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}
-    ${keys}${tdz}${center}${taxiMarks}${lanes}${legend}${aboveSvg}${belowSvg}
-    <text transform="translate(${X0 - 26} ${Y + H / 2}) rotate(90)" fill="#f2f1ea" font-size="18" font-weight="800" letter-spacing="1" text-anchor="middle">${esc(rwyNum) || '--'}</text>
-    <text transform="translate(${endX + 26} ${Y + H / 2}) rotate(-90)" fill="#d8d7cc" font-size="18" font-weight="800" letter-spacing="1" text-anchor="middle">${esc(recipRwy(rwyNum))}</text>
+    ${overlay}<g opacity="${pal.mark}">${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}${keys}${tdz}${center}${taxiMarks}</g>
+    ${lights}${lanes}${designators}${legend}${aboveSvg}${belowSvg}
   </svg>`;
   return h('div', { class: 'opt-diag' },
     h('div', { class: 'opt-dh' },
-      h('div', { class: 'opt-dl' }, h('span', {}, `${T('Pista', 'Runway')} ${rwy || '–'} · LDA ${fmtNum(lda)} m`)),
+      h('div', { class: 'opt-dl' }, h('span', {}, `${T('Pista', 'Runway')} ${rwy || '–'} · LDA ${fmtNum(lda)} m${phaseLabel ? ` · ${phaseLabel}` : ''}`)),
       h('div', { class: 'opt-dm' }, h('span', {}, T('Carril de frenada por autofreno, del umbral a la parada real', 'Braking lane per autobrake, from threshold to actual stop'))),
       h('div', { class: 'opt-dv' }, `${T('Recomendado', 'Recommended')}: ${AB_LABEL[r.ab]}`)),
     h('div', { class: 'opt-dsvg' }, document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true)));
@@ -723,7 +770,12 @@ function landingScreen(flight, settings, enroute) {
     // que consta en la base es mirando en el sentido de la pista opuesta, así que al aterrizar aquí va al revés.
     const recipRec = RWY?.[icaoNow()]?.[recipRwy(I.rwy.value)];
     const exits = (recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.tora, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })).filter((x) => x.dist > 0 && x.dist < lda).sort((a, b) => a.dist - b.dist);
-    const diag = landingDiagram(r, { lda, rwy: I.rwy.value, exits });
+    // Luz en el aeropuerto ahora mismo (posición + sol): de noche el gráfico enciende las luces de pista
+    const apos = APOS?.[icaoNow()];
+    const phase = apos ? dayPhase(sunPos(apos[0], apos[1], Date.now()).alt) : 'day';
+    const night = phase === 'day' || phase === 'golden' ? 0 : phase === 'civil' ? 1 : 2;
+    const phaseLabel = night === 1 ? T('crepúsculo', 'twilight') : night === 2 ? T('noche', 'night') : '';
+    const diag = landingDiagram(r, { lda, rwy: I.rwy.value, exits, night, phaseLabel });
     diag.style.display = showRwy ? '' : 'none';
     const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
     rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; });
