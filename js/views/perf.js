@@ -865,14 +865,18 @@ function landingScreen(flight, settings, enroute) {
     // por las que se sale (la distancia desde este umbral es la TORA que consta para esa intersección). El lado
     // que consta en la base es mirando en el sentido de la pista opuesta, así que al aterrizar aquí va al revés.
     const recipRec = RWY?.[icaoNow()]?.[recipRwy(I.rwy.value)];
-    const exits = (recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.tora, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })).filter((x) => x.dist > 0 && x.dist < lda).sort((a, b) => a.dist - b.dist);
+    // posición física de cada salida desde el umbral de aterrizaje: la columna LDA de la fila de
+    // intersección guarda la distancia física hasta el final del pavimento; si el umbral está
+    // desplazado, se resta el desplazamiento. La TORA declarada ya no sirve para esto.
+    const dthrL = RWY?.[icaoNow()]?.[I.rwy.value]?.dthr || 0;
+    const exits = (recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.lda - dthrL, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })).filter((x) => x.dist > 0 && x.dist < lda).sort((a, b) => a.dist - b.dist);
     // Luz en el aeropuerto ahora mismo (posición + sol): de noche el gráfico enciende las luces de pista
     const apos = APOS?.[icaoNow()];
     const phase = apos ? dayPhase(sunPos(apos[0], apos[1], Date.now()).alt) : 'day';
     const night = phase === 'day' || phase === 'golden' ? 0 : phase === 'civil' ? 1 : 2;
     const phaseLabel = night === 1 ? T('crepúsculo', 'twilight') : night === 2 ? T('noche', 'night') : '';
     const sel = selAb && r.list.some((x) => x.ab === selAb) ? selAb : r.ab;
-    const diag = landingDiagram({ ...r, ab: sel }, { lda, rwy: I.rwy.value, exits, night, phaseLabel, recAb: r.ab, dthr: RWY?.[icaoNow()]?.[I.rwy.value]?.dthr || 0 });
+    const diag = landingDiagram({ ...r, ab: sel }, { lda, rwy: I.rwy.value, exits, night, phaseLabel, recAb: r.ab, dthr: dthrL });
     diag.style.display = showRwy ? '' : 'none';
     const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
     rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; });
