@@ -337,32 +337,44 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   const edgeLine = (y, side) => {
     let segs = '', from = X0;
     for (const [a, b] of mouths[side].sort((p, q) => p[0] - q[0])) {
-      if (a > from) segs += `<line x1="${from}" y1="${y}" x2="${Math.min(a, endX)}" y2="${y}" stroke="#fff" stroke-width="1.6" opacity=".8"/>`;
+      if (a > from) segs += `<line x1="${from}" y1="${y}" x2="${Math.min(a, endX)}" y2="${y}" stroke="#fff" stroke-width="1.2" opacity=".8"/>`;
       from = Math.max(from, b);
     }
-    if (from < endX) segs += `<line x1="${from}" y1="${y}" x2="${endX}" y2="${y}" stroke="#fff" stroke-width="1.6" opacity=".8"/>`;
+    if (from < endX) segs += `<line x1="${from}" y1="${y}" x2="${endX}" y2="${y}" stroke="#fff" stroke-width="1.2" opacity=".8"/>`;
     return segs;
   };
-  // marcas de pista como las de verdad: 12 franjas longitudinales de umbral (pista de 45 m), pares de zona de
-  // toma cada 150 m según la LDA, punto de mira según la LDA, eje con trazos 30/20 y designadores pintados
-  const aimDist = lda >= 2400 ? 300 : lda >= 1500 ? 250 : lda >= 900 ? 200 : 150;
+  // Marcas según EASA (brief de Pelayo): 12 franjas de umbral en pista de 45 m; aiming point de dos barras
+  // 45x6 m con 18 m de separación interior, a la distancia de tabla según LDA; TDZ patrón B cada 150 m
+  // (dos barras por lado, una sola en el último par), omitiendo el par que cae junto al aiming point.
+  // En los dos extremos, porque cada sentido tiene su zona de toma. Eje con trazos 30/20.
+  const aimDist = lda >= 2400 ? 400 : lda >= 1200 ? 300 : lda >= 800 ? 250 : 150;
   const keys = Array.from({ length: 12 }, (_, i) => `<rect x="${X0 + 4}" y="${Y + 3.5 + i * 3.55}" width="24" height="2.1" fill="#fff" opacity=".85"/>`
     + `<rect x="${endX - 28}" y="${Y + 3.5 + i * 3.55}" width="24" height="2.1" fill="#fff" opacity=".85"/>`).join('');
-  const tdzPos = (lda >= 2400 ? [150, 450, 600, 750, 900] : lda >= 1500 ? [150, 450, 600] : lda >= 900 ? [150, 450] : [150]).filter((m) => m < lda - 100);
-  const tdz = tdzPos.map((m) => [9.5, 14.5].map((o) => `<rect x="${sx(m)}" y="${Y + o}" width="12" height="3.4" fill="#fff" opacity=".55"/><rect x="${sx(m)}" y="${Y + H - o - 3.4}" width="12" height="3.4" fill="#fff" opacity=".55"/>`).join('')).join('')
-    + `<rect x="${sx(aimDist)}" y="${Y + 8}" width="20" height="6" fill="#fff" opacity=".8"/><rect x="${sx(aimDist)}" y="${Y + H - 14}" width="20" height="6" fill="#fff" opacity=".8"/>`;
-  const center = `<line x1="${X0 + 34}" y1="${Y + H / 2}" x2="${endX - 34}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.8" stroke-dasharray="18 12" opacity=".7"/>`;
+  const nPairs = lda >= 2400 ? 6 : lda >= 1500 ? 4 : lda >= 1200 ? 3 : lda >= 900 ? 2 : 1;
+  const tdzPos = Array.from({ length: nPairs }, (_, i) => 150 * (i + 1)).filter((m) => Math.abs(m - aimDist) > 50 && m < lda - 100);
+  const tdzEnd = (flip) => {
+    const bx = (m, w) => flip ? endX - (sx(m) - X0) - w : sx(m);
+    let s = `<rect x="${bx(aimDist, 20)}" y="${Y + 7.7}" width="20" height="6.1" fill="#fff" opacity=".85"/><rect x="${bx(aimDist, 20)}" y="${Y + H - 13.8}" width="20" height="6.1" fill="#fff" opacity=".85"/>`;
+    tdzPos.forEach((m, i) => {
+      const offs = i === tdzPos.length - 1 ? [11.9] : [8.5, 11.9];
+      for (const o of offs) s += `<rect x="${bx(m, 12)}" y="${Y + o}" width="12" height="1.9" fill="#fff" opacity=".6"/><rect x="${bx(m, 12)}" y="${Y + H - o - 1.9}" width="12" height="1.9" fill="#fff" opacity=".6"/>`;
+    });
+    return s;
+  };
+  const tdz = tdzEnd(false) + tdzEnd(true);
+  const center = `<line x1="${X0 + 34}" y1="${Y + H / 2}" x2="${endX - 34}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.3" stroke-dasharray="18 12" opacity=".7"/>`;
   const designators = `<text transform="translate(${X0 + 37} ${Y + H / 2}) rotate(90)" fill="#fff" font-size="13.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.9 * pal.mark).toFixed(2)}">${esc(rwyNum) || '--'}</text>`
     + `<text transform="translate(${endX - 37} ${Y + H / 2}) rotate(-90)" fill="#fff" font-size="13.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.75 * pal.mark).toFixed(2)}">${esc(recipRwy(rwyNum))}</text>`;
   // el tramo de frenada recomendado, ligeramente teñido
   const recLane = r.list.find((x) => x.ab === r.ab);
   const overlay = recLane ? `<rect x="${X0}" y="${Y}" width="${Math.max(0, sx(recLane.real) - X0)}" height="${H}" fill="${AB_COLOR[r.ab]}" opacity=".08"/>` : '';
   // carriles de frenada: uno por autofreno, del umbral a su parada real; el recomendado, con el avión
-  const lanes = r.list.map((x, i) => {
-    const y = Y + 10 + i * 7, col = x.req <= lda ? AB_COLOR[x.ab] : '#ff6b6b', rec = x.ab === r.ab;
-    const stop = `<circle cx="${sx(x.real)}" cy="${y}" r="4" fill="${col}" stroke="#2a2c26" stroke-width="1.2"/>`
-      + (rec ? `<g transform="translate(${sx(x.real)} ${y}) rotate(90) scale(1.2)"><path d="M0,-7 L1.5,-2 L8,0 L1.5,2 L1,6 L0,3 L-1,6 L-1.5,2 L-8,0 L-1.5,-2 Z" fill="#fff"/></g>` : '');
-    return `<line x1="${X0}" y1="${y}" x2="${sx(x.real)}" y2="${y}" stroke="${col}" stroke-width="${rec ? 4 : 2.6}" stroke-linecap="round" opacity=".92"/>` + stop;
+  // parada de cada autofreno: triangulito sobre la pista señalando el punto, con guía casi invisible
+  const lanes = r.list.map((x) => {
+    const col = x.req <= lda ? AB_COLOR[x.ab] : '#ff6b6b', rec = x.ab === r.ab, px = sx(x.real);
+    const s = rec ? 5.5 : 4.5;
+    return `<path d="M${px - s},${Y - 10} L${px + s},${Y - 10} L${px},${Y - 2.5} Z" fill="${col}"/>`
+      + `<line x1="${px}" y1="${Y}" x2="${px}" y2="${Y + H}" stroke="${col}" stroke-width="1" opacity="${rec ? 0.45 : 0.3}"/>`;
   }).join('');
   // leyenda de autofrenos encima de la pista, en orden de parada y con el código de colores de los carriles
   let legendX = X0;
@@ -422,7 +434,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
       for (const o of [14, 21, 28]) lights += dot(x0 + 1, edgeY + s * o, '#2ee66b', 1.1);
     }
     const px = sx(300);
-    ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += `<rect x="${px - 3}" y="${Y - 8 - i * 6}" width="6" height="3.4" fill="${c}"/>`; });
+    ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += dot(px, Y - 13 - i * 7.5, c, 2.4); });
   }
   const aboveSvg = above.map((g) => exitLabel(g, Y - 53 - g.row * 30, Y - 40 - g.row * 30)).join('');
   const belowSvg = below.map((g) => {
