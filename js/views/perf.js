@@ -268,7 +268,7 @@ function recipRwy(id) {
  *  la marca de punto de espera, sin resaltar nada. Cada autofreno tiene su carril de frenada hasta la parada
  *  real (el recomendado, con el avión) y su leyenda de colores. Las salidas son las calles de rodaje que constan
  *  en la base de pistas para la pista opuesta (sus entradas de despegue son, al aterrizar en esta, las salidas):
- *  el punto exacto de cada salida va marcado con un anillo discreto sobre el borde de la pista. Sin lado
+ *  la boca de cada conector está centrada en el punto exacto de la salida. Sin lado
  *  conocido, se marca solo la posición y la distancia. Las salidas a la misma altura y del mismo lado se agrupan
  *  en una sola marca con todos los indicativos, y las etiquetas se reparten en filas según su ancho. */
 function landingDiagram(r, { lda, rwy, exits }) {
@@ -290,7 +290,7 @@ function landingDiagram(r, { lda, rwy, exits }) {
       g.idText = g.ids.join(' · ');
       g.distText = `${fmtNum(g.dist)} m`;
       g.halfW = Math.max(g.idText.length * 3.4, g.distText.length * 3.0) + 5;
-      g.labelX = Math.min(Math.max(sx(g.dist) + (side ? 34 : 0), g.halfW + 2), 638 - g.halfW);
+      g.labelX = Math.min(Math.max(sx(g.dist) + (side ? 2 : 0), g.halfW + 2), 638 - g.halfW);
     }
     return gs;
   };
@@ -313,9 +313,9 @@ function landingDiagram(r, { lda, rwy, exits }) {
   const Y = rowsAbove ? 100 + (rowsAbove - 1) * 30 : 56;
   const belowBase = below.some((g) => g.side === 'R') ? 48 : 22;
   const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 30 + 21 : Y + H + 18;
-  // silueta única del pavimento: la pista con un lóbulo curvo por cada salida con lado conocido
-  const lobeUp = (x0) => `L ${x0 - 36} ${Y} C ${x0 - 6} ${Y - 2}, ${x0 + 6} ${Y - 26}, ${x0 + 24} ${Y - 32} Q ${x0 + 38} ${Y - 34}, ${x0 + 40} ${Y - 22} C ${x0 + 32} ${Y - 10}, ${x0 + 24} ${Y - 3}, ${x0 + 20} ${Y}`;
-  const lobeDown = (x0) => `L ${x0 + 20} ${Y + H} C ${x0 + 24} ${Y + H + 3}, ${x0 + 32} ${Y + H + 10}, ${x0 + 40} ${Y + H + 22} Q ${x0 + 38} ${Y + H + 34}, ${x0 + 24} ${Y + H + 32} C ${x0 + 6} ${Y + H + 26}, ${x0 - 6} ${Y + H + 2}, ${x0 - 36} ${Y + H}`;
+  // silueta única del pavimento: la pista con un conector perpendicular de entronques curvos por cada salida con lado conocido
+  const lobeUp = (x0) => `L ${x0 - 34} ${Y} C ${x0 - 14} ${Y}, ${x0 - 11} ${Y - 12}, ${x0 - 11} ${Y - 34} L ${x0 + 13} ${Y - 34} C ${x0 + 13} ${Y - 12}, ${x0 + 16} ${Y}, ${x0 + 34} ${Y}`;
+  const lobeDown = (x0) => `L ${x0 + 34} ${Y + H} C ${x0 + 16} ${Y + H}, ${x0 + 13} ${Y + H + 12}, ${x0 + 13} ${Y + H + 34} L ${x0 - 11} ${Y + H + 34} C ${x0 - 11} ${Y + H + 12}, ${x0 - 14} ${Y + H}, ${x0 - 34} ${Y + H}`;
   let pave = `M ${X0} ${Y}`;
   for (const g of above) pave += lobeUp(sx(g.dist));
   pave += `L ${endX} ${Y} L ${endX} ${Y + H}`;
@@ -360,14 +360,14 @@ function landingDiagram(r, { lda, rwy, exits }) {
     legendX += 13 + text.length * 6.7 + 18;
     return s;
   }).join('');
-  // en cada calle, solo lo que se ve en la foto: línea central amarilla fina desde dentro de la pista, marca de
-  // punto de espera y el anillo discreto en el punto exacto de la salida
+  // en cada calle, solo lo que se ve en la foto: línea central amarilla fina desde la línea central de la
+  // pista, curvándose hasta salir, y la marca de punto de espera
   const exitLabel = (g, yId, yDist) => `<text x="${g.labelX}" y="${yId}" fill="#f2f1ea" font-size="11" font-weight="700" text-anchor="middle">${esc(g.idText)}</text>`
     + `<text x="${g.labelX}" y="${yDist}" fill="#d8d7cc" font-size="9.5" text-anchor="middle">${esc(g.distText)}</text>`;
   const sided = [...above, ...below].filter((g) => g.side);
   const taxiMarks = sided.map((g) => {
     const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
-    const p0 = [x0 - 30, edgeY - s * 3], pc = [x0 + 20, edgeY + s * 3], p1 = [x0 + 31, edgeY + s * 27];
+    const p0 = [x0 - 44, Y + H / 2], pc = [x0 + 6, edgeY + s * 6], p1 = [x0 + 1, edgeY + s * 30];
     const centerLine = `<path d="M ${p0[0]} ${p0[1]} Q ${pc[0]} ${pc[1]} ${p1[0]} ${p1[1]}" fill="none" stroke="#d4af37" stroke-width="1.4" opacity=".8"/>`;
     const t = 0.72, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
     const hx = a * p0[0] + b * pc[0] + c * p1[0], hy = a * p0[1] + b * pc[1] + c * p1[1];
@@ -375,8 +375,7 @@ function landingDiagram(r, { lda, rwy, exits }) {
     const dy = 2 * (1 - t) * (pc[1] - p0[1]) + 2 * t * (p1[1] - pc[1]);
     const n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n, tx = dx / n, ty = dy / n;
     const hold = [-2.6, 2.6].map((o) => `<line x1="${hx + tx * o - nx * 11}" y1="${hy + ty * o - ny * 11}" x2="${hx + tx * o + nx * 11}" y2="${hy + ty * o + ny * 11}" stroke="#d4af37" stroke-width="1.6" stroke-dasharray="4 3" opacity=".7"/>`).join('');
-    const ring = `<circle cx="${x0}" cy="${edgeY}" r="3.6" fill="none" stroke="#fff" stroke-width="1.4" opacity=".9"/><circle cx="${x0}" cy="${edgeY}" r="1.2" fill="#fff" opacity=".9"/>`;
-    return centerLine + hold + ring;
+    return centerLine + hold;
   }).join('');
   const aboveSvg = above.map((g) => exitLabel(g, Y - 53 - g.row * 30, Y - 40 - g.row * 30)).join('');
   const belowSvg = below.map((g) => {
@@ -384,7 +383,6 @@ function landingDiagram(r, { lda, rwy, exits }) {
     if (g.side === 'R') return exitLabel(g, yId, yId + 13);
     const x0 = sx(g.dist);
     return `<line x1="${x0}" y1="${Y + H}" x2="${x0}" y2="${yId - 11}" stroke="#d8d7cc" stroke-width="1.2" opacity=".5"/>`
-      + `<circle cx="${x0}" cy="${Y + H}" r="3" fill="none" stroke="#fff" stroke-width="1.3" opacity=".9"/><circle cx="${x0}" cy="${Y + H}" r="1.1" fill="#fff" opacity=".9"/>`
       + exitLabel(g, yId, yId + 13);
   }).join('');
   // grano fino determinista para que el terreno y el pavimento no sean colores planos
