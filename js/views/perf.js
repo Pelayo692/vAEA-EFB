@@ -442,10 +442,14 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
     const px = sx(300);
     ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += dot(px, Y - 9 - i * 6, c, 2.1); });
   }
-  const aboveSvg = above.map((g) => exitLabel(g, Y - 63 - g.row * 34, Y - 49 - g.row * 34)).join('');
+  const aboveSvg = above.map((g) => (g.row
+    ? `<line x1="${g.labelX}" y1="${Y - 45 - g.row * 34}" x2="${sx(g.dist) + 1}" y2="${Y - 42}" stroke="#d8d7cc" stroke-width="1" opacity=".35"/>`
+    : '') + exitLabel(g, Y - 63 - g.row * 34, Y - 49 - g.row * 34)).join('');
   const belowSvg = below.map((g) => {
     const yId = Y + H + belowBase + g.row * 34;
-    if (g.side === 'R') return exitLabel(g, yId, yId + 13);
+    if (g.side === 'R') return (g.row
+      ? `<line x1="${g.labelX}" y1="${yId - 14}" x2="${sx(g.dist) + 1}" y2="${Y + H + 42}" stroke="#d8d7cc" stroke-width="1" opacity=".35"/>`
+      : '') + exitLabel(g, yId, yId + 13);
     const x0 = sx(g.dist);
     const ghost = `<rect x="${x0 - 12}" y="${Y - 34}" width="26" height="34" fill="${pal.conc[1]}" opacity=".4" stroke="#d8d7cc" stroke-width="1" stroke-dasharray="4 3"/>`
       + `<rect x="${x0 - 12}" y="${Y + H}" width="26" height="34" fill="${pal.conc[1]}" opacity=".4" stroke="#d8d7cc" stroke-width="1" stroke-dasharray="4 3"/>`;
