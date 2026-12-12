@@ -276,7 +276,7 @@ function recipRwy(id) {
  *  conocido, se marca solo la posición y la distancia. Las salidas a la misma altura y del mismo lado se agrupan
  *  en una sola marca con todos los indicativos, y las etiquetas se reparten en filas según su ancho. */
 function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
-  const X0 = 52, W = 520, H = 46, total = lda * 1.03;
+  const X0 = 52, W = 520, H = 54, total = lda * 1.03;
   const sx = (m) => X0 + (Math.min(Math.max(m, 0), total) / total) * W;
   const rwyNum = String(rwy || '').toUpperCase();
   // paleta según la luz en el aeropuerto: 0 día, 1 crepúsculo, 2 noche
@@ -320,14 +320,14 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   const rowsAbove = assignRows(above);
   const rowsBelow = assignRows(below);
   // geometría vertical según lo que haya que dibujar encima y debajo de la pista
-  const Y = rowsAbove ? 100 + (rowsAbove - 1) * 30 : 56;
-  const belowBase = below.some((g) => g.side === 'R') ? 48 : 22;
-  const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 30 + 21 : Y + H + 18;
+  const Y = rowsAbove ? 112 + (rowsAbove - 1) * 34 : 64;
+  const belowBase = below.some((g) => g.side === 'R') ? 58 : 26;
+  const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 34 + 23 : Y + H + 20;
   // silueta única del pavimento: la pista con un conector perpendicular de entronques curvos por cada salida con lado conocido
   // entronques recortados a los extremos de la pista: una salida junto a la cabecera no debe pasarse del pavimento
   const cl = (v) => Math.max(X0, Math.min(endX, v));
-  const lobeUp = (x0) => `L ${cl(x0 - 34)} ${Y} C ${cl(x0 - 14)} ${Y}, ${cl(x0 - 11)} ${Y - 12}, ${cl(x0 - 11)} ${Y - 34} L ${cl(x0 + 13)} ${Y - 34} C ${cl(x0 + 13)} ${Y - 12}, ${cl(x0 + 16)} ${Y}, ${cl(x0 + 34)} ${Y}`;
-  const lobeDown = (x0) => `L ${cl(x0 + 34)} ${Y + H} C ${cl(x0 + 16)} ${Y + H}, ${cl(x0 + 13)} ${Y + H + 12}, ${cl(x0 + 13)} ${Y + H + 34} L ${cl(x0 - 11)} ${Y + H + 34} C ${cl(x0 - 11)} ${Y + H + 12}, ${cl(x0 - 14)} ${Y + H}, ${cl(x0 - 34)} ${Y + H}`;
+  const lobeUp = (x0) => `L ${cl(x0 - 36)} ${Y} C ${cl(x0 - 15)} ${Y}, ${cl(x0 - 12)} ${Y - 15}, ${cl(x0 - 12)} ${Y - 42} L ${cl(x0 + 14)} ${Y - 42} C ${cl(x0 + 14)} ${Y - 15}, ${cl(x0 + 17)} ${Y}, ${cl(x0 + 36)} ${Y}`;
+  const lobeDown = (x0) => `L ${cl(x0 + 36)} ${Y + H} C ${cl(x0 + 17)} ${Y + H}, ${cl(x0 + 14)} ${Y + H + 15}, ${cl(x0 + 14)} ${Y + H + 42} L ${cl(x0 - 12)} ${Y + H + 42} C ${cl(x0 - 12)} ${Y + H + 15}, ${cl(x0 - 15)} ${Y + H}, ${cl(x0 - 36)} ${Y + H}`;
   let pave = `M ${X0} ${Y}`;
   for (const g of above) pave += lobeUp(sx(g.dist));
   pave += `L ${endX} ${Y} L ${endX} ${Y + H}`;
@@ -350,29 +350,29 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
   // (dos barras por lado, una sola en el último par), omitiendo el par que cae junto al aiming point.
   // En los dos extremos, porque cada sentido tiene su zona de toma. Eje con trazos 30/20.
   const aimDist = lda >= 2400 ? 400 : lda >= 1200 ? 300 : lda >= 800 ? 250 : 150;
-  const keys = Array.from({ length: 12 }, (_, i) => `<rect x="${X0 + 3}" y="${Y + 3.5 + i * 3.55}" width="14" height="2.1" fill="#fff" opacity=".92"/>`
-    + `<rect x="${endX - 17}" y="${Y + 3.5 + i * 3.55}" width="14" height="2.1" fill="#fff" opacity=".92"/>`).join('');
+  const keys = Array.from({ length: 12 }, (_, i) => `<rect x="${X0 + 3}" y="${Y + 4 + i * 4.15}" width="14" height="2.5" fill="#fff" opacity=".92"/>`
+    + `<rect x="${endX - 17}" y="${Y + 4 + i * 4.15}" width="14" height="2.5" fill="#fff" opacity=".92"/>`).join('');
   const nPairs = lda >= 2400 ? 6 : lda >= 1500 ? 4 : lda >= 1200 ? 3 : lda >= 900 ? 2 : 1;
   const tdzPos = Array.from({ length: nPairs }, (_, i) => 150 * (i + 1)).filter((m) => Math.abs(m - aimDist) > 50 && m < lda - 100);
   const tdzEnd = (flip) => {
     // sin el primer par, que pisaba el designador; del aiming point en adelante todo un poco más lejos,
     // para que el hueco número–tres barras sea el mismo que tres barras–aiming point
     const bx = (m, w) => (flip ? endX - (sx(m) - X0) - w : sx(m)) + (m >= aimDist ? (flip ? -6 : 6) : 0);
-    let s = `<rect x="${bx(aimDist, 18)}" y="${Y + 7.7}" width="18" height="6.1" fill="#fff" opacity=".92"/><rect x="${bx(aimDist, 18)}" y="${Y + H - 13.8}" width="18" height="6.1" fill="#fff" opacity=".92"/>`;
+    let s = `<rect x="${bx(aimDist, 18)}" y="${Y + 9}" width="18" height="7.1" fill="#fff" opacity=".92"/><rect x="${bx(aimDist, 18)}" y="${Y + H - 16.1}" width="18" height="7.1" fill="#fff" opacity=".92"/>`;
     tdzPos.filter((m) => m > 150).forEach((m, i) => {
       // codificación por distancia: tres barras por lado en los primeros pares, dos en los siguientes y una en el último
       const n = i === tdzPos.filter((v) => v > 150).length - 1 ? 1 : i < 1 ? 3 : 2;
       for (let k = 0; k < n; k++) {
-        const o = 11.9 - k * 3.4;
-        s += `<rect x="${bx(m, 10)}" y="${Y + o}" width="10" height="1.9" fill="#fff" opacity=".92"/><rect x="${bx(m, 10)}" y="${Y + H - o - 1.9}" width="10" height="1.9" fill="#fff" opacity=".92"/>`;
+        const o = 14 - k * 4;
+        s += `<rect x="${bx(m, 10)}" y="${Y + o}" width="10" height="2.2" fill="#fff" opacity=".92"/><rect x="${bx(m, 10)}" y="${Y + H - o - 2.2}" width="10" height="2.2" fill="#fff" opacity=".92"/>`;
       }
     });
     return s;
   };
   const tdz = tdzEnd(false) + tdzEnd(true);
   const center = `<line x1="${X0 + 34}" y1="${Y + H / 2}" x2="${endX - 34}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.3" stroke-dasharray="18 12" opacity=".92"/>`;
-  const designators = `<text transform="translate(${X0 + 24} ${Y + H / 2}) rotate(90)" fill="#fff" font-size="12.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(rwyNum) || '--'}</text>`
-    + `<text transform="translate(${endX - 24} ${Y + H / 2}) rotate(-90)" fill="#fff" font-size="12.5" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(recipRwy(rwyNum))}</text>`;
+  const designators = `<text transform="translate(${X0 + 26} ${Y + H / 2}) rotate(90)" fill="#fff" font-size="14" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(rwyNum) || '--'}</text>`
+    + `<text transform="translate(${endX - 26} ${Y + H / 2}) rotate(-90)" fill="#fff" font-size="14" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(recipRwy(rwyNum))}</text>`;
   // el tramo de frenada recomendado, ligeramente teñido
   const recLane = r.list.find((x) => x.ab === r.ab);
   const overlay = recLane ? `<rect x="${X0}" y="${Y}" width="${Math.max(0, sx(recLane.real) - X0)}" height="${H}" fill="${AB_COLOR[r.ab]}" opacity=".08"/>` : '';
@@ -405,8 +405,8 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
     // la línea amarilla viene por la central de la pista y gira en un arco amplio de 90°, como en la foto:
     // tangente a la pista al empezar y perpendicular al salir por el eje del conector
     const R = 32, cy = Y + H / 2;
-    const centerLine = `<path d="M ${x0 - 20 - R} ${cy} L ${x0 + 1 - R} ${cy} A ${R} ${R} 0 0 ${up ? 0 : 1} ${x0 + 1} ${cy + s * R} L ${x0 + 1} ${edgeY + s * 30}" fill="none" stroke="#d4af37" stroke-width="1.4" opacity=".8"/>`;
-    const hold = [14, 19].map((o) => `<line x1="${x0 - 10}" y1="${edgeY + s * o}" x2="${x0 + 12}" y2="${edgeY + s * o}" stroke="#d4af37" stroke-width="1.6" stroke-dasharray="4 3" opacity=".7"/>`).join('');
+    const centerLine = `<path d="M ${x0 - 20 - R} ${cy} L ${x0 + 1 - R} ${cy} A ${R} ${R} 0 0 ${up ? 0 : 1} ${x0 + 1} ${cy + s * R} L ${x0 + 1} ${edgeY + s * 38}" fill="none" stroke="#d4af37" stroke-width="1.4" opacity=".8"/>`;
+    const hold = [17, 23].map((o) => `<line x1="${x0 - 10}" y1="${edgeY + s * o}" x2="${x0 + 12}" y2="${edgeY + s * o}" stroke="#d4af37" stroke-width="1.6" stroke-dasharray="4 3" opacity=".7"/>`).join('');
     return centerLine + hold;
   }).join('');
   // de noche, las luces con sus colores: borde blanco (amarillo los últimos 600 m), umbral verde, extremo
@@ -431,25 +431,25 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '' }) {
     }
     for (const g of sided) {
       const x0 = sx(g.dist), up = g.side === 'L', s = up ? -1 : 1, edgeY = up ? Y : Y + H;
-      for (const o of [4, 11, 18, 25, 32]) lights += dot(x0 - 13, edgeY + s * o, '#3b82f6', 1.2) + dot(x0 + 15, edgeY + s * o, '#3b82f6', 1.2);
+      for (const o of [5, 14, 22, 31, 39]) lights += dot(x0 - 14, edgeY + s * o, '#3b82f6', 1.2) + dot(x0 + 16, edgeY + s * o, '#3b82f6', 1.2);
       const R = 32, cy = Y + H / 2, ccx = x0 + 1 - R, ccy = cy + s * R;
       for (const deg of [82, 64, 46, 28, 10]) {
         const a = deg * Math.PI / 180;
         lights += dot((ccx + R * Math.cos(a)).toFixed(1), (ccy - s * R * Math.sin(a)).toFixed(1), '#2ee66b', 1.1);
       }
-      for (const o of [14, 21, 28]) lights += dot(x0 + 1, edgeY + s * o, '#2ee66b', 1.1);
+      for (const o of [17, 26, 35]) lights += dot(x0 + 1, edgeY + s * o, '#2ee66b', 1.1);
     }
     const px = sx(300);
     ['#ff4d4d', '#ff4d4d', '#ffffff', '#ffffff'].forEach((c, i) => { lights += dot(px, Y - 9 - i * 6, c, 2.1); });
   }
-  const aboveSvg = above.map((g) => exitLabel(g, Y - 53 - g.row * 30, Y - 40 - g.row * 30)).join('');
+  const aboveSvg = above.map((g) => exitLabel(g, Y - 63 - g.row * 34, Y - 49 - g.row * 34)).join('');
   const belowSvg = below.map((g) => {
-    const yId = Y + H + belowBase + g.row * 30;
+    const yId = Y + H + belowBase + g.row * 34;
     if (g.side === 'R') return exitLabel(g, yId, yId + 13);
     const x0 = sx(g.dist);
-    const ghost = `<rect x="${x0 - 11}" y="${Y - 27}" width="24" height="27" fill="${pal.conc[1]}" opacity=".4" stroke="#d8d7cc" stroke-width="1" stroke-dasharray="4 3"/>`
-      + `<rect x="${x0 - 11}" y="${Y + H}" width="24" height="27" fill="${pal.conc[1]}" opacity=".4" stroke="#d8d7cc" stroke-width="1" stroke-dasharray="4 3"/>`;
-    return ghost + `<line x1="${x0}" y1="${Y + H + 27}" x2="${x0}" y2="${yId - 11}" stroke="#d8d7cc" stroke-width="1.2" opacity=".5"/>`
+    const ghost = `<rect x="${x0 - 12}" y="${Y - 34}" width="26" height="34" fill="${pal.conc[1]}" opacity=".4" stroke="#d8d7cc" stroke-width="1" stroke-dasharray="4 3"/>`
+      + `<rect x="${x0 - 12}" y="${Y + H}" width="26" height="34" fill="${pal.conc[1]}" opacity=".4" stroke="#d8d7cc" stroke-width="1" stroke-dasharray="4 3"/>`;
+    return ghost + `<line x1="${x0}" y1="${Y + H + 34}" x2="${x0}" y2="${yId - 11}" stroke="#d8d7cc" stroke-width="1.2" opacity=".5"/>`
       + exitLabel(g, yId, yId + 13);
   }).join('');
   // grano fino determinista para que el terreno y el pavimento no sean colores planos
