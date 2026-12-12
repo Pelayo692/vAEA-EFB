@@ -472,8 +472,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     // separaciones de la normativa (Anexo 14 / AIP): borde cada 60 m, eje cada 30 m, zona de toma cada 30 m
     for (let m = -Math.floor(dthr / 60) * 60; m <= lda; m += 60) {
       const lx = sx(m), c = m < 0 ? '#ff4d4d' : lda - m <= 600 ? '#ffd76b' : '#ffffff';
-      if (!mouths.L.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + 2.5, c);
-      if (!mouths.R.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + H - 2.5, c);
+      lights += dot(lx, Y + 2.5, c) + dot(lx, Y + H - 2.5, c); // el borde sigue aunque haya salida
     }
     if (dthr) for (let i = 0; i < 5; i++) lights += dot(TX, Y - 5 - i * 5.5, '#2ee66b', 1.3) + dot(TX, Y + H + 5 + i * 5.5, '#2ee66b', 1.3);
     for (let i = 0; i < 10; i++) {
