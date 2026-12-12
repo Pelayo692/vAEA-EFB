@@ -159,9 +159,9 @@ function makeLimits(L) {
 
 /** Distancias de aterrizaje de configuración normal (tablas numéricas del FPPM): referencia a 60 000 kg, nivel del mar, ISA, sin viento
  *  ni pendiente, más ajustes lineales por peso, altitud, viento, pendiente, temperatura, velocidad y reversas. Distancia desde 50 ft. */
-function makeLanding(L) {
+function makeLanding(L, strict = false) {
   const T = L.tables, REF = L.refKg || 60000;
-  const row = (flap, blk, ab) => { const b = T[String(flap)]?.[blk]; return b ? (b[ab] || (ab === '1' ? b['2'] : null)) : null; };
+  const row = (flap, blk, ab) => { const b = T[String(flap)]?.[blk]; return b ? (b[ab] || (ab === '1' && !strict ? b['2'] : null)) : null; };
   const BLK = { dry: ['dry'], wet: ['good'], 4: ['good', 'medium'], 3: ['medium'], 2: ['medium', 'poor'], 1: ['poor'] };
   function one(r, { wKg, paFt, headKt, slope, devC, vrefAdd, rev }) {
     let d = r.ref;
@@ -171,7 +171,7 @@ function makeLanding(L) {
     d += headKt >= 0 ? (headKt / 10) * r.head : (-headKt / 10) * r.tail;
     d += slope >= 0 ? slope * r.up : -slope * r.down; // pendiente positiva = cuesta arriba
     d += devC >= 0 ? (devC / 10) * r.tA : (-devC / 10) * r.tB;
-    d += (Math.max(vrefAdd, 0) / 10) * r.vref;
+    d += (Math.max(vrefAdd, 0) / 10) * (r.vref || 0);
     if (rev === 1) d += r.rev1; else if (rev === 0) d += r.rev0;
     return d;
   }
@@ -184,6 +184,19 @@ function makeLanding(L) {
     return v.reduce((a, b) => a + b, 0) / v.length; // 4 y 2: media de los dos estados vecinos
   }
   return { distance, flaps: Object.keys(T).map(Number) };
+}
+
+
+/** Distancias non-normal del QRH: una tabla por configuración, mismo formato que las normales. */
+function makeNnc(N) {
+  if (!N?.configs?.length) return null;
+  const byId = {};
+  for (const c of N.configs) byId[c.id] = { ...c, engine: makeLanding({ refKg: N.refKg || 65000, tables: { 15: c.tables } }, true) };
+  return {
+    configs: N.configs.map(({ id, name, flap, vrefBase, vrefAdd, autobrakeInoperative }) => ({ id, name, flap, vrefBase, vrefAdd, autobrakeInoperative })),
+    get: (id) => byId[id] || null,
+    distance: (id, a) => byId[id]?.engine.distance({ flap: 15, ...a }) ?? null,
+  };
 }
 
 /** bundle = { ratings: { '26k': { speeds, trim, n1atm }, '24k': {…}, '27k': {…} } } → { rating(nombre) } */
@@ -212,6 +225,7 @@ export function makeFcom(bundle) {
   const limits = bundle.limits ? makeLimits(bundle.limits) : null;
   const landing = bundle.landing?.tables ? makeLanding(bundle.landing) : null;
   const cooling = makeCooling(bundle.cooling);
+  const nnc = makeNnc(bundle.nnc);
   // Pesos límite de despegue por flap (gráficos del FPPM): 26K (TO), 24K (TO-1) y 22K (TO-2)
   const mkF = (src) => {
     const byFlap = {};
@@ -237,6 +251,8 @@ export function makeFcom(bundle) {
     landing,
     /** Enfriado de frenos del QRH o null si el archivo no trae las tablas. */
     cooling,
+    /** Configuraciones non-normal del QRH o null si el archivo no las trae. */
+    nnc,
     ratings: Object.keys(bundle.ratings || {}),
     /** Pesos límite de campo y ascenso (solo flap 5, tablas del 27K) o null si el archivo no las trae. */
     limits,

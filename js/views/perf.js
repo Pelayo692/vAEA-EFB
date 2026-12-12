@@ -814,7 +814,7 @@ function landingScreen(flight, settings, enroute) {
     ac: sel([['AUTO', 'AUTO'], ['ON', 'BLEEDS ON'], ['OFF', 'BLEEDS OFF']], 'AUTO'),
     ai: sel([['OFF', 'OFF'], ['ENG', 'ENGINE'], ['ENGWING', 'ENGINE + WING']], 'OFF'),
     brks: sel([['ALL', 'ALL'], ['1INOP', '1 INOP'], ['2INOP', '2 INOP']], 'ALL'),
-    nnc: sel([['NONE', 'NONE'], ['FLAP', 'FLAP'], ['GEAR', 'GEAR'], ['ENG', 'ENGINE']], 'NONE'),
+    nnc: sel([['NONE', 'NONE'], ...(getFcom()?.nnc?.configs || []).map((c) => [c.id, c.name.toUpperCase()])], 'NONE'),
     cat: sel([['MANUAL', 'MANUAL'], ['CAT1', 'CAT I'], ['CAT2', 'CAT II'], ['CAT3', 'CAT III']], 'MANUAL'),
     rev: sel([['NOCREDIT', 'NO CREDIT'], ['BOTH', 'BOTH']], 'NOCREDIT'),
     macg: sel([['IGNORE', 'IGNORE GRADIENT'], ['2.5', '2.5 %'], ['3', '3.0 %'], ['3.5', '3.5 %'], ['4', '4.0 %'], ['5', '5.0 %']], '2.5'),
@@ -840,7 +840,7 @@ function landingScreen(flight, settings, enroute) {
       const miss = [[w, T('peso', 'weight')], [elev, T('elevación', 'elevation')], [lda, 'LDA'], [qv, 'QNH']].filter(([v]) => !ok(v)).map(([, n]) => n);
       res.append(h('div', { class: 'opt-empty' }, `${T('Falta', 'Missing')}: ${miss.join(', ')}. ${T('Elige aeropuerto y pista de la base de datos o escribe elevación y LDA, y rellena viento, OAT y QNH.', 'Choose an airport and runway from the database or enter elevation and LDA, and fill in wind, OAT and QNH.')}`)); return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
-    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, enroute, slope: val(I.slope) || 0, fcom: getFcom(), vrefAdd: Math.max(5, ok(val(I.vrefAdd)) ? val(I.vrefAdd) : 5), rev: S.rev.value === 'BOTH' ? undefined : 0, brakes: S.brks.value === '2INOP' ? 2 : S.brks.value === '1INOP' ? 3 : 4, cat: S.cat.value });
+    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, enroute, slope: val(I.slope) || 0, fcom: getFcom(), vrefAdd: Math.max(5, ok(val(I.vrefAdd)) ? val(I.vrefAdd) : 5), rev: S.rev.value === 'BOTH' ? undefined : 0, brakes: S.brks.value === '2INOP' ? 2 : S.brks.value === '1INOP' ? 3 : 4, cat: S.cat.value, nnc: S.nnc.value === 'NONE' ? null : S.nnc.value });
     last = { r };
     const ldgTable = (title, cols, rows) => h('div', { class: 'opt-ldg' },
       h('h3', {}, title),

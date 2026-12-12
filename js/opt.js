@@ -214,7 +214,7 @@ export function brakeCooling({ wKg, vappKt, ab, oatC = 15 }) {
 export const LDG_ORDER = ['MANUAL', '1', '2', '3', 'MAX'];
 
 export function computeLanding(i) {
-  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null, vrefAdd = 5, rev, brakes = 4, cat = 'MANUAL' } = i;
+  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null, vrefAdd = 5, rev, brakes = 4, cat = 'MANUAL', nnc = null } = i;
   const cc = rwycc(cond);
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
@@ -228,10 +228,14 @@ export function computeLanding(i) {
   const devC = (Number.isFinite(oat) ? oat : 15) - isaTempC(pa0);
   const vrefTot = vrefAdd + add; // velocidad por encima de la Vref de tabla: lo que pone el piloto + la corrección de viento
   // Distancia real (tablas: viento real y velocidad de aproximación VREF + corrección) y distancia requerida
-  const dist = (b, f, headKt) => (L
-    ? L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt, slope, devC, vrefAdd: vrefTot, rev })
-    : landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headKt >= 0 ? headKt * 0.5 : headKt * 1.5, cf: cc.ld, slope }));
+  const nncCfg = nnc && fcom?.nnc ? fcom.nnc.get(nnc) : null;
+  const dist = (b, f, headKt) => (nncCfg
+    ? fcom.nnc.distance(nnc, { ab: b, cond, wKg, paFt: pa0, headKt, slope, devC, vrefAdd: vrefTot, rev })
+    : L
+      ? L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt, slope, devC, vrefAdd: vrefTot, rev })
+      : landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headKt >= 0 ? headKt * 0.5 : headKt * 1.5, cf: cc.ld, slope }));
   const reqOf = (b, f) => {
+    if (nncCfg) { const d = dist(b, f, headEff); return enroute ? dist(b, f, wind.head) * 1.15 : cond === 'dry' ? d * 1.67 : Math.max(d * 1.15, dist(b, f, headEff) * 1.92); }
     if (!L) return landingDistance({ wKg, flap: f, ab: b, paFt: pa0, head: headEff, cf: cc.ld, slope }) * k;
     if (enroute) return dist(b, f, wind.head) * 1.15; // evaluación en vuelo: distancia real + 15 %
     const fact = L.distance({ flap: f, ab: b, cond, wKg, paFt: pa0, headKt: headEff, slope, devC, vrefAdd: vrefTot, rev });
@@ -243,15 +247,16 @@ export function computeLanding(i) {
   // CAT III autoland (FPPM): la LDA efectiva se divide por 1,15 (frenada media o mejor) o 1,3
   const ldaEff = cat === 'CAT3' && !enroute ? ldaM / (['dry', 'good', 'medium', '6', '5', '4', '3'].includes(cond) ? 1.15 : 1.3) : ldaM;
   const fitsAt = (f) => LDG_ORDER.some((b) => reqOf(b, f) <= ldaEff * 0.95);
-  const flap = flapIn === 'OPT' || !flapIn ? (fitsAt(30) ? 30 : 40) : flapIn;
+  const flap = nncCfg ? (nncCfg.flap || nncCfg.vrefBase || 30) : flapIn === 'OPT' || !flapIn ? (fitsAt(30) ? 30 : 40) : flapIn;
   const v40 = vref40(wKg), vrefTab = fcom?.vref?.(flap, wKg) ?? ({ 15: v40 + 15, 30: v40 + 5, 40: v40 }[flap] ?? v40 + 5);
-  const vref = vrefTab + Math.max(5, vrefAdd); // VREF ADD: 5 por defecto y mínimo 5
+  const vref = (nncCfg ? (fcom?.vref?.(nncCfg.vrefBase || flap, wKg) ?? vrefTab) + (nncCfg.vrefAdd || 0) : vrefTab) + Math.max(5, vrefAdd); // VREF ADD: 5 por defecto y mínimo 5
   const placard = { 15: 200, 30: 175, 40: 162 }[flap] ?? 175;
   const vapp = Math.min(vref + add, placard - 5); // VAPP: corrección de viento, sin pasar de Vref+15 ni de placard-5
-  const list = LDG_ORDER.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)), cool: fcom?.cooling ? fcom.cooling({ wKg, oatC: oat, paFt: pa0, speedKt: vapp - (wind.head >= 0 ? wind.head / 2 : wind.head * 1.5), ab: b, rev: rev === undefined, brakes }) : brakeCooling({ wKg, vappKt: vapp, ab: b, oatC: oat }) }));
+  const order = nncCfg ? LDG_ORDER.filter((b) => dist(b, flap, wind.head) !== null) : LDG_ORDER;
+  const list = order.map((b) => ({ ab: b, real: Math.round(dist(b, flap, wind.head)), req: Math.round(reqOf(b, flap)), cool: fcom?.cooling ? fcom.cooling({ wKg, oatC: oat, paFt: pa0, speedKt: vapp - (wind.head >= 0 ? wind.head / 2 : wind.head * 1.5), ab: b, rev: rev === undefined, brakes }) : brakeCooling({ wKg, vappKt: vapp, ab: b, oatC: oat }) }));
   // Recomendado: la frenada más suave que cabe (de menos a más: 1, 2, 3, MAX, MANUAL); si ninguna cabe, MAX MANUAL
   const pick = ab !== 'OPT' ? (list.find((r) => r.ab === ab) || list[0])
-    : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).find((r) => r.req <= ldaEff * 0.95) || list[0]);
+    : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).filter(Boolean).find((r) => r.req <= ldaEff * 0.95) || list[0]);
   return {
     vref, vrefTab, vrefAdd: Math.max(5, vrefAdd), vapp, add: vapp - vref, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaEff, margin: Math.round(ldaEff - pick.req), ldaEff: Math.round(ldaEff), list, head: wind.head, tables: !!L,
 cross: wind.cross, side: wind.side, pa: Math.round(dd.pa) };
