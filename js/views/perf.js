@@ -436,7 +436,33 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     const R = 32, cy = Y + H / 2;
     const centerLine = `<path d="M ${x0 - 20 - R} ${cy} L ${x0 + 1 - R} ${cy} A ${R} ${R} 0 0 ${up ? 0 : 1} ${x0 + 1} ${cy + s * R} L ${x0 + 1} ${edgeY + s * 38}" fill="none" stroke="#d4af37" stroke-width="1.4" opacity=".8"/>`;
     const hold = [17, 23].map((o) => `<line x1="${x0 - 10}" y1="${edgeY + s * o}" x2="${x0 + 12}" y2="${edgeY + s * o}" stroke="#d4af37" stroke-width="1.6" stroke-dasharray="4 3" opacity=".7"/>`).join('');
-    return centerLine + hold;
+    // doble línea amarilla continua de límite de taxiway, solo fuera de la pista y bajo las luces azules;
+    // entre dos calles muy juntas desaparecen las líneas interiores, como las azules
+    const same = sided.filter((o) => o.side === g.side);
+    const closePrev = same.some((o) => o.dist < g.dist && sx(g.dist) - sx(o.dist) < 34);
+    const closeNext = same.some((o) => o.dist > g.dist && sx(o.dist) - sx(g.dist) < 34);
+    const sub = (p, t) => { // subcurva cúbica desde t hasta 1 (de Casteljau)
+      const l = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const a = l(p[0], p[1]), b = l(p[1], p[2]), c = l(p[2], p[3]), d = l(a, b), e = l(b, c), f = l(d, e);
+      return [f, e, c, p[3]];
+    };
+    let edge = '';
+    const sides = [
+      { p: [[cl(x0 - 36), edgeY], [cl(x0 - 15), edgeY], [cl(x0 - 12), edgeY + s * 15], [cl(x0 - 12), edgeY + s * 42]], inn: 1, omit: closePrev, flush: x0 - 36 < X0, fx: x0 - 12 },
+      { p: [[cl(x0 + 36), edgeY], [cl(x0 + 17), edgeY], [cl(x0 + 14), edgeY + s * 15], [cl(x0 + 14), edgeY + s * 42]], inn: -1, omit: closeNext, flush: x0 + 36 > endX, fx: x0 + 14 },
+    ];
+    for (const sd of sides) {
+      if (sd.omit) continue;
+      for (const off of [2.2, 4.6]) {
+        const o = off * sd.inn;
+        if (sd.flush) edge += `<path d="M ${sd.fx + o} ${edgeY + s * 2} L ${sd.fx + o} ${edgeY + s * 42}" fill="none" stroke="#d4af37" stroke-width="1.1" opacity=".85"/>`;
+        else {
+          const q = sub(sd.p.map(([x, y]) => [x + o, y]), 0.38);
+          edge += `<path d="M ${q[0][0].toFixed(1)} ${q[0][1].toFixed(1)} C ${q[1][0].toFixed(1)} ${q[1][1].toFixed(1)}, ${q[2][0].toFixed(1)} ${q[2][1].toFixed(1)}, ${q[3][0].toFixed(1)} ${q[3][1].toFixed(1)}" fill="none" stroke="#d4af37" stroke-width="1.1" opacity=".85"/>`;
+        }
+      }
+    }
+    return edge + centerLine + hold;
   }).join('');
   // de noche, las luces con sus colores: borde blanco (amarillo los últimos 600 m), umbral verde, extremo
   // rojo, eje blanco (alterno rojo/blanco de 900 a 300 m del extremo y rojo en los últimos 300), calles con borde azul y eje verde, y el PAPI perpendicular a la pista a 300 m del umbral, a la izquierda
