@@ -262,15 +262,15 @@ function recipRwy(id) {
   return String(n).padStart(2, '0') + ({ L: 'R', R: 'L', C: 'C' }[m[2]] || '');
 }
 
-/** Gráfico de la pista de aterrizaje: vista desde arriba como una carta de aeródromo — asfalto con degradado,
- *  marcas longitudinales (umbral, zona de toma, línea central), luces de borde con halo y los números orientados
- *  como los pintados. Cada autofreno tiene su carril de frenada hasta la parada real (el recomendado, con brillo
- *  y el avión) y su leyenda de colores. Las salidas son las calles de rodaje que constan en la base de pistas para
- *  la pista opuesta (sus entradas de despegue son, al aterrizar en esta, las salidas): el punto exacto de cada
- *  salida va marcado con un anillo sobre el borde de la pista, y si consta el lado la calle sale curvada desde
- *  ese punto, con su línea amarilla de rodaje y la línea de borde interrumpida en la boca. Sin lado, se marca
- *  solo la posición y la distancia. Las salidas a la misma altura y del mismo lado se agrupan en una sola marca
- *  con todos los indicativos, y las etiquetas se reparten en filas según su ancho para que no se solapen. */
+/** Gráfico de la pista de aterrizaje: un trozo de carta de aeródromo — todo el pavimento (pista y calles de
+ *  salida) es una sola silueta con los entronques curvos, sobre fondo oscuro, con marcas longitudinales, luces
+ *  de borde y los números orientados como los pintados. Cada autofreno tiene su carril de frenada hasta la
+ *  parada real (el recomendado, con brillo y el avión) y su leyenda de colores. Las salidas son las calles de
+ *  rodaje que constan en la base de pistas para la pista opuesta (sus entradas de despegue son, al aterrizar en
+ *  esta, las salidas): el punto exacto de cada salida va marcado con un anillo sobre el borde de la pista, y si
+ *  consta el lado la calle sale desde ese punto con su línea amarilla de rodaje. Sin lado, se marca solo la
+ *  posición y la distancia. Las salidas a la misma altura y del mismo lado se agrupan en una sola marca con
+ *  todos los indicativos, y las etiquetas se reparten en filas según su ancho para que no se solapen. */
 function landingDiagram(r, { lda, rwy, exits }) {
   const X0 = 52, W = 520, H = 46, total = lda * 1.03;
   const sx = (m) => X0 + (Math.min(Math.max(m, 0), total) / total) * W;
@@ -310,12 +310,20 @@ function landingDiagram(r, { lda, rwy, exits }) {
   const rowsAbove = assignRows(above);
   const rowsBelow = assignRows(below);
   // geometría vertical según lo que haya que dibujar encima y debajo de la pista
-  const Y = rowsAbove ? 98 + (rowsAbove - 1) * 30 : 56;
+  const Y = rowsAbove ? 100 + (rowsAbove - 1) * 30 : 56;
   const belowBase = below.some((g) => g.side === 'R') ? 48 : 22;
   const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 30 + 21 : Y + H + 18;
+  // silueta única del pavimento: la pista con un lóbulo curvo por cada salida con lado conocido
+  const lobeUp = (x0) => `L ${x0 - 36} ${Y} C ${x0 - 6} ${Y - 2}, ${x0 + 6} ${Y - 26}, ${x0 + 24} ${Y - 32} Q ${x0 + 38} ${Y - 34}, ${x0 + 40} ${Y - 22} C ${x0 + 32} ${Y - 10}, ${x0 + 24} ${Y - 3}, ${x0 + 20} ${Y}`;
+  const lobeDown = (x0) => `L ${x0 + 20} ${Y + H} C ${x0 + 24} ${Y + H + 3}, ${x0 + 32} ${Y + H + 10}, ${x0 + 40} ${Y + H + 22} Q ${x0 + 38} ${Y + H + 34}, ${x0 + 24} ${Y + H + 32} C ${x0 + 6} ${Y + H + 26}, ${x0 - 6} ${Y + H + 2}, ${x0 - 36} ${Y + H}`;
+  let pave = `M ${X0} ${Y}`;
+  for (const g of above) pave += lobeUp(sx(g.dist));
+  pave += `L ${endX} ${Y} L ${endX} ${Y + H}`;
+  for (const g of below.filter((x) => x.side === 'R').sort((a, b) => b.dist - a.dist)) pave += lobeDown(sx(g.dist));
+  pave += `L ${X0} ${Y + H} Z`;
   // bocas de salida en cada borde, centradas en el punto exacto: ahí se interrumpen la línea de borde y las luces
   const mouths = { L: [], R: [] };
-  for (const g of [...above, ...below]) if (g.side) mouths[g.side].push([sx(g.dist) - 17, sx(g.dist) + 17]);
+  for (const g of [...above, ...below]) if (g.side) mouths[g.side].push([sx(g.dist) - 20, sx(g.dist) + 20]);
   const edgeLine = (y, side) => {
     let segs = '', from = X0;
     for (const [a, b] of mouths[side].sort((p, q) => p[0] - q[0])) {
@@ -360,27 +368,20 @@ function landingDiagram(r, { lda, rwy, exits }) {
     legendX += 13 + text.length * 6.7 + 18;
     return s;
   }).join('');
-  // salidas con lado: la calle nace del pavimento de la pista y sale curvada desde el punto exacto, marcado con
-  // un anillo sobre el borde; la línea amarilla de rodaje viene desde dentro de la pista, como la de salida real
+  // líneas amarillas de rodaje y anillo en el punto exacto de cada salida
   const exitLabel = (g, yId, yDist) => `<text x="${g.labelX}" y="${yId}" fill="#e8ecf2" font-size="11" font-weight="700" text-anchor="middle">${esc(g.idText)}</text>`
     + `<text x="${g.labelX}" y="${yDist}" fill="#8b95a6" font-size="9.5" text-anchor="middle">${esc(g.distText)}</text>`;
-  const exitPath = (g) => {
-    const x0 = sx(g.dist), up = g.side === 'L';
-    const e = up ? Y + 3 : Y + H - 3, o = up ? Y - 30 : Y + H + 30;
-    return `M ${x0 - 30} ${e} Q ${x0 + 22} ${up ? Y - 3 : Y + H + 3} ${x0 + 32} ${o}`;
-  };
   const sided = [...above, ...below].filter((g) => g.side);
-  const pavements = sided.map((g) => {
-    const x0 = sx(g.dist), edgeY = g.side === 'L' ? Y : Y + H;
-    return `<path d="${exitPath(g)}" fill="none" stroke="#3f444e" stroke-width="13" stroke-linecap="round"/>`
-      + `<circle cx="${x0}" cy="${edgeY}" r="9" fill="#3f444e"/>`;
+  const taxiLines = sided.map((g) => {
+    const x0 = sx(g.dist), up = g.side === 'L';
+    const e = up ? Y + 3 : Y + H - 3, o = up ? Y - 27 : Y + H + 27;
+    return `<path d="M ${x0 - 30} ${e} Q ${x0 + 20} ${up ? Y - 3 : Y + H + 3} ${x0 + 31} ${o}" fill="none" stroke="#f0b429" stroke-width="1.3" opacity=".9"/>`;
   }).join('');
-  const taxiLines = sided.map((g) => `<path d="${exitPath(g)}" fill="none" stroke="#f0b429" stroke-width="1.3" opacity=".9"/>`).join('');
   const rings = sided.map((g) => {
     const x0 = sx(g.dist), edgeY = g.side === 'L' ? Y : Y + H;
     return `<circle cx="${x0}" cy="${edgeY}" r="4" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="${x0}" cy="${edgeY}" r="1.4" fill="#fff"/>`;
   }).join('');
-  const aboveSvg = above.map((g) => exitLabel(g, Y - 50 - g.row * 30, Y - 37 - g.row * 30)).join('');
+  const aboveSvg = above.map((g) => exitLabel(g, Y - 53 - g.row * 30, Y - 40 - g.row * 30)).join('');
   const belowSvg = below.map((g) => {
     const yId = Y + H + belowBase + g.row * 30;
     if (g.side === 'R') return exitLabel(g, yId, yId + 13);
@@ -391,9 +392,10 @@ function landingDiagram(r, { lda, rwy, exits }) {
   }).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ${svgH}" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
     <defs><linearGradient id="vaeaRwyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#484e58"/><stop offset="1" stop-color="#333842"/></linearGradient></defs>
-    <rect x="${X0 - 2}" y="${Y - 4}" width="${endX - X0 + 4}" height="${H + 8}" rx="6" fill="#22262e"/>
-    <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="url(#vaeaRwyGrad)"/>
-    ${pavements}${overlay}${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}
+    <rect x="2" y="30" width="636" height="${svgH - 32}" rx="10" fill="#12181a"/>
+    <path d="${pave}" fill="#000" opacity=".35" transform="translate(0 3)"/>
+    <path d="${pave}" fill="url(#vaeaRwyGrad)"/>
+    ${overlay}${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}
     ${keys}${tdz}${center}${lanes}${lights}${taxiLines}${rings}${legend}${aboveSvg}${belowSvg}
     <text transform="translate(${X0 - 26} ${Y + H / 2}) rotate(90)" fill="#e8ecf2" font-size="18" font-weight="800" letter-spacing="1" text-anchor="middle">${esc(rwyNum) || '--'}</text>
     <text transform="translate(${endX + 26} ${Y + H / 2}) rotate(-90)" fill="#8b95a6" font-size="18" font-weight="800" letter-spacing="1" text-anchor="middle">${esc(recipRwy(rwyNum))}</text>
