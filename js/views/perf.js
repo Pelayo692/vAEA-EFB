@@ -727,8 +727,8 @@ function takeoffScreen(flight, settings) {
     rwyRec = lookupRunway(RWY, icaoNow(), I.rwy.value);
     const keep = S.intx.value;
     const allIntx = [...(rwyRec?.intx || [])].sort((p, q) => q.tora - p.tora || p.id.localeCompare(q.id, 'en', { numeric: true }));
-    const legal = allIntx.filter((x) => x.use && x.use.includes('T'));
-    const list = legal.length ? legal : allIntx;
+    const marked = allIntx.some((x) => x.use);
+    const list = marked ? allIntx.filter((x) => x.use && x.use.includes('T')) : allIntx;
     intxLong = new Map(list.map((x) => [x.id, `${x.id} · ${x.tora} m`]));
     S.intx.replaceChildren(h('option', { value: 'ALL' }, 'FULL'), ...list.map((x) => h('option', { value: x.id }, intxLong.get(x.id))));
     S.intx.value = [...S.intx.options].some((o2) => o2.value === keep) ? keep : 'ALL';

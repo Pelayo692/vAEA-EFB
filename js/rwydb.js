@@ -48,9 +48,14 @@ export function parseRunwayIndex(text) {
     const r = ap[rwy] || (ap[rwy] = { tora: NaN, toda: NaN, asda: NaN, lda: NaN, elev: +elev, slope: +slope, intx: [] });
     if (x.length) {
       const s = String(side || '').trim().toUpperCase();
-      r.intx.push({ id: x.join('_'), ...v, ...(s === 'L' || s === 'R' ? { side: s } : {}), ...(['TL', 'T', 'L'].includes(tl) ? { use: tl } : {}) });
+      r.intx.push({ id: x.join('_'), ...v, ...(hdg !== undefined ? { hdg } : {}), ...(s === 'L' || s === 'R' ? { side: s } : {}), ...(['TL', 'T', 'L'].includes(tl) ? { use: tl } : {}) });
     } else Object.assign(r, v, { elev: +elev, slope: +slope, ...(hdg !== undefined ? { hdg } : {}), ...(['TL', 'T', 'L'].includes(tl) ? { use: tl } : {}) });
     n += 1;
+  }
+  for (const ap of Object.values(out)) for (const r of Object.values(ap)) for (const x of r.intx) {
+    if (x.hdg === undefined && r.hdg !== undefined) x.hdg = r.hdg;
+    if (x.cwy === undefined && r.cwy !== undefined) x.cwy = r.cwy;
+    if (x.swy === undefined && r.swy !== undefined) x.swy = r.swy;
   }
   return { db: out, count: n, airports: Object.keys(out).length };
 }
