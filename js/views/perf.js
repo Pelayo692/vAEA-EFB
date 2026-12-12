@@ -895,6 +895,11 @@ function landingScreen(flight, settings, enroute) {
       h('div', { class: 'opt-res-title' },
         h('span', {}, `${enroute ? 'Enroute' : 'Dispatch'} Landing Data for ${fmtNum(w)} ${u.toUpperCase()}`),
         h('span', {}, `Vref${r.flap}+${r.vrefAdd}: ${fmtNum(r.vref)} KT`)),
+      r.macg ? h('div', { style: `font-size:15px;font-weight:700;border-radius:8px;padding:10px 12px;margin:6px 0;color:${r.macg.ok === false ? '#ffd3d3' : '#c9f5d8'};background:${r.macg.ok === false ? '#3a1c22' : '#14301f'};border:1px solid ${r.macg.ok === false ? '#7a2f3a' : '#1f6b3a'}` },
+        T(`MACG ${String(r.macg.grad).replace('.', ',')} %${r.macg.req ? ` · requerido ${String(r.macg.req).replace('.', ',')} % · ${r.macg.ok ? 'CUMPLE ✓' : 'NO CUMPLE ✗'}` : ''}${r.macg.maxW ? ` · peso máx. ${fmtNum(r.macg.maxW)} kg` : ''}`,
+          `MACG ${r.macg.grad} %${r.macg.req ? ` · required ${r.macg.req} % · ${r.macg.ok ? 'OK ✓' : 'NOT MET ✗'}` : ''}${r.macg.maxW ? ` · max weight ${fmtNum(r.macg.maxW)} kg` : ''}`))
+        : h('div', { style: 'font-size:13px;border-radius:8px;padding:9px 12px;margin:6px 0;color:#ffd3d3;background:#3a1c22;border:1px solid #7a2f3a' },
+          T('MACG sin datos: carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'MACG unavailable: load the updated perf-fcom.json with the LOAD button above.')),
       h('div', { class: 'opt-ol' },
         out('FLAP', String(r.flap)), out('RWY', `${I.rwy.value || '–'}${RWY?.[icaoNow()]?.[I.rwy.value]?.hdg ? ` · ${String(RWY[icaoNow()][I.rwy.value].hdg).padStart(3, '0')}°` : ''}`), out('LDA', `${fmtNum(lda)} m`),
         out('LDW', `${fmtNum(w)} ${u.toUpperCase()}`), out(T('CORR. VIENTO', 'WIND CORR'), `+${fmtNum(r.add)} KT`), out(T('VREF ADD', 'VREF ADD'), `${fmtNum(r.vrefAdd)} KT`)),
@@ -913,9 +918,6 @@ function landingScreen(flight, settings, enroute) {
       notes.append(h('div', { class: 'opt-warn' }, T('Viento fuera de límites de autoland CAT II/III (frontal 25, cruzado 20, cola 15 flap 40 / 12 flap 30).', 'Wind beyond CAT II/III autoland limits (head 25, cross 20, tail 15 flap 40 / 12 flap 30).')));
     if (S.cat.value === 'CAT3' && !enroute && r.ldaEff < lda)
       notes.append(h('div', { class: 'opt-info' }, T(`CAT III: LDA efectiva ${fmtNum(r.ldaEff)} m (factor FPPM).`, `CAT III: effective LDA ${fmtNum(r.ldaEff)} m (FPPM factor).`)));
-    if (r.macg) notes.append(h('div', { class: r.macg.ok === false ? 'opt-warn' : 'opt-info' },
-      T(`Gradiente de frustrada: ${String(r.macg.grad).replace('.', ',')} %${r.macg.req ? ` (requerido ${String(r.macg.req).replace('.', ',')} %${r.macg.ok ? ', cumple' : ', NO cumple'})` : ''}${r.macg.maxW ? ` · peso máx. por gradiente ${fmtNum(r.macg.maxW)} kg` : ''}.`,
-        `Go-around gradient: ${r.macg.grad} %${r.macg.req ? ` (required ${r.macg.req} %${r.macg.ok ? ', OK' : ', NOT met'})` : ''}${r.macg.maxW ? ` · max weight by gradient ${fmtNum(r.macg.maxW)} kg` : ''}.`)));
     if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
     notes.append(h('div', { class: 'opt-info' }, T('Esto no es el OPT real, solo para simulación.', 'This is not the real OPT, just for simulation.')));
   };

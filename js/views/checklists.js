@@ -8,7 +8,9 @@ import { openBriefing } from './flight.js';
 let DATA = null;
 async function lists() {
   if (DATA) return DATA;
-  try { DATA = (await (await fetch('data/checklists.json')).json()).lists || []; } catch { DATA = []; }
+  for (let i = 0; i < 2 && !DATA?.length; i++) {
+    try { DATA = (await (await fetch('data/checklists.json', { cache: 'no-store' })).json()).lists || []; } catch { DATA = []; }
+  }
   return DATA;
 }
 
