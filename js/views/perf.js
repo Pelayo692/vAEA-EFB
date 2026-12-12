@@ -519,19 +519,6 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     return ghost + `<line x1="${x0}" y1="${Y + H + 34}" x2="${x0}" y2="${yId - 11}" stroke="#d8d7cc" stroke-width="1.2" opacity=".5"/>`
       + exitLabel(g, yId, yId + 13);
   }).join('');
-  // grano fino determinista para que el terreno y el pavimento no sean colores planos
-  let seed = 1234567;
-  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-  let grain = '';
-  for (let i = 0; i < 650; i++) {
-    const gx = 4 + rnd() * 632, gy = 32 + rnd() * (svgH - 36);
-    grain += `<circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="${(0.6 + rnd() * 0.9).toFixed(1)}" fill="${rnd() > 0.5 ? '#000' : '#fff'}" opacity="${(0.03 + rnd() * 0.06).toFixed(2)}"/>`;
-  }
-  let paveGrain = '';
-  for (let i = 0; i < 260; i++) {
-    const gx = X0 + rnd() * (endX - X0 + 60), gy = Y - 36 + rnd() * (H + 72);
-    paveGrain += `<circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="${(0.6 + rnd() * 0.8).toFixed(1)}" fill="${rnd() > 0.5 ? '#000' : '#fff'}" opacity="${(0.04 + rnd() * 0.05).toFixed(2)}"/>`;
-  }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ${svgH}" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
     <defs>
       <linearGradient id="vaeaGrassGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.grass[0]}"/><stop offset="1" stop-color="${pal.grass[1]}"/></linearGradient>
@@ -540,11 +527,9 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
       <clipPath id="vaeaPaveClip"><path d="${pave}"/></clipPath>
     </defs>
     <rect x="2" y="30" width="636" height="${svgH - 32}" rx="10" fill="url(#vaeaGrassGrad)"/>
-    ${grain}
     <path d="${pave}" fill="#000" opacity=".28" transform="translate(0 3)"/>
     <path d="${pave}" fill="url(#vaeaConcGrad)"/>
     <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="url(#vaeaAsphGrad)"/>
-    <g clip-path="url(#vaeaPaveClip)">${paveGrain}</g>
     ${overlay}<g opacity="${pal.mark}">${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}${chevrons}${keys}${tdz}${center}${taxiMarks}</g>
     ${lights}${lanes}${designators}${legend}${aboveSvg}${belowSvg}
   </svg>`;
@@ -881,7 +866,6 @@ function landingScreen(flight, settings, enroute) {
     const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
     rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; });
     res.append(
-      h('div', { class: 'opt-mark' }, enroute ? 'ENR' : 'DISP'),
       h('div', { class: 'opt-res-title' },
         h('span', {}, `${enroute ? 'Enroute' : 'Dispatch'} Landing Data for ${fmtNum(w)} ${u.toUpperCase()}`),
         h('span', {}, `Vref${r.flap}+${r.vrefAdd}: ${fmtNum(r.vref)} KT`)),
