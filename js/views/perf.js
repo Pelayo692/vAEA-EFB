@@ -275,9 +275,10 @@ function recipRwy(id) {
  *  la boca de cada conector está centrada en el punto exacto de la salida. Sin lado
  *  conocido, se marca solo la posición y la distancia. Las salidas a la misma altura y del mismo lado se agrupan
  *  en una sola marca con todos los indicativos, y las etiquetas se reparten en filas según su ancho. */
-function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb = null }) {
-  const X0 = 52, W = 520, H = 54, total = lda * 1.03;
-  const sx = (m) => X0 + (Math.min(Math.max(m, 0), total) / total) * W;
+function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb = null, dthr = 0 }) {
+  const X0 = 34, W = 572, H = 54, total = (lda + dthr) * 1.03;
+  const sx = (m) => X0 + ((Math.min(Math.max(m, -dthr), lda) + dthr) / total) * W;
+  const TX = sx(0); // umbral real: con umbral desplazado, el pavimento empieza antes (en X0)
   const rwyNum = String(rwy || '').toUpperCase();
   // paleta según la luz en el aeropuerto: 0 día, 1 crepúsculo, 2 noche
   const pal = [
@@ -355,32 +356,55 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   // (dos barras por lado, una sola en el último par), omitiendo el par que cae junto al aiming point.
   // En los dos extremos, porque cada sentido tiene su zona de toma. Eje con trazos 30/20.
   const aimDist = lda >= 2400 ? 400 : lda >= 1200 ? 300 : lda >= 800 ? 250 : 150;
-  const keys = Array.from({ length: 12 }, (_, i) => `<rect x="${X0 + 3}" y="${Y + 4 + i * 4.15}" width="14" height="2.5" fill="#fff" opacity=".92"/>`
+  const keys = Array.from({ length: 12 }, (_, i) => `<rect x="${TX + 3}" y="${Y + 4 + i * 4.15}" width="14" height="2.5" fill="#fff" opacity=".92"/>`
     + `<rect x="${endX - 17}" y="${Y + 4 + i * 4.15}" width="14" height="2.5" fill="#fff" opacity=".92"/>`).join('');
   const nPairs = lda >= 2400 ? 6 : lda >= 1500 ? 4 : lda >= 1200 ? 3 : lda >= 900 ? 2 : 1;
   const tdzPos = Array.from({ length: nPairs }, (_, i) => 150 * (i + 1)).filter((m) => Math.abs(m - aimDist) > 50 && m < lda - 100);
   const tdzEnd = (flip) => {
-    // sin el primer par, que pisaba el designador; del aiming point en adelante todo un poco más lejos,
-    // para que el hueco número–tres barras sea el mismo que tres barras–aiming point
-    const bx = (m, w) => (flip ? endX - (sx(m) - X0) - w : sx(m)) + (m >= aimDist ? (flip ? -6 : 6) : 0);
-    let s = `<rect x="${bx(aimDist, 18)}" y="${Y + 9}" width="18" height="7.1" fill="#fff" opacity=".92"/><rect x="${bx(aimDist, 18)}" y="${Y + H - 16.1}" width="18" height="7.1" fill="#fff" opacity=".92"/>`;
-    tdzPos.filter((m) => m > 150).forEach((m, i) => {
-      // codificación por distancia: tres barras por lado en los primeros pares, dos en los siguientes y una en el último
-      const n = i === tdzPos.filter((v) => v > 150).length - 1 ? 1 : i < 1 ? 3 : 2;
-      for (let k = 0; k < n; k++) {
-        const o = 14 - k * 4;
-        s += `<rect x="${bx(m, 10)}" y="${Y + o}" width="10" height="2.2" fill="#fff" opacity=".92"/><rect x="${bx(m, 10)}" y="${Y + H - o - 2.2}" width="10" height="2.2" fill="#fff" opacity=".92"/>`;
+    // secuencia número → tres barras → aiming point → resto, con los huecos de siempre en pantalla
+    // aunque la escala se comprima (umbral desplazado): las separaciones se respetan en píxeles
+    const pairs = tdzPos.filter((m) => m > 150);
+    const items = [
+      ...pairs.filter((m) => m < aimDist).map((m, i) => ({ m, w: 10, n: 3 })),
+      { m: aimDist, w: 18, aim: true },
+      ...pairs.filter((m) => m > aimDist).map((m, i, a) => ({ m, w: 10, n: i === a.length - 1 ? 1 : 2 })),
+    ];
+    let cursor = TX + 42;
+    for (const it of items) {
+      it.x = Math.max(sx(it.m) + (it.m >= aimDist ? 6 : 0), cursor);
+      cursor = it.x + it.w + 14;
+    }
+    let s = '';
+    for (const it of items) {
+      const x = flip ? endX - (it.x - TX) - it.w : it.x;
+      if (it.aim) {
+        s += `<rect x="${x}" y="${Y + 9}" width="18" height="7.1" fill="#fff" opacity=".92"/><rect x="${x}" y="${Y + H - 16.1}" width="18" height="7.1" fill="#fff" opacity=".92"/>`;
+      } else {
+        for (let k = 0; k < it.n; k++) {
+          const o = 14 - k * 4;
+          s += `<rect x="${x}" y="${Y + o}" width="10" height="2.2" fill="#fff" opacity=".92"/><rect x="${x}" y="${Y + H - o - 2.2}" width="10" height="2.2" fill="#fff" opacity=".92"/>`;
+        }
       }
-    });
+    }
     return s;
   };
   const tdz = tdzEnd(false) + tdzEnd(true);
-  const center = `<line x1="${X0 + 34}" y1="${Y + H / 2}" x2="${endX - 34}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.3" stroke-dasharray="18 12" opacity=".92"/>`;
-  const designators = `<text transform="translate(${X0 + 26} ${Y + H / 2}) rotate(90)" fill="#fff" font-size="14" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(rwyNum) || '--'}</text>`
+  let chevrons = '';
+  if (dthr) {
+    // flechas según la distancia desplazada: una cada ~250 m, repartidas llenando la zona
+    const nA = Math.max(1, Math.round(dthr / 250));
+    const zonePx = TX - X0, stepPx = zonePx / nA, shaft = Math.min(24, stepPx * 0.55);
+    for (let i = 0; i < nA; i++) {
+      const cx = X0 + stepPx * (i + 0.5), cy = Y + H / 2;
+      chevrons += `<path d="M ${cx - shaft / 2} ${cy} L ${cx + shaft / 2} ${cy} M ${cx + shaft / 2} ${cy} L ${cx + shaft / 2 - 6} ${cy - 4.5} M ${cx + shaft / 2} ${cy} L ${cx + shaft / 2 - 6} ${cy + 4.5}" fill="none" stroke="#fff" stroke-width="1.3" opacity=".85"/>`;
+    }
+  }
+  const center = `<line x1="${TX + 34}" y1="${Y + H / 2}" x2="${endX - 34}" y2="${Y + H / 2}" stroke="#fff" stroke-width="1.3" stroke-dasharray="18 12" opacity=".92"/>`;
+  const designators = `<text transform="translate(${TX + 26} ${Y + H / 2}) rotate(90)" fill="#fff" font-size="14" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(rwyNum) || '--'}</text>`
     + `<text transform="translate(${endX - 26} ${Y + H / 2}) rotate(-90)" fill="#fff" font-size="14" font-weight="800" letter-spacing="1" text-anchor="middle" opacity="${(0.92 * pal.mark).toFixed(2)}">${esc(recipRwy(rwyNum))}</text>`;
   // el tramo de frenada recomendado, ligeramente teñido
   const recLane = r.list.find((x) => x.ab === r.ab);
-  const overlay = recLane ? `<rect x="${X0}" y="${Y}" width="${Math.max(0, sx(recLane.real) - X0)}" height="${H}" fill="${AB_COLOR[r.ab]}" opacity=".08"/>` : '';
+  const overlay = recLane ? `<rect x="${TX}" y="${Y}" width="${Math.max(0, sx(recLane.real) - TX)}" height="${H}" fill="${AB_COLOR[r.ab]}" opacity=".08"/>` : '';
   // carriles de frenada: uno por autofreno, del umbral a su parada real; el recomendado, con el avión
   // parada de cada autofreno: triangulito sobre la pista señalando el punto, con guía casi invisible
   const lanes = r.list.map((x) => {
@@ -420,14 +444,15 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   if (night > 0) {
     const dot = (x, y, c, r = 1.15) => `<circle cx="${x}" cy="${y}" r="${(r * 2.6).toFixed(1)}" fill="${c}" opacity=".16"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
     // separaciones de la normativa (Anexo 14 / AIP): borde cada 60 m, eje cada 30 m, zona de toma cada 30 m
-    for (let m = 0; m <= lda; m += 60) {
-      const lx = sx(m), c = lda - m <= 600 ? '#ffd76b' : '#ffffff';
+    for (let m = -Math.floor(dthr / 60) * 60; m <= lda; m += 60) {
+      const lx = sx(m), c = m < 0 ? '#ff4d4d' : lda - m <= 600 ? '#ffd76b' : '#ffffff';
       if (!mouths.L.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + 2.5, c);
       if (!mouths.R.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + H - 2.5, c);
     }
+    if (dthr) for (let i = 0; i < 5; i++) lights += dot(TX, Y - 5 - i * 5.5, '#2ee66b', 1.3) + dot(TX, Y + H + 5 + i * 5.5, '#2ee66b', 1.3);
     for (let i = 0; i < 10; i++) {
       const ly = Y + 4 + i * (H - 8) / 9;
-      lights += dot(X0 + 2, ly, '#2ee66b', 1.3) + dot(endX - 2, ly, '#ff4d4d', 1.3);
+      lights += dot(TX + 2, ly, '#2ee66b', 1.3) + dot(endX - 2, ly, '#ff4d4d', 1.3);
     }
     let ci = 0;
     for (let m = 30; m < lda; m += 30, ci++) {
@@ -487,7 +512,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     <path d="${pave}" fill="url(#vaeaConcGrad)"/>
     <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="url(#vaeaAsphGrad)"/>
     <g clip-path="url(#vaeaPaveClip)">${paveGrain}</g>
-    ${overlay}<g opacity="${pal.mark}">${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}${keys}${tdz}${center}${taxiMarks}</g>
+    ${overlay}<g opacity="${pal.mark}">${edgeLine(Y, 'L')}${edgeLine(Y + H, 'R')}${chevrons}${keys}${tdz}${center}${taxiMarks}</g>
     ${lights}${lanes}${designators}${legend}${aboveSvg}${belowSvg}
   </svg>`;
   return h('div', { class: 'opt-diag' },
@@ -772,7 +797,7 @@ function landingScreen(flight, settings, enroute) {
     nnc: sel([['NONE', 'NONE'], ['FLAP', 'FLAP'], ['GEAR', 'GEAR'], ['ENG', 'ENGINE']], 'NONE'),
     cat: sel([['MANUAL', 'MANUAL'], ['CAT1', 'CAT I'], ['CAT2', 'CAT II'], ['CAT3', 'CAT III']], 'MANUAL'),
     rev: sel([['NOCREDIT', 'NO CREDIT'], ['BOTH', 'BOTH']], 'NOCREDIT'),
-    macg: sel([['IGNORE', 'IGNORE GRADIENT'], ['2.5', '2.5 %'], ['3', '3.0 %'], ['3.5', '3.5 %'], ['4', '4.0 %'], ['5', '5.0 %']], 'IGNORE'),
+    macg: sel([['IGNORE', 'IGNORE GRADIENT'], ['2.5', '2.5 %'], ['3', '3.0 %'], ['3.5', '3.5 %'], ['4', '4.0 %'], ['5', '5.0 %']], '2.5'),
   };
   // como el OPT: en seco no se da crédito a las reversas; con pista no seca, BOTH
   S.cond.addEventListener('change', () => { S.rev.value = S.cond.value === 'dry' ? 'NOCREDIT' : 'BOTH'; });
@@ -812,7 +837,7 @@ function landingScreen(flight, settings, enroute) {
     const night = phase === 'day' || phase === 'golden' ? 0 : phase === 'civil' ? 1 : 2;
     const phaseLabel = night === 1 ? T('crepúsculo', 'twilight') : night === 2 ? T('noche', 'night') : '';
     const sel = selAb && r.list.some((x) => x.ab === selAb) ? selAb : r.ab;
-    const diag = landingDiagram({ ...r, ab: sel }, { lda, rwy: I.rwy.value, exits, night, phaseLabel, recAb: r.ab });
+    const diag = landingDiagram({ ...r, ab: sel }, { lda, rwy: I.rwy.value, exits, night, phaseLabel, recAb: r.ab, dthr: RWY?.[icaoNow()]?.[I.rwy.value]?.dthr || 0 });
     diag.style.display = showRwy ? '' : 'none';
     const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
     rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; });
