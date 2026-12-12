@@ -384,7 +384,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   // carriles de frenada: uno por autofreno, del umbral a su parada real; el recomendado, con el avión
   // parada de cada autofreno: triangulito sobre la pista señalando el punto, con guía casi invisible
   const lanes = r.list.map((x) => {
-    const col = AB_COLOR[x.ab], rec = x.ab === r.ab, fits = x.req <= lda, px = sx(x.real);
+    const col = AB_COLOR[x.ab], rec = x.ab === r.ab, fits = x.real <= lda, px = sx(x.real);
     const s = rec ? 6 : 4.5;
     return `<path d="M${px - s},${Y - 10} L${px + s},${Y - 10} L${px},${Y - 2.5} Z" fill="${col}" stroke="${rec ? '#ffffff' : fits ? 'none' : '#ff4d4d'}" stroke-width="${rec ? 1.4 : 1.8}" opacity="${fits ? 1 : 0.8}"/>`
       + `<line x1="${px}" y1="${Y}" x2="${px}" y2="${Y + H}" stroke="${col}" stroke-width="1" opacity="${rec ? 0.45 : 0.3}"/>`;
@@ -392,7 +392,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   // leyenda de autofrenos encima de la pista, en orden de parada y con el código de colores de los carriles
   let legendX = X0;
   const legend = [...r.list].sort((a, b) => a.real - b.real).map((x) => {
-    const fits = x.req <= lda, col = AB_COLOR[x.ab];
+    const fits = x.real <= lda, col = AB_COLOR[x.ab];
     const label = x.ab === 'MANUAL' ? 'MANUAL' : x.ab === 'MAX' ? 'MAX' : `BRK ${x.ab}`;
     const text = `${label} ${fmtNum(x.real)} m${fits ? '' : ' ✗'}`;
     const s = `<circle cx="${legendX + 4}" cy="${14.5}" r="4" fill="${col}"${fits ? '' : ' stroke="#ff4d4d" stroke-width="1.8"'}/>`
