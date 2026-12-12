@@ -840,7 +840,7 @@ function landingScreen(flight, settings, enroute) {
       const miss = [[w, T('peso', 'weight')], [elev, T('elevación', 'elevation')], [lda, 'LDA'], [qv, 'QNH']].filter(([v]) => !ok(v)).map(([, n]) => n);
       res.append(h('div', { class: 'opt-empty' }, `${T('Falta', 'Missing')}: ${miss.join(', ')}. ${T('Elige aeropuerto y pista de la base de datos o escribe elevación y LDA, y rellena viento, OAT y QNH.', 'Choose an airport and runway from the database or enter elevation and LDA, and fill in wind, OAT and QNH.')}`)); return; }
     const wKg = u === 'lb' ? C.conv.lbToKg(w) : w;
-    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, enroute, slope: val(I.slope) || 0, fcom: getFcom(), vrefAdd: Math.max(5, ok(val(I.vrefAdd)) ? val(I.vrefAdd) : 5), rev: S.rev.value === 'BOTH' ? undefined : 0, brakes: S.brks.value === '2INOP' ? 2 : S.brks.value === '1INOP' ? 3 : 4, cat: S.cat.value, nnc: S.nnc.value === 'NONE' ? null : S.nnc.value });
+    const r = computeLanding({ wKg, flap: S.flap.value === 'OPT' ? 'OPT' : Number(S.flap.value), qnh: qv, elevFt: elev, ldaM: lda, oat: ok(oat) ? oat : 15, cond: S.cond.value, rwy: I.rwy.value, wd: wndKt(I.wind).dir, ws: wndKt(I.wind).spd, wg: wndKt(I.wind).gust, enroute, slope: val(I.slope) || 0, fcom: getFcom(), vrefAdd: Math.max(5, ok(val(I.vrefAdd)) ? val(I.vrefAdd) : 5), rev: S.rev.value === 'BOTH' ? undefined : 0, brakes: S.brks.value === '2INOP' ? 2 : S.brks.value === '1INOP' ? 3 : 4, cat: S.cat.value, nnc: S.nnc.value === 'NONE' ? null : S.nnc.value, macgReq: S.macg.value === 'IGNORE' ? null : Number(S.macg.value), ac: S.ac.value, ai: S.ai.value });
     last = { r };
     const ldgTable = (title, cols, rows) => h('div', { class: 'opt-ldg' },
       h('h3', {}, title),
@@ -887,6 +887,9 @@ function landingScreen(flight, settings, enroute) {
       notes.append(h('div', { class: 'opt-warn' }, T('Viento fuera de límites de autoland CAT II/III (frontal 25, cruzado 20, cola 15 flap 40 / 12 flap 30).', 'Wind beyond CAT II/III autoland limits (head 25, cross 20, tail 15 flap 40 / 12 flap 30).')));
     if (S.cat.value === 'CAT3' && !enroute && r.ldaEff < lda)
       notes.append(h('div', { class: 'opt-info' }, T(`CAT III: LDA efectiva ${fmtNum(r.ldaEff)} m (factor FPPM).`, `CAT III: effective LDA ${fmtNum(r.ldaEff)} m (FPPM factor).`)));
+    if (r.macg) notes.append(h('div', { class: r.macg.ok === false ? 'opt-warn' : 'opt-info' },
+      T(`Gradiente de frustrada: ${String(r.macg.grad).replace('.', ',')} %${r.macg.req ? ` (requerido ${String(r.macg.req).replace('.', ',')} %${r.macg.ok ? ', cumple' : ', NO cumple'})` : ''}${r.macg.maxW ? ` · peso máx. por gradiente ${fmtNum(r.macg.maxW)} kg` : ''}.`,
+        `Go-around gradient: ${r.macg.grad} %${r.macg.req ? ` (required ${r.macg.req} %${r.macg.ok ? ', OK' : ', NOT met'})` : ''}${r.macg.maxW ? ` · max weight by gradient ${fmtNum(r.macg.maxW)} kg` : ''}.`)));
     if (!r.tables) notes.append(h('div', { class: 'opt-warn' }, T('Faltan las tablas de aterrizaje: las distancias son aproximadas y pueden quedarse cortas. Carga el perf-fcom.json actualizado con el botón CARGAR de arriba.', 'The landing tables are missing: distances are approximate and may be too short. Load the updated perf-fcom.json with the LOAD button above.')));
     notes.append(h('div', { class: 'opt-info' }, T('Esto no es el OPT real, solo para simulación.', 'This is not the real OPT, just for simulation.')));
   };

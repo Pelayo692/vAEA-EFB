@@ -199,6 +199,17 @@ function makeNnc(N) {
   };
 }
 
+
+/** Gradiente bruto de frustrada (FPPM 1.4.9 digitalizado): peso/OAT/altitud de presión → %. */
+function makeMacg(M) {
+  if (!M?.grad) return null;
+  return ({ wKg, oatC = 15, paFt = 0 }) => {
+    const at = (wi, oi) => lerp1(M.pas, M.grad[wi][oi], paFt);
+    const byOat = (wi) => lerp1(M.oats, M.oats.map((_, oi) => at(wi, oi)), oatC);
+    return lerp1(M.weights, M.weights.map((_, wi) => byOat(wi)), wKg / 1000);
+  };
+}
+
 /** bundle = { ratings: { '26k': { speeds, trim, n1atm }, '24k': {…}, '27k': {…} } } → { rating(nombre) } */
 
 /** Enfriado de frenos del QRH: energía de referencia, ajuste por evento y tiempo (categoría C). */
@@ -226,6 +237,7 @@ export function makeFcom(bundle) {
   const landing = bundle.landing?.tables ? makeLanding(bundle.landing) : null;
   const cooling = makeCooling(bundle.cooling);
   const nnc = makeNnc(bundle.nnc);
+  const macg = makeMacg(bundle.macg);
   // Pesos límite de despegue por flap (gráficos del FPPM): 26K (TO), 24K (TO-1) y 22K (TO-2)
   const mkF = (src) => {
     const byFlap = {};
@@ -253,6 +265,8 @@ export function makeFcom(bundle) {
     cooling,
     /** Configuraciones non-normal del QRH o null si el archivo no las trae. */
     nnc,
+    /** Gradiente de frustrada o null si el archivo no lo trae. */
+    macg,
     ratings: Object.keys(bundle.ratings || {}),
     /** Pesos límite de campo y ascenso (solo flap 5, tablas del 27K) o null si el archivo no las trae. */
     limits,

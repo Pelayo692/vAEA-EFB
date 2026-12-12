@@ -214,7 +214,7 @@ export function brakeCooling({ wKg, vappKt, ab, oatC = 15 }) {
 export const LDG_ORDER = ['MANUAL', '1', '2', '3', 'MAX'];
 
 export function computeLanding(i) {
-  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null, vrefAdd = 5, rev, brakes = 4, cat = 'MANUAL', nnc = null } = i;
+  const { wKg, flap: flapIn = 'OPT', qnh, elevFt, ldaM, oat = 15, cond = 'dry', rwy = '', wd = NaN, ws = NaN, wg = NaN, ab = 'OPT', enroute = false, slope = 0, fcom = null, vrefAdd = 5, rev, brakes = 4, cat = 'MANUAL', nnc = null, macgReq = null, ac = 'AUTO', ai = 'OFF' } = i;
   const cc = rwycc(cond);
   const dd = densityAlt(elevFt, qnh, oat);
   const hdg = runwayHeading(rwy);
@@ -259,5 +259,8 @@ export function computeLanding(i) {
     : (['1', '2', '3', 'MAX', 'MANUAL'].map((b) => list.find((r) => r.ab === b)).filter(Boolean).find((r) => r.req <= ldaEff * 0.95) || list[0]);
   return {
     vref, vrefTab, vrefAdd: Math.max(5, vrefAdd), vapp, add: vapp - vref, flap, flapOpt: !(flapIn && flapIn !== 'OPT'), abOpt: ab === 'OPT', ab: pick.ab, real: pick.real, req: pick.req, fits: pick.req <= ldaEff, margin: Math.round(ldaEff - pick.req), ldaEff: Math.round(ldaEff), list, head: wind.head, tables: !!L,
-cross: wind.cross, side: wind.side, pa: Math.round(dd.pa) };
+cross: wind.cross, side: wind.side, pa: Math.round(dd.pa),
+    macg: fcom?.macg ? (() => { const g = fcom.macg({ wKg, oatC: oat, paFt: pa0 }) + (ac === 'OFF' ? 0.2 : 0) - (ai === 'ENG' ? 0.1 : ai === 'ENGWING' ? 0.3 : 0);
+      let maxW = null; for (let w = 80000; w >= 40000; w -= 250) { if (fcom.macg({ wKg: w, oatC: oat, paFt: pa0 }) + (ac === 'OFF' ? 0.2 : 0) - (ai === 'ENG' ? 0.1 : ai === 'ENGWING' ? 0.3 : 0) >= (macgReq || 2.5)) { maxW = w; break; } }
+      return { grad: Math.round(g * 10) / 10, req: macgReq, ok: macgReq ? g >= macgReq : null, maxW }; })() : null };
 }
