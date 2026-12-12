@@ -1,4 +1,10 @@
-ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE
+# Base de pistas e intersecciones. Columnas: ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;SIDE
+# «14L_K3» = pista 14L saliendo desde la intersección K3.
+# SIDE es opcional y solo va en filas de intersección: el lado de la calle de rodaje mirando en el sentido
+# de esa pista. L = izquierda, R = derecha. Ejemplo: si saliendo por la 14R la calle L1 te queda a la
+# derecha, su fila lleva ;R al final, y al aterrizar por la pista opuesta (32L) la EFB la dibuja a la
+# izquierda sola. Sin SIDE, la salida se marca en el gráfico solo con su posición y su distancia.
+ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;SIDE
 AGGH;06;2198;2198;2198;2198;25;0.00
 AGGH;06_A;2128;2128;2128;2128;25;0.00
 AGGH;06_B;1933;1933;1933;1933;25;0.00

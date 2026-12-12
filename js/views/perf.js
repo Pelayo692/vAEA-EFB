@@ -263,16 +263,55 @@ function recipRwy(id) {
 }
 
 /** Gráfico de la pista de aterrizaje: vista desde arriba con la pista real (piano keys, línea central, zona de
- *  toma, luces de borde y números en los dos extremos), un carril de frenada por autofreno desde el umbral hasta
- *  su parada real (el recomendado, más grueso y con el avión) y, debajo, las salidas: las calles de rodaje que
- *  constan en la base de pistas para la pista opuesta (sus entradas de despegue son, al aterrizar en esta, las
- *  salidas). Las que están a la misma altura se agrupan en una sola marca con todos los indicativos. La base no
- *  dice de qué lado está cada calle, así que la marca es solo la posición y la distancia desde el umbral. */
+ *  toma, luces de borde y los números orientados como los pintados, legibles desde cada cabecera), un carril de
+ *  frenada por autofreno desde el umbral hasta su parada real (el recomendado, más grueso y con el avión) y las
+ *  salidas: las calles de rodaje que constan en la base de pistas para la pista opuesta (sus entradas de despegue
+ *  son, al aterrizar en esta, las salidas). Si consta el lado, la calle se dibuja curvada saliendo por ese lado,
+ *  como en una carta de aeródromo; si no consta, se marca solo la posición y la distancia. Las salidas a la
+ *  misma altura y del mismo lado se agrupan en una sola marca con todos los indicativos, y las etiquetas se
+ *  reparten en filas según su ancho para que no se solapen. */
 function landingDiagram(r, { lda, rwy, exits }) {
-  const X0 = 52, W = 520, Y = 64, H = 40, total = lda * 1.03;
+  const X0 = 52, W = 520, H = 40, total = lda * 1.03;
   const sx = (m) => X0 + (Math.min(Math.max(m, 0), total) / total) * W;
   const rwyNum = String(rwy || '').toUpperCase();
   const endX = sx(lda);
+  // grupos de salidas por lado (L/R en el sentido de aterrizaje, o sin lado) y proximidad (75 m)
+  const groupSide = (side) => {
+    const list = (exits || []).filter((x) => (x.side || null) === side).sort((a, b) => a.dist - b.dist);
+    const gs = [];
+    for (const x of list) {
+      const g = gs[gs.length - 1];
+      if (g && x.dist - g.last <= 75) { g.ids.push(x.id); g.dists.push(x.dist); g.last = x.dist; }
+      else gs.push({ ids: [x.id], dists: [x.dist], last: x.dist, side });
+    }
+    for (const g of gs) {
+      g.dist = Math.round(g.dists.reduce((a, b) => a + b, 0) / g.dists.length);
+      g.idText = g.ids.join(' · ');
+      g.distText = `${fmtNum(g.dist)} m`;
+      g.halfW = Math.max(g.idText.length * 3.3, g.distText.length * 3.0) + 5;
+      g.labelX = Math.min(Math.max(sx(g.dist) + (side ? 26 : 0), g.halfW + 2), 638 - g.halfW);
+    }
+    return gs;
+  };
+  const above = groupSide('L');
+  const below = [...groupSide('R'), ...groupSide(null)].sort((a, b) => a.labelX - b.labelX);
+  // filas de etiquetas: cada grupo va a la primera fila donde cabe sin pisar la anterior
+  const assignRows = (gs) => {
+    const right = [];
+    for (const g of gs) {
+      let row = right.findIndex((rr) => g.labelX - g.halfW >= rr + 8);
+      if (row < 0) { row = right.length; right.push(-1e9); }
+      g.row = row;
+      right[row] = g.labelX + g.halfW;
+    }
+    return right.length;
+  };
+  const rowsAbove = assignRows(above);
+  const rowsBelow = assignRows(below);
+  // geometría vertical según lo que haya que dibujar encima y debajo de la pista
+  const Y = rowsAbove ? 96 + (rowsAbove - 1) * 30 : 64;
+  const belowBase = below.some((g) => g.side === 'R') ? 40 : 18;
+  const svgH = rowsBelow ? Y + H + belowBase + (rowsBelow - 1) * 30 + 21 : Y + H + 16;
   // piano keys del umbral (franjas blancas en los dos extremos), zona de toma y línea central
   const keys = [0, 1, 2, 3].map((i) => `<rect x="${X0 + 4 + i * 6}" y="${Y + 4}" width="3" height="${H - 8}" fill="#fff" opacity=".9"/>`
     + `<rect x="${endX - 7 - i * 6}" y="${Y + 4}" width="3" height="${H - 8}" fill="#fff" opacity=".9"/>`).join('');
@@ -299,34 +338,28 @@ function landingDiagram(r, { lda, rwy, exits }) {
     return `<line x1="${x0}" y1="${Y}" x2="${x0}" y2="${y + 4}" stroke="${col}" stroke-width="1.5" opacity=".7"/>`
       + `<text x="${x0}" y="${y}" fill="${col}" font-size="10.5" font-weight="${x.ab === r.ab ? 800 : 700}" text-anchor="middle">${esc(label)} ${fmtNum(x.real)} m${fits ? '' : ' ✗'}</text>`;
   }).join('');
-  // salidas debajo de la pista: marca en su posición, indicativo y distancia desde el umbral;
-  // las que están a la misma altura (a menos de 75 m) van juntas, y las etiquetas se alternan en dos filas
-  const groups = [];
-  for (const x of exits || []) {
-    const g = groups[groups.length - 1];
-    if (g && x.dist - g.last <= 75) { g.ids.push(x.id); g.dists.push(x.dist); g.last = x.dist; }
-    else groups.push({ ids: [x.id], dists: [x.dist], last: x.dist });
-  }
-  const lastX = [-1e9, -1e9];
-  let usedRow1 = false;
-  const exitSvg = groups.map((g) => {
-    const dist = Math.round(g.dists.reduce((a, b) => a + b, 0) / g.dists.length);
-    const x0 = sx(dist);
-    const row = x0 - lastX[0] >= 84 ? 0 : x0 - lastX[1] >= 84 ? 1 : 0;
-    if (row === 1) usedRow1 = true;
-    lastX[row] = x0;
-    const yId = Y + H + 18 + row * 24, yDist = yId + 13;
+  // salidas: calle curvada saliendo por su lado (asfalto con línea amarilla de rodaje) o marca de posición
+  const exitLabel = (g, yId, yDist) => `<text x="${g.labelX}" y="${yId}" fill="#cdd5e2" font-size="10.5" font-weight="700" text-anchor="middle">${esc(g.idText)}</text>`
+    + `<text x="${g.labelX}" y="${yDist}" fill="#8b95a6" font-size="9.5" text-anchor="middle">${esc(g.distText)}</text>`;
+  const curve = (g) => {
+    const x0 = sx(g.dist), up = g.side === 'L';
+    const d = up ? `M ${x0 - 16} ${Y + 2} Q ${x0 + 18} ${Y - 2} ${x0 + 26} ${Y - 26}` : `M ${x0 - 16} ${Y + H - 2} Q ${x0 + 18} ${Y + H + 2} ${x0 + 26} ${Y + H + 26}`;
+    return `<path d="${d}" fill="none" stroke="#454b54" stroke-width="9" stroke-linecap="round"/>`
+      + `<path d="${d}" fill="none" stroke="#f0b429" stroke-width="1.4" opacity=".9"/>`;
+  };
+  const aboveSvg = above.map((g) => curve(g) + exitLabel(g, Y - 43 - g.row * 30, Y - 30 - g.row * 30)).join('');
+  const belowSvg = below.map((g) => {
+    const yId = Y + H + belowBase + g.row * 30;
+    if (g.side === 'R') return curve(g) + exitLabel(g, yId, yId + 13);
+    const x0 = sx(g.dist);
     return `<line x1="${x0}" y1="${Y + H}" x2="${x0}" y2="${yId - 11}" stroke="#9aa5b8" stroke-width="1.5" opacity=".55"/>`
-      + `<circle cx="${x0}" cy="${Y + H}" r="2.5" fill="#9aa5b8"/>`
-      + `<text x="${x0}" y="${yId}" fill="#cdd5e2" font-size="10.5" font-weight="700" text-anchor="middle">${esc(g.ids.join(' · '))}</text>`
-      + `<text x="${x0}" y="${yDist}" fill="#8b95a6" font-size="9.5" text-anchor="middle">${fmtNum(dist)} m</text>`;
+      + `<circle cx="${x0}" cy="${Y + H}" r="2.5" fill="#9aa5b8"/>` + exitLabel(g, yId, yId + 13);
   }).join('');
-  const svgH = !groups.length ? 120 : usedRow1 ? 164 : 140;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ${svgH}" role="img" aria-label="${T('Gráfico de pista de aterrizaje', 'Landing runway graphic')}">
     <rect x="${X0}" y="${Y}" width="${endX - X0}" height="${H}" fill="#3f444b"/>
     <line x1="${X0}" y1="${Y}" x2="${endX}" y2="${Y}" stroke="#fff" stroke-width="2"/><line x1="${X0}" y1="${Y + H}" x2="${endX}" y2="${Y + H}" stroke="#fff" stroke-width="2"/>
-    ${overlay}${keys}${tdz}${center}${lanes}${lights}${labels}${exitSvg}
-    <text transform="translate(28 ${Y + H / 2}) rotate(-90)" fill="#e8ecf2" font-size="17" font-weight="800" text-anchor="middle">${esc(rwyNum) || '--'}</text>
+    ${overlay}${keys}${tdz}${center}${lanes}${lights}${labels}${aboveSvg}${belowSvg}
+    <text transform="translate(28 ${Y + H / 2}) rotate(90)" fill="#e8ecf2" font-size="17" font-weight="800" text-anchor="middle">${esc(rwyNum) || '--'}</text>
     <text transform="translate(624 ${Y + H / 2}) rotate(-90)" fill="#8b95a6" font-size="17" font-weight="800" text-anchor="middle">${esc(recipRwy(rwyNum))}</text>
   </svg>`;
   return h('div', { class: 'opt-diag' },
@@ -634,9 +667,10 @@ function landingScreen(flight, settings, enroute) {
       h('table', {}, h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', {}, c)))),
         h('tbody', {}, ...rows)));
     // Salidas: las intersecciones de despegue de la pista opuesta son, al aterrizar en esta, las calles de rodaje
-    // por las que se sale (la distancia desde este umbral es la TORA que consta para esa intersección)
+    // por las que se sale (la distancia desde este umbral es la TORA que consta para esa intersección). El lado
+    // que consta en la base es mirando en el sentido de la pista opuesta, así que al aterrizar aquí va al revés.
     const recipRec = RWY?.[icaoNow()]?.[recipRwy(I.rwy.value)];
-    const exits = (recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.tora })).filter((x) => x.dist > 0 && x.dist < lda).sort((a, b) => a.dist - b.dist);
+    const exits = (recipRec?.intx || []).map((x) => ({ id: x.id, dist: x.tora, side: x.side === 'L' ? 'R' : x.side === 'R' ? 'L' : null })).filter((x) => x.dist > 0 && x.dist < lda).sort((a, b) => a.dist - b.dist);
     const diag = landingDiagram(r, { lda, rwy: I.rwy.value, exits });
     diag.style.display = showRwy ? '' : 'none';
     const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
@@ -667,7 +701,9 @@ function landingScreen(flight, settings, enroute) {
         ? h('div', { class: 'opt-warn' }, T(`Caben: ${fits.map((x) => AB_LABEL[x.ab]).join(', ')}. No caben: ${noFit.map((x) => AB_LABEL[x.ab]).join(', ')}.`, `Fit: ${fits.map((x) => AB_LABEL[x.ab]).join(', ')}. Do not fit: ${noFit.map((x) => AB_LABEL[x.ab]).join(', ')}.`))
         : h('div', { class: 'opt-warn' }, T(`No cabe ningún autofreno: faltan ${fmtNum(r.list[0].req - lda)} m hasta con MAX MANUAL. Cambia de pista, espera mejor viento o aterriza con menos peso.`, `No autobrake fits: ${fmtNum(r.list[0].req - lda)} m short even with MAX MANUAL. Change runway, wait for better wind or land at a lower weight.`)));
     if (S.brks.value !== 'ALL') notes.append(h('div', { class: 'opt-warn' }, T('BRKS distinto de ALL: las distancias son de configuración normal (todos los frenos operativos).', 'BRKS other than ALL: distances are for the normal configuration (all brakes operative).')));
-    if (exits.length) notes.append(h('div', { class: 'opt-info' }, T('Las salidas del gráfico son las calles de rodaje que constan en la base de pistas para la pista opuesta: son las entradas de despegue de esa pista y, al aterrizar en esta, tus salidas. La base no dice de qué lado está cada una.', 'The exits in the graphic are the taxiways the runway database holds for the opposite runway: they are that runway\'s departure entries and, landing on this one, your exits. The database does not say which side each one is on.')));
+    if (exits.length) notes.append(h('div', { class: 'opt-info' }, T(
+      'Las salidas del gráfico son las calles de rodaje que constan en la base de pistas para la pista opuesta: son las entradas de despegue de esa pista y, al aterrizar en esta, tus salidas.' + (exits.some((x) => !x.side) ? ' Las que no tienen lado en la base se marcan solo con su posición y su distancia.' : ''),
+      'The exits in the graphic are the taxiways the runway database holds for the opposite runway: they are that runway\'s departure entries and, landing on this one, your exits.' + (exits.some((x) => !x.side) ? ' Those with no side in the database are marked by position and distance only.' : ''))));
     notes.append(h('div', { class: 'opt-info' }, T('El tiempo de enfriado de frenos es aproximado: las tablas del FCOM no traen esa tabla. Es el tiempo hasta poder volver a despegar.', 'Brake cooling time is approximate: the FCOM tables do not include it. It is the time until you can take off again.')));
     notes.append(h('div', { class: 'opt-info' }, T('Enfriado en tierra y en vuelo: parado en tierra los frenos enfrían despacio porque no les llega aire; en vuelo el aire los enfría antes. Para volver a despegar desde tierra manda la columna En tierra; la de En vuelo es por si haces un go-around y vuelves a aterrizar.', 'Ground and inflight cooling: on the ground the brakes cool slowly with no airflow; in flight the air cools them faster. For the next takeoff from the ground use the Ground column; Inflight applies if you go around and land again.')));
     if (usePr() && pr.maxWeight) notes.append(h('div', { class: 'opt-info' }, `SimBrief TLR ${T('para', 'for')} ${lr.planned || pr.ident}: ${T('peso máximo de aterrizaje', 'maximum landing weight')} ${fmtNum(weightOut(pr.maxWeight, o.units || 'kg'))} ${u}${pr.maxWeightWet ? ` (${T('mojada', 'wet')} ${fmtNum(weightOut(pr.maxWeightWet, o.units || 'kg'))} ${u})` : ''}.`));

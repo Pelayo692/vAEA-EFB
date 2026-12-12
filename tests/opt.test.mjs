@@ -45,8 +45,9 @@ test('pistas renumeradas por deriva magnética: 25R → 24R', () => {
   assert.equal(matchRunway(['36L', '18R'], '01L'), '36L'); // cuenta circular
 });
 test('runway_index: pistas con intersecciones', () => {
-  const p = parseRunwayIndex('ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE\r\nLEMD;14L;3502;3502;3502;3502;1998;0.49\r\nLEMD;14L_K3;3350;3350;3350;3350;1998;0.49\r\n');
-  assert.equal(p.db.LEMD['14L'].intx[0].id, 'K3'); assert.equal(p.db.LEMD['14L'].elev, 1998);
+  const p = parseRunwayIndex('# comentario\nICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;SIDE\r\nLEMD;14L;3502;3502;3502;3502;1998;0.49\r\nLEMD;14L_K3;3350;3350;3350;3350;1998;0.49;R\r\nLEMD;14L_K4;3020;3020;3020;3020;1998;0.49\r\n');
+  assert.equal(p.db.LEMD['14L'].intx[0].id, 'K3'); assert.equal(p.db.LEMD['14L'].intx[0].side, 'R');
+  assert.equal(p.db.LEMD['14L'].intx[1].side, undefined); assert.equal(p.db.LEMD['14L'].elev, 1998);
 });
 
 test('código de pista RWYCC: 6 seca … 1 mala; mala = más distancia, V1 menor y empuje pleno', () => {

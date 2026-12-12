@@ -1,5 +1,8 @@
-// Base de pistas e intersecciones (formato runway_index.dat): ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE
-// «14L_K3» = pista 14L saliendo desde la intersección K3. El fichero lo carga cada piloto en su navegador (no se publica con la EFB).
+// Base de pistas e intersecciones (formato runway_index.dat): ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;SIDE
+// «14L_K3» = pista 14L saliendo desde la intersección K3. SIDE es opcional y solo va en filas de intersección:
+// el lado de la calle de rodaje mirando en el sentido de esa pista (L izquierda, R derecha); lo rellena a mano
+// quien conoce el aeropuerto y sirve para dibujar las salidas en el gráfico de aterrizaje. Las líneas con #
+// son comentarios. El fichero lo carga cada piloto en su navegador (no se publica con la EFB).
 const DB = 'aea-efb-rwydb', STORE = 'kv', KEY = 'runway_index';
 let mem = null, meta = null;
 const subs = new Set();
@@ -15,20 +18,24 @@ function idb() {
 async function idbGet() { try { const d = await idb(); return await new Promise((res) => { const r = d.transaction(STORE).objectStore(STORE).get(KEY); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch { return null; } }
 async function idbSet(v) { try { const d = await idb(); await new Promise((res, rej) => { const t = d.transaction(STORE, 'readwrite'); if (v === null) t.objectStore(STORE).delete(KEY); else t.objectStore(STORE).put(v, KEY); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; } catch { return false; } }
 
-/** Texto del fichero → { ICAO: { RWY: { tora, toda, asda, lda, elev, slope, intx: [{ id, tora, toda, asda, lda }] } } } */
+/** Texto del fichero → { ICAO: { RWY: { tora, toda, asda, lda, elev, slope, intx: [{ id, tora, toda, asda, lda, side? }] } } } */
 export function parseRunwayIndex(text) {
   const out = {};
   let n = 0;
   for (const line of String(text).split(/\r?\n/)) {
+    if (line.startsWith('#')) continue;
     const c = line.split(';');
     if (c.length < 8 || c[0] === 'ICAO') continue;
-    const [icao, key, tora, toda, asda, lda, elev, slope] = c;
+    const [icao, key, tora, toda, asda, lda, elev, slope, side] = c;
     const [rwy, ...x] = key.split('_');
     const v = { tora: +tora, toda: +toda, asda: +asda, lda: +lda };
     if (![v.tora, v.toda, v.asda, v.lda].every(Number.isFinite)) continue;
     const ap = out[icao] || (out[icao] = {});
     const r = ap[rwy] || (ap[rwy] = { tora: NaN, toda: NaN, asda: NaN, lda: NaN, elev: +elev, slope: +slope, intx: [] });
-    if (x.length) r.intx.push({ id: x.join('_'), ...v }); else Object.assign(r, v, { elev: +elev, slope: +slope });
+    if (x.length) {
+      const s = String(side || '').trim().toUpperCase();
+      r.intx.push({ id: x.join('_'), ...v, ...(s === 'L' || s === 'R' ? { side: s } : {}) });
+    } else Object.assign(r, v, { elev: +elev, slope: +slope });
     n += 1;
   }
   return { db: out, count: n, airports: Object.keys(out).length };
