@@ -275,7 +275,7 @@ function recipRwy(id) {
  *  la boca de cada conector está centrada en el punto exacto de la salida. Sin lado
  *  conocido, se marca solo la posición y la distancia. Las salidas a la misma altura y del mismo lado se agrupan
  *  en una sola marca con todos los indicativos, y las etiquetas se reparten en filas según su ancho. */
-function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb = null, dthr = 0 }) {
+function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb = null, dthr = 0, hdg = null }) {
   const X0 = 34, W = 572, H = 54, total = (lda + dthr) * 1.03;
   const sx = (m) => X0 + ((Math.min(Math.max(m, -dthr), lda) + dthr) / total) * W;
   const TX = sx(0); // umbral real: con umbral desplazado, el pavimento empieza antes (en X0)
@@ -535,7 +535,7 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
   </svg>`;
   return h('div', { class: 'opt-diag' },
     h('div', { class: 'opt-dh' },
-      h('div', { class: 'opt-dl' }, h('span', {}, `${T('Pista', 'Runway')} ${rwy || '–'} · LDA ${fmtNum(lda)} m${phaseLabel ? ` · ${phaseLabel}` : ''}`)),
+      h('div', { class: 'opt-dl' }, h('span', {}, `${T('Pista', 'Runway')} ${rwy || '–'}${hdg ? ` · ${String(hdg).padStart(3, '0')}°` : ''} · LDA ${fmtNum(lda)} m${phaseLabel ? ` · ${phaseLabel}` : ''}`)),
       h('div', { class: 'opt-dm' }, h('span', {}, T('Carril de frenada por autofreno, del umbral a la parada real', 'Braking lane per autobrake, from threshold to actual stop'))),
       h('div', { class: 'opt-dv' }, recAb && recAb !== r.ab
         ? `${T('Seleccionado', 'Selected')}: ${AB_LABEL[r.ab]} · ${T('Recomendado', 'Recommended')}: ${AB_LABEL[recAb]}`
@@ -861,7 +861,7 @@ function landingScreen(flight, settings, enroute) {
     const night = phase === 'day' || phase === 'golden' ? 0 : phase === 'civil' ? 1 : 2;
     const phaseLabel = night === 1 ? T('crepúsculo', 'twilight') : night === 2 ? T('noche', 'night') : '';
     const sel = selAb && r.list.some((x) => x.ab === selAb) ? selAb : r.ab;
-    const diag = landingDiagram({ ...r, ab: sel }, { lda, rwy: I.rwy.value, exits, night, phaseLabel, recAb: r.ab, dthr: dthrL });
+    const diag = landingDiagram({ ...r, ab: sel }, { lda, rwy: I.rwy.value, exits, night, phaseLabel, recAb: r.ab, dthr: dthrL, hdg: RWY?.[icaoNow()]?.[I.rwy.value]?.hdg || null });
     diag.style.display = showRwy ? '' : 'none';
     const rwyBtn = h('button', { class: 'opt-btn', 'aria-pressed': showRwy ? 'true' : 'false' }, 'Rwy Graphic');
     rwyBtn.addEventListener('click', () => { showRwy = !showRwy; rwyBtn.setAttribute('aria-pressed', showRwy ? 'true' : 'false'); diag.style.display = showRwy ? '' : 'none'; });
@@ -870,7 +870,7 @@ function landingScreen(flight, settings, enroute) {
         h('span', {}, `${enroute ? 'Enroute' : 'Dispatch'} Landing Data for ${fmtNum(w)} ${u.toUpperCase()}`),
         h('span', {}, `Vref${r.flap}+${r.vrefAdd}: ${fmtNum(r.vref)} KT`)),
       h('div', { class: 'opt-ol' },
-        out('FLAP', String(r.flap)), out('RWY', I.rwy.value || '–'), out('LDA', `${fmtNum(lda)} m`),
+        out('FLAP', String(r.flap)), out('RWY', `${I.rwy.value || '–'}${RWY?.[icaoNow()]?.[I.rwy.value]?.hdg ? ` · ${String(RWY[icaoNow()][I.rwy.value].hdg).padStart(3, '0')}°` : ''}`), out('LDA', `${fmtNum(lda)} m`),
         out('LDW', `${fmtNum(w)} ${u.toUpperCase()}`), out(T('CORR. VIENTO', 'WIND CORR'), `+${fmtNum(r.add)} KT`), out(T('VREF ADD', 'VREF ADD'), `${fmtNum(r.vrefAdd)} KT`)),
       h('div', { class: 'opt-or' },
         h('div', { class: 'opt-vref' }, h('small', {}, 'Vapp:'), h('b', {}, `${fmtNum(r.vapp)} KT`)),

@@ -1,5 +1,6 @@
 // Base de pistas e intersecciones (formato runway_index.dat):
-// ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;CWY;SWY;DTHR;TL;SIDE
+// ICAO;RWY;HDG;TORA;TODA;ASDA;LDA;ELEV;SLOPE;CWY;SWY;DTHR;TL;SIDE
+// HDG es el rumbo magnético de la pista en grados (143, 323…), rellenado a mano donde consta.
 // CWY clearway, SWY stopway y DTHR umbral desplazado, en metros, rellenados a mano donde constan.
 // TL es el uso de la pista: TL despegue y aterrizaje, T solo despegue, L solo aterrizaje; vacío = TL.
 // Se aceptan también los formatos anteriores sin TL y con SIDE en la novena columna.
@@ -30,12 +31,16 @@ export function parseRunwayIndex(text) {
     if (line.startsWith('#')) continue;
     const c = line.split(';');
     if (c.length < 8 || c[0] === 'ICAO') continue;
-    const [icao, key, tora, toda, asda, lda, elev, slope] = c;
-    const oldFmt = /^[LR]$/i.test(String(c[8] || '').trim());
-    const side = oldFmt ? c[8] : c.length >= 13 ? c[12] : c[11];
-    const tl = !oldFmt && c.length >= 13 ? String(c[11] || '').trim().toUpperCase() : '';
+    const hasHdg = c.length >= 14;
+    const [icao, key] = c;
+    const [tora, toda, asda, lda, elev, slope] = hasHdg ? c.slice(3, 9) : c.slice(2, 8);
+    const hdg = hasHdg && String(c[2]).trim() !== '' && Number.isFinite(+c[2]) ? +c[2] : undefined;
+    const base = hasHdg ? 9 : 8;
+    const oldFmt = !hasHdg && /^[LR]$/i.test(String(c[8] || '').trim());
+    const side = oldFmt ? c[8] : c[base + 4] !== undefined ? c[base + 4] : c[base + 3];
+    const tl = !oldFmt && c[base + 3] !== undefined ? String(c[base + 3] || '').trim().toUpperCase() : '';
     const num = (v) => (v !== undefined && String(v).trim() !== '' && Number.isFinite(+v) ? +v : undefined);
-    const extra = oldFmt ? {} : { cwy: num(c[8]), swy: num(c[9]), dthr: num(c[10]) };
+    const extra = oldFmt ? {} : { cwy: num(c[base]), swy: num(c[base + 1]), dthr: num(c[base + 2]) };
     const [rwy, ...x] = key.split('_');
     const v = { tora: +tora, toda: +toda, asda: +asda, lda: +lda, ...Object.fromEntries(Object.entries(extra).filter(([, val]) => val !== undefined)) };
     if (![v.tora, v.toda, v.asda, v.lda].every(Number.isFinite)) continue;
@@ -44,7 +49,7 @@ export function parseRunwayIndex(text) {
     if (x.length) {
       const s = String(side || '').trim().toUpperCase();
       r.intx.push({ id: x.join('_'), ...v, ...(s === 'L' || s === 'R' ? { side: s } : {}), ...(['TL', 'T', 'L'].includes(tl) ? { use: tl } : {}) });
-    } else Object.assign(r, v, { elev: +elev, slope: +slope, ...(['TL', 'T', 'L'].includes(tl) ? { use: tl } : {}) });
+    } else Object.assign(r, v, { elev: +elev, slope: +slope, ...(hdg !== undefined ? { hdg } : {}), ...(['TL', 'T', 'L'].includes(tl) ? { use: tl } : {}) });
     n += 1;
   }
   return { db: out, count: n, airports: Object.keys(out).length };
