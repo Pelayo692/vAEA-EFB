@@ -448,18 +448,14 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     };
     let edge = '';
     const sides = [
-      { p: [[cl(x0 - 36), edgeY], [cl(x0 - 15), edgeY], [cl(x0 - 12), edgeY + s * 15], [cl(x0 - 12), edgeY + s * 42]], inn: 1, omit: closePrev, flush: x0 - 36 < X0 + 16, fx: x0 - 12 },
-      { p: [[cl(x0 + 36), edgeY], [cl(x0 + 17), edgeY], [cl(x0 + 14), edgeY + s * 15], [cl(x0 + 14), edgeY + s * 42]], inn: -1, omit: closeNext, flush: x0 + 36 > endX - 16, fx: x0 + 14 },
+      { p: [[cl(x0 - 36), edgeY], [cl(x0 - 15), edgeY], [cl(x0 - 12), edgeY + s * 15], [cl(x0 - 12), edgeY + s * 42]], inn: 1, omit: closePrev, flush: x0 - 36 < X0, fx: x0 - 12 },
+      { p: [[cl(x0 + 36), edgeY], [cl(x0 + 17), edgeY], [cl(x0 + 14), edgeY + s * 15], [cl(x0 + 14), edgeY + s * 42]], inn: -1, omit: closeNext, flush: x0 + 36 > endX, fx: x0 + 14 },
     ];
     for (const sd of sides) {
       if (sd.omit) continue;
       for (const off of [2.2, 4.6]) {
         const o = off * sd.inn;
-        if (sd.flush) {
-          // calle pegada al extremo: la doble línea gira y se funde con la línea de borde de pista
-          const end = sd.inn < 0 ? endX - 2 : X0 + 2;
-          edge += `<path d="M ${sd.fx + o} ${edgeY + s * 42} L ${sd.fx + o} ${edgeY + s * 16} Q ${sd.fx + o} ${edgeY + s * 3}, ${end} ${edgeY + s * 3}" fill="none" stroke="#d4af37" stroke-width="1.1" opacity=".85"/>`;
-        }
+        if (sd.flush) edge += `<path d="M ${sd.fx + o} ${edgeY + s * 2} L ${sd.fx + o} ${edgeY + s * 42}" fill="none" stroke="#d4af37" stroke-width="1.1" opacity=".85"/>`;
         else {
           const q = sub(sd.p.map(([x, y]) => [x + o, y]), 0.38);
           edge += `<path d="M ${q[0][0].toFixed(1)} ${q[0][1].toFixed(1)} C ${q[1][0].toFixed(1)} ${q[1][1].toFixed(1)}, ${q[2][0].toFixed(1)} ${q[2][1].toFixed(1)}, ${q[3][0].toFixed(1)} ${q[3][1].toFixed(1)}" fill="none" stroke="#d4af37" stroke-width="1.1" opacity=".85"/>`;
@@ -476,7 +472,8 @@ function landingDiagram(r, { lda, rwy, exits, night = 0, phaseLabel = '', recAb 
     // separaciones de la normativa (Anexo 14 / AIP): borde cada 60 m, eje cada 30 m, zona de toma cada 30 m
     for (let m = -Math.floor(dthr / 60) * 60; m <= lda; m += 60) {
       const lx = sx(m), c = m < 0 ? '#ff4d4d' : lda - m <= 600 ? '#ffd76b' : '#ffffff';
-      lights += dot(lx, Y + 2.5, c) + dot(lx, Y + H - 2.5, c); // el borde sigue aunque haya salida
+      if (!mouths.L.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + 2.5, c);
+      if (!mouths.R.some(([a, b]) => lx > a - 2 && lx < b + 2)) lights += dot(lx, Y + H - 2.5, c);
     }
     if (dthr) for (let i = 0; i < 5; i++) lights += dot(TX, Y - 5 - i * 5.5, '#2ee66b', 1.3) + dot(TX, Y + H + 5 + i * 5.5, '#2ee66b', 1.3);
     for (let i = 0; i < 10; i++) {
