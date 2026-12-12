@@ -892,9 +892,10 @@ function landingScreen(flight, settings, enroute) {
         h('div', { class: 'opt-vref' }, h('small', {}, 'Vapp:'), h('b', {}, `${fmtNum(r.vapp)} KT`)),
         h('div', { class: 'opt-vref' }, h('small', {}, T('Autofreno recomendado', 'Recommended autobrake')), h('b', {}, AB_LABEL[r.ab]))),
       ldgTable(T('Distancia operativa y enfriado de frenos', 'Operational distance and brake cooling'),
-        [T('Autofreno', 'Autobrake'), enroute ? T('Distancia operativa ×1,15', 'Operational distance ×1.15') : T('Distancia factorizada', 'Factored distance'), T('Enfriado tierra', 'Ground cooling'), T('Enfriado vuelo', 'Inflight cooling')],
-        r.list.map((x) => h('tr', { class: `${x.ab === sel ? 'rec' : ''} ${x.req <= lda ? 'fit' : 'nofit'}`, title: T('Toca para ver este autofreno en la pista', 'Tap to see this autobrake on the runway'), onclick: () => { selAb = x.ab; calc(); } },
-          h('td', {}, AB_LABEL[x.ab] + (x.ab === r.ab ? ' ★' : '')), h('td', {}, `${fmtNum(x.req)} m`),
+        [T('Autofreno', 'Autobrake'), T('Distancia real', 'Actual landing distance'), enroute ? T('Requerida operativa ×1,15', 'Required operational ×1.15') : T('Requerida factorizada', 'Required factored distance'), T('Enfriado tierra', 'Ground cooling'), T('Enfriado vuelo', 'Inflight cooling')],
+        r.list.map((x) => h('tr', { class: `${x.ab === sel ? 'rec' : ''}`, title: T('Toca para ver este autofreno en la pista', 'Tap to see this autobrake on the runway'), onclick: () => { selAb = x.ab; calc(); } },
+          h('td', {}, AB_LABEL[x.ab] + (x.ab === r.ab ? ' ★' : '')), h('td', {}, `${fmtNum(x.real)} m`),
+          h('td', { style: `color:${x.req <= lda ? '#31d36b' : '#ff6b6b'};font-weight:700` }, `${fmtNum(x.req)} m`),
           h('td', {}, `${fmtNum(x.cool.ground)} min`), h('td', {}, `${fmtNum(x.cool.inflight)} min`)))),
       h('div', { class: 'opt-rwy' }, rwyBtn),
       diag);
