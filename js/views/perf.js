@@ -692,7 +692,7 @@ function takeoffScreen(flight, settings) {
     rwySel.style.display = ap ? '' : 'none';
     ['elev', 'cwy', 'swy', 'slope'].forEach((k) => { if (rows[k]) rows[k].style.display = ap ? 'none' : ''; });
     if (ap) {
-      const list = Object.keys(ap).sort(rwyOrder);
+      const list = Object.keys(ap).filter((k) => !ap[k].use || ap[k].use.includes('T')).sort(rwyOrder);
       rwySel.replaceChildren(...list.map((k) => h('option', { value: k }, k)));
       const cur = I.rwy.value.trim().toUpperCase();
       rwySel.value = matchRunway(list, cur) || list[0];
@@ -871,7 +871,7 @@ function landingScreen(flight, settings, enroute) {
     rwySel.style.display = ap ? '' : 'none';
     ['elev', 'lda', 'slope'].forEach((k) => { if (rows[k]) rows[k].style.display = ap ? 'none' : ''; });
     if (ap) {
-      const list = Object.keys(ap).sort(rwyOrder);
+      const list = Object.keys(ap).filter((k) => !ap[k].use || ap[k].use.includes('L')).sort(rwyOrder);
       rwySel.replaceChildren(...list.map((k) => h('option', { value: k }, k)));
       const cur = I.rwy.value.trim().toUpperCase();
       rwySel.value = matchRunway(list, cur) || list[0];

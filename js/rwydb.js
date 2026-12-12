@@ -1,7 +1,8 @@
 // Base de pistas e intersecciones (formato runway_index.dat):
-// ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;CWY;SWY;DTHR;SIDE
+// ICAO;RWY;TORA;TODA;ASDA;LDA;ELEV;SLOPE;CWY;SWY;DTHR;TL;SIDE
 // CWY clearway, SWY stopway y DTHR umbral desplazado, en metros, rellenados a mano donde constan.
-// Se acepta también el formato anterior con SIDE en la novena columna.
+// TL es el uso de la pista: TL despegue y aterrizaje, T solo despegue, L solo aterrizaje; vacío = TL.
+// Se aceptan también los formatos anteriores sin TL y con SIDE en la novena columna.
 // «14L_K3» = pista 14L saliendo desde la intersección K3. SIDE es opcional y solo va en filas de intersección:
 // el lado de la calle de rodaje mirando en el sentido de esa pista (L izquierda, R derecha); lo rellena a mano
 // quien conoce el aeropuerto y sirve para dibujar las salidas en el gráfico de aterrizaje. Las líneas con #
@@ -31,7 +32,8 @@ export function parseRunwayIndex(text) {
     if (c.length < 8 || c[0] === 'ICAO') continue;
     const [icao, key, tora, toda, asda, lda, elev, slope] = c;
     const oldFmt = /^[LR]$/i.test(String(c[8] || '').trim());
-    const side = oldFmt ? c[8] : c[11];
+    const side = oldFmt ? c[8] : c.length >= 13 ? c[12] : c[11];
+    const tl = !oldFmt && c.length >= 13 ? String(c[11] || '').trim().toUpperCase() : '';
     const num = (v) => (v !== undefined && String(v).trim() !== '' && Number.isFinite(+v) ? +v : undefined);
     const extra = oldFmt ? {} : { cwy: num(c[8]), swy: num(c[9]), dthr: num(c[10]) };
     const [rwy, ...x] = key.split('_');
@@ -42,7 +44,7 @@ export function parseRunwayIndex(text) {
     if (x.length) {
       const s = String(side || '').trim().toUpperCase();
       r.intx.push({ id: x.join('_'), ...v, ...(s === 'L' || s === 'R' ? { side: s } : {}) });
-    } else Object.assign(r, v, { elev: +elev, slope: +slope });
+    } else Object.assign(r, v, { elev: +elev, slope: +slope, ...(['TL', 'T', 'L'].includes(tl) ? { use: tl } : {}) });
     n += 1;
   }
   return { db: out, count: n, airports: Object.keys(out).length };
